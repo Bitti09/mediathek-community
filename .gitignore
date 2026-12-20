@@ -1,0 +1,23 @@
+# build output
+dist/
+.astro/
+
+# dependencies
+node_modules/
+
+# local admin is a separate repository (admin/.git) with its own history
+admin/
+
+# environment (put your TMDB key here, never commit it)
+.env
+.env.*
+!.env.example
+.dev.vars
+
+# logs and local previews
+*.log
+.DS_Store
+.cache/
+.wrangler/
+.cloudflare/
+screenshots/

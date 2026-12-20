@@ -1,0 +1,11 @@
+---
+import HomePage from '../../components/pages/HomePage.astro';
+import NotFoundPage from '../../components/pages/NotFoundPage.astro';
+import { isLang } from '../../lib/i18n';
+
+const raw = Astro.params.lang;
+const lang = isLang(raw) ? raw : null;
+if (!lang) Astro.response.status = 404;
+---
+
+{lang ? <HomePage lang={lang} /> : <NotFoundPage lang="de" />}

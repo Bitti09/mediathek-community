@@ -1,0 +1,50 @@
+---
+import type { Lang } from '../lib/types';
+import type { LinkView } from '../lib/catalog';
+import { channelLogo } from '../lib/channels';
+import { t, watchButtonLabel } from '../lib/i18n';
+import Icon from './Icon.astro';
+
+interface Props {
+  link: LinkView;
+  lang: Lang;
+  size?: 'sm' | 'md' | 'lg';
+  caption?: boolean;
+  class?: string;
+}
+
+const { link, lang, size = 'md', caption = false, class: className = '' } = Astro.props;
+const model = link.link;
+const logo = channelLogo(model.broadcaster);
+const sizeClass = {
+  sm: 'h-9 px-4 text-[0.78rem]',
+  md: 'h-10 px-4 text-[0.82rem] sm:h-11 sm:px-5 sm:text-[0.86rem]',
+  lg: 'h-11 px-5 text-[0.86rem] sm:h-12 sm:px-6 sm:text-[0.92rem]',
+}[size];
+---
+
+<div class:list={['flex flex-col gap-2', className]}>
+  <a
+    href={model.officialUrl}
+    target="_blank"
+    rel="noopener noreferrer"
+    class:list={[
+      'btn btn-primary min-h-0 gap-2 rounded-full font-bold shadow-[0_14px_34px_-18px_var(--color-primary)] transition-transform hover:scale-[1.015]',
+      sizeClass,
+    ]}
+  >
+    {logo && <img src={logo} alt="" class="h-4 w-auto max-w-[4.5rem] object-contain" loading="lazy" decoding="async" />}
+    <span>{watchButtonLabel(lang, model.channel)}</span>
+    <Icon name="external" class="h-3.5 w-3.5 opacity-70" />
+  </a>
+  {
+    caption && (
+      <p class="max-w-[24rem] text-[0.68rem] leading-relaxed text-base-content/45">
+        {t(lang, 'watchButtonCaption', {
+          channel: model.channel,
+          broadcaster: model.broadcaster.toUpperCase(),
+        })}
+      </p>
+    )
+  }
+</div>

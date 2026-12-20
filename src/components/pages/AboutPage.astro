@@ -1,0 +1,135 @@
+---
+import type { Lang } from '../../lib/types';
+import InfoShell from '../InfoShell.astro';
+import { t } from '../../lib/i18n';
+
+interface Props {
+  lang: Lang;
+}
+
+const { lang } = Astro.props;
+const de = lang === 'de';
+---
+
+<InfoShell
+  lang={lang}
+  title={t(lang, 'aboutTitle')}
+  eyebrow={de ? 'Das Projekt' : 'The project'}
+  description={t(lang, 'aboutTitle')}
+  active="about"
+>
+  {
+    de ? (
+      <>
+        <p class="text-[1.02rem] !text-base-content/80">
+          <strong>Mediathek.community</strong> ist ein unabhängiger, nicht-kommerzieller Guide für Filme, Serien,
+          Dokumentationen, Konzerte und Kultur aus den öffentlich-rechtlichen Mediatheken. Kein Algorithmus, keine
+          Werbung, keine Abos, keine Konten – nur eine kleine, handverlesene Auswahl.
+        </p>
+
+        <h2>So funktioniert die Seite</h2>
+        <p>
+          Wir hosten keine Videos und betten keine Streams ein. Jeder Titel führt über einen oder mehrere offizielle
+          Links zu den Mediatheken der Sender. Der Ansehen-Button öffnet immer die Seite des Senders. Dort gelten seine
+          Nutzungsbedingungen, Geo-Beschränkungen und DRM-Regeln. Wir versuchen nicht, diese zu umgehen, und geben auch
+          keine Tipps dafür.
+        </p>
+        <p>
+          Cloudflare liefert uns das ungefähre Land deines Aufrufs. So können wir die Verfügbarkeit der Angebote für
+          deine Region berücksichtigen. Ist die Region unklar, siehst du eine allgemeine Ansicht mit den Regionen, die
+          der Sender angibt. Die Erkennung ist eine Orientierung und keine Garantie, dass die Wiedergabe tatsächlich
+          funktioniert.
+        </p>
+
+        <h2>Woher die Inhalte stammen</h2>
+        <ul>
+          <li><strong>Beschreibungen, Bilder, Poster und Trailer-Verweise:</strong> TMDB (The Movie Database).</li>
+          <li><strong>Offizielle Links, Sender, Laufzeiten, Regionen, Qualität, Tonfassungen und Untertitel:</strong> Angaben der Sender.</li>
+          <li><strong>Auswahl, Reihenfolge, Sammlungen und Hinweise:</strong> von Hand redaktionell gepflegt.</li>
+        </ul>
+        <p>
+          Technische Angaben und Laufzeiten können sich ändern. Maßgeblich ist immer die Seite des Senders.
+        </p>
+
+        <h2>Unabhängigkeit</h2>
+        <p>
+          Mediathek.community steht in keiner Verbindung zu ARD, ZDF, ARTE, ORF, SRF oder anderen genannten Sendern und
+          wird von ihnen weder unterstützt noch beauftragt. Alle Marken und Inhalte gehören ihren jeweiligen
+          Rechteinhabern. Kanalnamen und -marken nutzen wir ausschließlich, um das jeweilige Angebot zu kennzeichnen.
+        </p>
+
+        <h2>Korrekturen und Entfernung</h2>
+        <p>
+          Ist etwas falsch verlinkt, nicht mehr verfügbar oder soll ein Eintrag entfernt werden? Schreib uns an
+          <a href="mailto:kontakt@mediathek.community">kontakt@mediathek.community</a>. Wir kümmern uns zügig um
+          Hinweise und korrigieren oder entfernen Links, Angaben oder Marken, wenn es nötig ist.
+        </p>
+
+        <h2>Technischer Aufbau</h2>
+        <p>
+          Der Katalog besteht aus versionierten YAML-Dateien in einem Git-Repository. Die Seite wird mit Astro und
+          daisyUI gebaut und ist für Cloudflare eingerichtet. Es gibt keine Datenbank mit Nutzerdaten, keine Kommentare,
+          keine Uploads und kein Tracking.
+        </p>
+
+        <p class="!text-[0.8rem] !text-base-content/45">
+          TMDB-Hinweis: This product uses the TMDB API but is not endorsed or certified by TMDB.
+        </p>
+      </>
+    ) : (
+      <>
+        <p class="text-[1.02rem] !text-base-content/80">
+          <strong>Mediathek.community</strong> is an independent, non-commercial guide to films, series, documentaries,
+          concerts and culture programmes in Europe’s public-service media libraries. No algorithm, no ads, no
+          subscriptions, no accounts — just a small, hand-picked selection.
+        </p>
+
+        <h2>How the site works</h2>
+        <p>
+          We do not host any videos and do not embed streams. Every title has one or more official links to the
+          broadcasters’ media libraries. The “Watch” button always opens the broadcaster’s page, where its terms,
+          geo-restrictions and DRM rules apply. We do not try to bypass them and do not give advice on how to do so.
+        </p>
+        <p>
+          Cloudflare tells us the approximate country of your visit, so we can take regional availability into account.
+          If the region cannot be determined reliably, you see a generic view with the regions declared by the
+          broadcaster. This detection is guidance, not a guarantee that playback will work.
+        </p>
+
+        <h2>Where the content comes from</h2>
+        <ul>
+          <li><strong>Descriptions, images, posters and trailer references:</strong> TMDB (The Movie Database).</li>
+          <li><strong>Official links, channels, running times, regions, quality, audio versions and subtitles:</strong> information published by the broadcasters.</li>
+          <li><strong>Selection, order, collections and notes:</strong> curated by hand.</li>
+        </ul>
+        <p>
+          Technical details and availability windows can change. The broadcaster’s page is always authoritative.
+        </p>
+
+        <h2>Independence</h2>
+        <p>
+          Mediathek.community is not affiliated with ARD, ZDF, ARTE, ORF, SRF or any other broadcaster mentioned, and is
+          neither supported nor commissioned by them. All trademarks and content belong to their respective owners.
+          Channel names and marks are used solely to identify the respective offering.
+        </p>
+
+        <h2>Corrections and removal</h2>
+        <p>
+          Something is linked incorrectly, a title is no longer available, or an entry should be removed? Write to
+          <a href="mailto:kontakt@mediathek.community">kontakt@mediathek.community</a>. We review reports promptly and
+          remove or correct links, details or marks where necessary.
+        </p>
+
+        <h2>Technical setup</h2>
+        <p>
+          The catalog consists of versioned YAML files in a Git repository. The site is built with Astro and daisyUI and
+          prepared for Cloudflare. There is no database of user data, no comments, no uploads and no tracking.
+        </p>
+
+        <p class="!text-[0.8rem] !text-base-content/45">
+          TMDB notice: This product uses the TMDB API but is not endorsed or certified by TMDB.
+        </p>
+      </>
+    )
+  }
+</InfoShell>

@@ -1,0 +1,58 @@
+---
+import type { Lang } from '../../lib/types';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import EmptyState from '../EmptyState.astro';
+import HeroSlider from '../HeroSlider.astro';
+import MediaRow from '../MediaRow.astro';
+import RegionBar from '../RegionBar.astro';
+import { getCatalog, getHeroCards, getPageRows } from '../../lib/catalog';
+import { otherLang, t } from '../../lib/i18n';
+import { alternateLangPath } from '../../lib/routes';
+import { pageBlurb } from '../../lib/sections';
+import { viewerFromRequest } from '../../lib/viewer';
+
+interface Props {
+  lang: Lang;
+}
+
+const { lang } = Astro.props;
+const viewer = viewerFromRequest(lang, Astro.request);
+const catalog = getCatalog();
+const hero = getHeroCards(catalog, viewer, 'home');
+const rows = getPageRows(catalog, viewer, 'home');
+const altHref = alternateLangPath(Astro.url.pathname, otherLang(lang));
+const description = pageBlurb(lang, 'home');
+const hasContent = hero.length > 0 || rows.length > 0;
+const catalogEmpty = catalog.works.length === 0;
+---
+
+<BaseLayout
+  lang={lang}
+  title="Mediathek.community"
+  description={description}
+  altHref={altHref}
+  active="home"
+  country={viewer.country}
+  countrySource={viewer.countrySource}
+>
+  {hero.length > 0 && <HeroSlider slides={hero} lang={lang} />}
+  <RegionBar lang={lang} viewer={viewer} />
+
+  {
+    hasContent ? (
+      <div class="relative z-10 pb-6 pt-2">
+        {rows.map((row) => <MediaRow row={row} lang={lang} />)}
+      </div>
+    ) : (
+      <div class="mx-auto max-w-[1680px] px-4 pb-12 pt-4 sm:px-6 lg:px-10">
+        <EmptyState
+          icon="film-reel"
+          title={t(lang, catalogEmpty ? 'emptyCatalogTitle' : 'emptyRegionTitle')}
+          body={t(lang, catalogEmpty ? 'emptyCatalogBody' : 'emptyRegionBody')}
+          accent="#8fe0c8"
+          accent2="#8ab7f0"
+        />
+      </div>
+    )
+  }
+</BaseLayout>

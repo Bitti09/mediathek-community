@@ -1,0 +1,62 @@
+id: movie:der-kleine-lord
+kind: movie
+title:
+  de: Der kleine Lord
+  en: Little Lord Fauntleroy
+description:
+  de: Der kleine Cedric erobert aus der New Yorker Bronx kommend das Herz seines strengen Großvaters auf einem englischen Landsitz. Ein Wohlfühl-Klassiker für die Feiertage.
+  en: Little Cedric travels from New York to an English estate and slowly wins over his stern grandfather. A cosy holiday classic about kindness and belonging.
+year: 1980
+runtimeMinutes: 103
+themes:
+  - culture
+tags:
+  - christmas
+  - classic
+  - family
+originCountries:
+  - GB
+  - US
+highlight: 3
+addedAt: 2026-12-14T09:00:00Z
+tmdb:
+  type: movie
+  id: 38602
+  matchedBy: manual
+images:
+  backdropPath: /demo/art/der-kleine-lord-backdrop.svg
+  posterPath: /demo/art/der-kleine-lord-poster.svg
+credits:
+  cast:
+    - id: 900020
+      name: Ricky Schroder
+      character: Cedric Errol
+    - id: 900021
+      name: Alec Guinness
+      character: Lord Fauntleroy
+    - id: 900022
+      name: Eric Porter
+      character: Mr. Havisham
+    - id: 900023
+      name: Colin Blakely
+      character: Mr. Hobbs
+    - id: 900024
+      name: Connie Booth
+      character: Mrs. Errol
+  crew:
+    - id: 900025
+      name: Jack Gold
+      job: Director
+      department: Directing
+    - id: 900026
+      name: Blanche Hanalis
+      job: Writer
+      department: Writing
+    - id: 900027
+      name: Allyn Ferguson
+      job: Music
+      department: Sound
+    - id: 900028
+      name: Norman Rosemont
+      job: Producer
+      department: Production

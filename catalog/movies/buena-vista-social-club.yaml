@@ -1,0 +1,61 @@
+id: movie:buena-vista-social-club
+kind: movie
+title:
+  de: Buena Vista Social Club
+  en: Buena Vista Social Club
+description:
+  de: Wim Wenders begleitet die legendären kubanischen Musikerinnen und Musiker des Buena Vista Social Club von Havanna bis New York. Ein warmes Porträt über Musik, Erinnerung und eine außergewöhnliche Generation.
+  en: Wim Wenders follows the legendary Cuban musicians of the Buena Vista Social Club from Havana to New York. A warm portrait of music, memory and an extraordinary generation.
+year: 1999
+runtimeMinutes: 105
+themes:
+  - music
+  - documentary
+tags:
+  - music
+  - cuba
+  - portrait
+originCountries:
+  - DE
+  - US
+  - GB
+  - FR
+highlight: 4
+addedAt: 2026-12-12T09:00:00Z
+tmdb:
+  type: movie
+  id: 11779
+  matchedBy: manual
+images:
+  backdropPath: /demo/art/buena-vista-social-club-backdrop.svg
+  posterPath: /demo/art/buena-vista-social-club-poster.svg
+credits:
+  cast:
+    - id: 900030
+      name: Compay Segundo
+      character: Himself
+    - id: 900031
+      name: Ibrahim Ferrer
+      character: Himself
+    - id: 900032
+      name: Rubén González
+      character: Himself
+    - id: 900033
+      name: Ry Cooder
+      character: Himself
+    - id: 900034
+      name: Omara Portuondo
+      character: Herself
+  crew:
+    - id: 900010
+      name: Wim Wenders
+      job: Director
+      department: Directing
+    - id: 900033
+      name: Ry Cooder
+      job: Music
+      department: Sound
+    - id: 900014
+      name: Peter Przygodda
+      job: Editor
+      department: Editing

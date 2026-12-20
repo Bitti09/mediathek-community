@@ -1,0 +1,64 @@
+---
+import type { Lang } from '../lib/types';
+import type { Viewer } from '../lib/viewer';
+import type { LinkView } from '../lib/catalog';
+import { countryName } from '../lib/countries';
+import { t } from '../lib/i18n';
+import CountryFlag from './CountryFlag.astro';
+import Icon from './Icon.astro';
+import LinkCard from './LinkCard.astro';
+
+interface Props {
+  links: LinkView[];
+  lang: Lang;
+  viewer: Viewer;
+  headingLevel?: 'h2' | 'h3';
+}
+
+const { links, lang, viewer, headingLevel = 'h2' } = Astro.props;
+const Heading = headingLevel;
+---
+
+<section class="glass-panel rounded-2xl p-4 sm:p-5" aria-label={t(lang, 'availableLinks')}>
+  <div class="flex items-start justify-between gap-3">
+    <div>
+      <p class="eyebrow flex items-center gap-2 text-primary">
+        <Icon name="shield" class="h-3.5 w-3.5" />
+        {t(lang, 'playbackAtBroadcaster')}
+      </p>
+      <Heading class="mt-1.5 font-display text-xl font-semibold tracking-[-0.01em] text-cream">
+        {viewer.country
+          ? t(lang, 'availabilityFor', { country: countryName(viewer.country, lang) })
+          : t(lang, 'genericView')}
+      </Heading>
+      {viewer.country ? (
+        <p class="mt-1 inline-flex items-center gap-1.5 text-[0.7rem] text-base-content/50">
+          <CountryFlag code={viewer.country} lang={lang} class="h-3 w-auto" decorative />
+          {countryName(viewer.country, lang)}
+          {viewer.countrySource !== 'cloudflare' && (
+            <span class="ml-1 rounded bg-warning/15 px-1.5 py-0.5 text-[0.56rem] font-bold uppercase tracking-[0.12em] text-warning">
+              {t(lang, 'regionDemo')}
+            </span>
+          )}
+        </p>
+      ) : (
+        <p class="mt-1.5 text-[0.72rem] leading-relaxed text-base-content/50">{t(lang, 'regionUnknownBody')}</p>
+      )}
+    </div>
+  </div>
+
+  {links.length === 0 ? (
+    <p class="mt-4 rounded-xl border border-dashed border-white/10 bg-white/[0.025] px-3.5 py-4 text-[0.8rem] leading-relaxed text-base-content/55">
+      {viewer.country ? t(lang, 'noLinksForRegion') : t(lang, 'noLinksGeneric')}
+    </p>
+  ) : (
+    <div class="mt-4 grid gap-2.5">
+      {links.map((link) => <LinkCard link={link} lang={lang} />)}
+    </div>
+  )}
+
+  <p class="mt-4 flex items-start gap-2 border-t border-white/[0.07] pt-3 text-[0.68rem] leading-relaxed text-base-content/40">
+    <Icon name="info" class="mt-0.5 h-3.5 w-3.5 shrink-0" />
+    <span>{t(lang, 'officialPageNote')}</span>
+  </p>
+</section>

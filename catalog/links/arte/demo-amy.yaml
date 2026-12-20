@@ -1,0 +1,32 @@
+id: link:arte:demo-amy
+broadcaster: arte
+channel: ARTE
+sourceId: demo-amy
+officialUrl: https://www.arte.tv/de/
+target:
+  kind: movie
+  id: movie:amy
+firstSeenAt: 2026-12-13T09:00:00Z
+availability:
+  regionMode: only
+  regions:
+    - DE
+    - FR
+  reachable: true
+  state: active
+  observedAt: 2026-12-19T08:00:00Z
+  endsAt: 2026-12-30T22:59:00Z
+  declaredEnd: 30.12.2026 23:59
+  timezone: Europe/Berlin
+technical:
+  quality: fullHd
+  audio:
+    - language: en
+      kind: original
+    - language: de
+      kind: dubbed
+    - language: fr
+      kind: dubbed
+  subtitles:
+    - de
+    - fr

@@ -1,0 +1,27 @@
+id: link:ard:demo-tatort-s01e05
+broadcaster: ard
+channel: Das Erste
+sourceId: demo-tatort-s01e05
+officialUrl: https://www.ardmediathek.de/
+target:
+  kind: episode
+  id: episode:tatort-s01e05
+firstSeenAt: 2026-12-01T09:00:00Z
+availability:
+  regionMode: only
+  regions:
+    - DE
+  reachable: true
+  state: active
+  observedAt: 2026-12-19T08:00:00Z
+  endsAt: 2027-03-05T22:59:00Z
+  declaredEnd: 05.03.2027 23:59
+  timezone: Europe/Berlin
+technical:
+  quality: fullHd
+  audio:
+    - language: de
+      kind: original
+  subtitles:
+    - de
+    - en

@@ -1,0 +1,16 @@
+id: live:orf:orf-1
+broadcaster: orf
+channel: ORF 1
+topics:
+  - news
+  - culture
+language: de
+originCountry: AT
+officialUrl: https://on.orf.at/live
+availability:
+  regionMode: only
+  regions:
+    - AT
+  reachable: true
+  state: active
+  observedAt: 2026-12-19T09:00:00Z

@@ -1,0 +1,28 @@
+id: link:ard:demo-tatort-s01e02
+broadcaster: ard
+channel: Das Erste
+sourceId: demo-tatort-s01e02
+officialUrl: https://www.ardmediathek.de/
+target:
+  kind: episode
+  id: episode:tatort-s01e02
+firstSeenAt: 2026-12-01T09:00:00Z
+availability:
+  regionMode: only
+  regions:
+    - DE
+  reachable: true
+  state: active
+  observedAt: 2026-12-19T08:00:00Z
+  endsAt: 2027-01-10T22:59:00Z
+  declaredEnd: 10.01.2027 23:59
+  timezone: Europe/Berlin
+technical:
+  quality: fullHd
+  audio:
+    - language: de
+      kind: original
+    - language: de
+      kind: audio-description
+  subtitles:
+    - de

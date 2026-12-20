@@ -1,0 +1,9 @@
+---
+import NotFoundPage from '../components/pages/NotFoundPage.astro';
+
+const first = Astro.url.pathname.split('/').filter(Boolean)[0];
+const lang = first === 'en' ? 'en' : 'de';
+Astro.response.status = 404;
+---
+
+<NotFoundPage lang={lang} />

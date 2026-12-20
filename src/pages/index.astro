@@ -1,0 +1,6 @@
+---
+// Language entry point: German by default, English when the browser prefers it.
+const accept = Astro.request.headers.get('accept-language') ?? '';
+const prefersEnglish = /^\s*en(?:[-;, ]|$)/i.test(accept);
+return Astro.redirect(`/${prefersEnglish ? 'en' : 'de'}/`, 307);
+---

@@ -1,0 +1,146 @@
+---
+import type { Lang } from '../../lib/types';
+import InfoShell from '../InfoShell.astro';
+import { t } from '../../lib/i18n';
+
+interface Props {
+  lang: Lang;
+}
+
+const { lang } = Astro.props;
+const de = lang === 'de';
+const operator = (import.meta.env.PUBLIC_OPERATOR_NAME as string | undefined)?.trim();
+const address = (import.meta.env.PUBLIC_OPERATOR_ADDRESS as string | undefined)?.trim();
+const email = (import.meta.env.PUBLIC_CONTACT_EMAIL as string | undefined)?.trim() || 'kontakt@mediathek.community';
+const missing = !operator || !address;
+const emailHref = `mailto:${email}`;
+---
+
+<InfoShell
+  lang={lang}
+  title={t(lang, 'imprintTitle')}
+  eyebrow={de ? 'Rechtliches' : 'Legal'}
+  description={t(lang, 'imprintTitle')}
+  active="imprint"
+>
+  {
+    missing && (
+      <p class="mb-6 rounded-xl border border-warning/35 bg-warning/10 px-4 py-3 text-[0.8rem] leading-relaxed !text-warning">
+        {de
+          ? 'Hinweis: Für diese Vorschau fehlen noch einige Pflichtangaben. Hinterlege PUBLIC_OPERATOR_NAME, PUBLIC_OPERATOR_ADDRESS und PUBLIC_CONTACT_EMAIL in deiner .env, bevor du die Seite veröffentlichst.'
+          : 'Note: not all details are configured for this preview. Set PUBLIC_OPERATOR_NAME, PUBLIC_OPERATOR_ADDRESS and PUBLIC_CONTACT_EMAIL in your .env before publishing the site.'}
+      </p>
+    )
+  }
+
+  {
+    de ? (
+      <>
+        <h2>Angaben gemäß § 5 DDG</h2>
+        <p>
+          <strong>{operator || '[Name ergänzen]'}</strong>
+          <br />
+          <span class="whitespace-pre-line">{address || '[c/o Zustellservice, Straße, PLZ Ort ergänzen]'}</span>
+        </p>
+
+        <h2>Kontakt</h2>
+        <p>
+          E-Mail: <a href={emailHref}>{email}</a>
+        </p>
+
+        <h2>Verantwortlich für den Inhalt</h2>
+        <p>
+          {operator || '[Name ergänzen]'}, Anschrift wie oben. Die Anschrift ist eine Zustelladresse. Post nimmt ein
+          beauftragter Zustellservice für uns entgegen.
+        </p>
+
+        <h2>Unabhängigkeit und Marken</h2>
+        <p>
+          Mediathek.community ist ein unabhängiges, nicht-kommerzielles Projekt und steht in keiner Verbindung zu ARD,
+          ZDF, ARTE, ORF, SRF oder anderen genannten Sendern. Die Sender haben uns weder beauftragt noch unterstützen sie
+          uns. Alle Marken und Inhalte gehören ihren jeweiligen Rechteinhabern.
+        </p>
+
+        <h2>Haftung für Inhalte und Links</h2>
+        <p>
+          Wir erstellen die Inhalte dieser Seite mit großer Sorgfalt. Maßgeblich für Verfügbarkeit, Laufzeiten und
+          technische Angaben sind die Informationen der Sender. Diese Seite enthält Links zu externen Angeboten Dritter,
+          auf deren Inhalte wir keinen Einfluss haben. Verantwortlich ist dort der jeweilige Anbieter. Zum Zeitpunkt der
+          Verlinkung waren keine Rechtsverstöße erkennbar. Werden wir auf einen solchen hingewiesen, entfernen wir den
+          Link unverzüglich.
+        </p>
+
+        <h2>Datenquellen</h2>
+        <p>
+          Beschreibungen, Bilder und Trailer-Verweise stammen von TMDB. This product uses the TMDB API but is not
+          endorsed or certified by TMDB. Technische Angaben und Laufzeiten beruhen auf den Angaben der Sender.
+        </p>
+
+        <h2>Verbraucherstreitbeilegung</h2>
+        <p>
+          Wir sind nicht verpflichtet und nicht bereit, an Streitbeilegungsverfahren vor einer
+          Verbraucherschlichtungsstelle teilzunehmen.
+        </p>
+
+        <p class="!text-[0.8rem] !text-base-content/45">
+          Diese Seite ist eine technische Vorlage und ersetzt keine Rechtsberatung. Vor der Veröffentlichung sollte sie
+          zusammen mit der Datenschutzerklärung geprüft werden.
+        </p>
+      </>
+    ) : (
+      <>
+        <h2>Information pursuant to § 5 DDG (German Digital Services Act)</h2>
+        <p>
+          <strong>{operator || '[Add name]'}</strong>
+          <br />
+          <span class="whitespace-pre-line">{address || '[c/o mail forwarding service, street, postcode, city]'}</span>
+        </p>
+
+        <h2>Contact</h2>
+        <p>
+          Email: <a href={emailHref}>{email}</a>
+        </p>
+
+        <h2>Responsible for the content</h2>
+        <p>
+          {operator || '[Add name]'}, address as above. The address is a delivery address; postal mail is received by a
+          contracted mail forwarding service.
+        </p>
+
+        <h2>Independence and trademarks</h2>
+        <p>
+          Mediathek.community is an independent, non-commercial project and is not affiliated with ARD, ZDF, ARTE, ORF,
+          SRF or any other broadcaster mentioned. It is neither commissioned nor supported by any broadcaster. All
+          trademarks and content belong to their respective owners.
+        </p>
+
+        <h2>Liability for content and links</h2>
+        <p>
+          The content of this site is prepared with the greatest care. For details on availability, running times and
+          technical properties, the broadcasters’ information is authoritative. Our pages contain links to external
+          third-party websites whose content we do not control. The respective provider is always responsible for that
+          content. Unlawful content was not identifiable at the time of linking. If we become aware of legal
+          violations, we remove such links without delay.
+        </p>
+
+        <h2>Data sources</h2>
+        <p>
+          Descriptions, images and trailer references come from TMDB. This product uses the TMDB API but is not
+          endorsed or certified by TMDB. Technical details and availability windows are based on the broadcasters’
+          information.
+        </p>
+
+        <h2>Consumer dispute resolution</h2>
+        <p>
+          We are neither obliged nor willing to participate in dispute resolution proceedings before a consumer
+          arbitration board.
+        </p>
+
+        <p class="!text-[0.8rem] !text-base-content/45">
+          This page is a technical template and is not a substitute for individual legal advice. Review it together
+          with the privacy notice before publishing.
+        </p>
+      </>
+    )
+  }
+</InfoShell>

@@ -1,0 +1,20 @@
+id: tatort-nachtwachen
+title:
+  de: "Tatort: Nachtwachen"
+  en: "Tatort: Night Watch"
+description:
+  de: Eine Sammlung einzelner Folgen einer Serie — so lassen sich zum Beispiel Mottos oder Themenabende bauen.
+  en: A collection of individual episodes from one series — useful for themes or themed evenings.
+items:
+  - target:
+      kind: episode
+      id: episode:tatort-s01e03
+    note:
+      de: Eine Nacht, zwei Tatorte.
+      en: One night, two crime scenes.
+  - target:
+      kind: episode
+      id: episode:tatort-s01e05
+    note:
+      de: "Ans andere Ende der Republik: Küste, Wind und ein altes Geheimnis."
+      en: "To the other end of the country: coast, wind and an old secret."

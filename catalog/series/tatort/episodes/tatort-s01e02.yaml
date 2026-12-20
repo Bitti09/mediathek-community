@@ -1,0 +1,17 @@
+id: episode:tatort-s01e02
+seriesId: series:tatort
+season: 1
+episode: 2
+title:
+  de: Der Fall
+  en: The Case
+description:
+  de: Ein scheinbar einfacher Fall gerät ins Rutschen, als eine Zeugin ihre Aussage ändert.
+  en: A seemingly simple case starts to slip when a witness changes her statement.
+airDate: 2026-11-09
+addedAt: 2026-12-09T09:00:00Z
+tmdb:
+  type: tv
+  seriesId: 3034
+  seasonNumber: 1
+  episodeNumber: 2

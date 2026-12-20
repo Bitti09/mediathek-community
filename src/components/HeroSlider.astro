@@ -1,0 +1,305 @@
+---
+import type { Lang } from '../lib/types';
+import type { CardView } from '../lib/catalog';
+import { themeLabel } from '../lib/catalog';
+import { countryName } from '../lib/countries';
+import { t, watchButtonLabel } from '../lib/i18n';
+import CountryFlag from './CountryFlag.astro';
+import Icon from './Icon.astro';
+
+interface Props {
+  slides: CardView[];
+  lang: Lang;
+}
+
+const { slides, lang } = Astro.props;
+const multiple = slides.length > 1;
+const pad = (value: number) => String(value).padStart(2, '0');
+---
+
+{
+  slides.length === 0 ? (
+    <section class="mx-auto max-w-[1680px] px-4 pb-12 pt-20 sm:px-6 lg:px-10">
+      <p class="text-base-content/55">{t(lang, 'heroNoPicks')}</p>
+    </section>
+  ) : (
+    <section
+      class="relative isolate overflow-hidden bg-ink-950"
+      data-hero
+      data-hero-interval="8000"
+      aria-roledescription="carousel"
+      aria-label={slides.length > 1 ? (lang === 'de' ? 'Empfohlene Titel' : 'Featured titles') : undefined}
+    >
+      <div class="relative min-h-[34rem] sm:min-h-[38rem] lg:min-h-[42rem] xl:min-h-[46rem]">
+        {slides.map((card, index) => {
+          const primary = card.primaryLink;
+          const trailer = card.trailer?.provider === 'youtube' ? card.trailer : undefined;
+          const runtime = card.runtimeMinutes ? t(lang, 'runtimeMinutes', { minutes: card.runtimeMinutes }) : null;
+          const metaBits = [
+            card.seriesTitle ? `${card.seriesTitle}${card.season && card.episode ? ` · S${pad(card.season)}E${pad(card.episode)}` : ''}` : null,
+            card.year ? String(card.year) : null,
+            runtime,
+          ].filter(Boolean) as string[];
+          const active = index === 0;
+          return (
+            <article
+              class="hero-slide absolute inset-0"
+              data-hero-slide
+              data-active={active ? 'true' : 'false'}
+              aria-hidden={active ? 'false' : 'true'}
+              aria-roledescription="slide"
+              aria-label={`${index + 1} / ${slides.length}`}
+              inert={!active ? true : undefined}
+            >
+              <div class="absolute inset-0 overflow-hidden bg-ink-950">
+                {card.image ? (
+                  <img
+                    src={card.image.src}
+                    srcset={card.image.srcSet}
+                    sizes={card.image.srcSet ? '100vw' : undefined}
+                    alt=""
+                    class="h-full w-full scale-[1.015] object-cover object-center"
+                    loading={active ? 'eager' : 'lazy'}
+                    fetchpriority={active ? 'high' : 'low'}
+                    decoding="async"
+                  />
+                ) : (
+                  <div class="media-card-art h-full w-full"></div>
+                )}
+                <div class="hero-scrim absolute inset-0"></div>
+                <div class="ambient-noise pointer-events-none absolute inset-0 opacity-[0.16] mix-blend-soft-light"></div>
+              </div>
+
+              <div class="relative mx-auto flex h-full min-h-[34rem] max-w-[1680px] flex-col justify-end px-4 pb-20 pt-24 sm:min-h-[38rem] sm:px-6 sm:pb-24 lg:min-h-[42rem] lg:px-10 lg:pb-24 xl:min-h-[46rem]">
+                <div class="max-w-[46rem]">
+                  <div class="flex flex-wrap items-center gap-2.5 text-primary">
+                    <span class="eyebrow">{t(lang, 'heroFeatured')}</span>
+                    <span class="h-1 w-1 rounded-full bg-primary/60" aria-hidden="true"></span>
+                    <span class="eyebrow text-primary/85">{card.themes.map((theme) => themeLabel(theme, lang)).join(' · ')}</span>
+                  </div>
+
+                  <h1 class="mt-4 max-w-[44rem] text-balance font-display text-[2.6rem] font-semibold leading-[0.98] tracking-[-0.025em] text-cream drop-shadow-[0_2px_24px_rgba(0,0,0,0.45)] sm:text-6xl lg:text-[4.4rem] xl:text-[5rem]">
+                    {card.title}
+                  </h1>
+
+                  <div class="mt-5 flex flex-wrap items-center gap-x-3 gap-y-2 text-[0.82rem] font-medium text-base-content/80">
+                    {metaBits.map((bit) => (
+                      <span class="inline-flex items-center gap-3">
+                        <span>{bit}</span>
+                        <span class="h-1 w-1 rounded-full bg-base-content/35" aria-hidden="true"></span>
+                      </span>
+                    ))}
+                    {primary && (
+                      <span class="inline-flex items-center gap-2 text-base-content/90">
+                        <span class="h-1 w-1 rounded-full bg-base-content/35" aria-hidden="true"></span>
+                        <span>{primary.link.channel}</span>
+                      </span>
+                    )}
+                    {card.originCountries.slice(0, 2).map((code) => (
+                      <span class="inline-flex items-center gap-1.5">
+                        <span class="h-1 w-1 rounded-full bg-base-content/35" aria-hidden="true"></span>
+                        <CountryFlag code={code} lang={lang} class="h-3 w-auto" decorative />
+                        <span>{countryName(code, lang)}</span>
+                      </span>
+                    ))}
+                  </div>
+
+                  <p class="mt-4 line-clamp-3 max-w-[39rem] text-[0.95rem] leading-relaxed text-base-content/72 sm:text-base">
+                    {card.note || card.description}
+                  </p>
+
+                  <div class="mt-7 flex flex-wrap items-center gap-2.5 sm:gap-3">
+                    {primary && (
+                      <a
+                        href={primary.link.officialUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        class="btn btn-primary h-11 min-h-0 gap-2 rounded-full px-5 text-[0.86rem] font-bold shadow-[0_14px_38px_-16px_var(--color-primary)] transition-transform hover:scale-[1.02] sm:h-12 sm:px-6 sm:text-[0.92rem]"
+                      >
+                        <Icon name="play" class="h-4 w-4" />
+                        {watchButtonLabel(lang, primary.link.channel)}
+                        <Icon name="external" class="h-3.5 w-3.5 opacity-70" />
+                      </a>
+                    )}
+                    <a
+                      href={card.href}
+                      class="btn h-11 min-h-0 gap-2 rounded-full border-white/15 bg-white/[0.07] px-5 text-[0.86rem] font-semibold text-cream backdrop-blur-md hover:border-white/25 hover:bg-white/[0.12] sm:h-12 sm:px-6 sm:text-[0.92rem]"
+                    >
+                      <Icon name="info" class="h-4 w-4" />
+                      {t(lang, 'details')}
+                    </a>
+                    {trailer && (
+                      <button
+                        type="button"
+                        class="btn btn-ghost h-11 min-h-0 gap-2 rounded-full px-4 text-[0.86rem] font-semibold text-base-content/85 hover:bg-white/[0.08] hover:text-cream sm:h-12 sm:text-[0.92rem]"
+                        data-trailer-open
+                        data-trailer-provider={trailer.provider}
+                        data-trailer-key={trailer.key}
+                        data-trailer-title={card.title}
+                      >
+                        <Icon name="play" class="h-3.5 w-3.5" />
+                        {t(lang, 'trailer')}
+                      </button>
+                    )}
+                  </div>
+
+                  {primary && (
+                    <p class="mt-3 max-w-[36rem] text-[0.7rem] leading-relaxed text-base-content/45">
+                      {t(lang, 'watchButtonCaption', {
+                        channel: primary.link.channel,
+                        broadcaster: primary.link.broadcaster.toUpperCase(),
+                      })}
+                    </p>
+                  )}
+                </div>
+              </div>
+            </article>
+          );
+        })}
+
+        {multiple && (
+          <div class="pointer-events-none absolute inset-x-0 bottom-5 z-20 sm:bottom-7">
+            <div class="mx-auto flex max-w-[1680px] items-center justify-end gap-2 px-4 sm:px-6 lg:px-10">
+              <span class="pointer-events-auto mr-1 font-mono text-[0.68rem] tracking-[0.12em] text-base-content/60" data-hero-counter aria-hidden="true">
+                {pad(1)} / {pad(slides.length)}
+              </span>
+              <button
+                type="button"
+                class="pointer-events-auto grid h-9 w-9 place-items-center rounded-full border border-white/15 bg-ink-950/50 text-base-content/85 backdrop-blur-md transition-colors hover:border-primary/50 hover:text-primary"
+                data-hero-prev
+                aria-label={lang === 'de' ? 'Vorheriger Titel' : 'Previous featured title'}
+              >
+                <Icon name="chevron-left" class="h-4 w-4" />
+              </button>
+              <div class="pointer-events-auto flex items-center gap-1.5 px-1" role="tablist" aria-label={lang === 'de' ? 'Empfohlene Titel' : 'Featured titles'}>
+                {slides.map((_, index) => (
+                  <button
+                    type="button"
+                    class:list={['hero-dot', index === 0 && 'is-active']}
+                    data-hero-dot={index}
+                    role="tab"
+                    aria-selected={index === 0 ? 'true' : 'false'}
+                    aria-label={lang === 'de' ? `Titel ${index + 1}` : `Featured title ${index + 1}`}
+                  />
+                ))}
+              </div>
+              <button
+                type="button"
+                class="pointer-events-auto grid h-9 w-9 place-items-center rounded-full border border-white/15 bg-ink-950/50 text-base-content/85 backdrop-blur-md transition-colors hover:border-primary/50 hover:text-primary"
+                data-hero-next
+                aria-label={lang === 'de' ? 'Nächster Titel' : 'Next featured title'}
+              >
+                <Icon name="chevron-right" class="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+    </section>
+  )
+}
+
+<script>
+  const pad = (value: number) => String(value).padStart(2, '0');
+
+  document.querySelectorAll<HTMLElement>('[data-hero]').forEach((hero) => {
+    const slides = Array.from(hero.querySelectorAll<HTMLElement>('[data-hero-slide]'));
+    if (slides.length < 2) return;
+
+    const dots = Array.from(hero.querySelectorAll<HTMLButtonElement>('[data-hero-dot]'));
+    const counter = hero.querySelector<HTMLElement>('[data-hero-counter]');
+    const prev = hero.querySelector<HTMLButtonElement>('[data-hero-prev]');
+    const next = hero.querySelector<HTMLButtonElement>('[data-hero-next]');
+    const interval = Number(hero.dataset.heroInterval ?? 8000);
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    let current = 0;
+    let timer: number | undefined;
+    let paused = false;
+
+    const setSlide = (index: number) => {
+      current = (index + slides.length) % slides.length;
+      slides.forEach((slide, i) => {
+        const active = i === current;
+        slide.dataset.active = active ? 'true' : 'false';
+        slide.setAttribute('aria-hidden', active ? 'false' : 'true');
+        (slide as HTMLElement & { inert: boolean }).inert = !active;
+      });
+      dots.forEach((dot, i) => {
+        dot.classList.toggle('is-active', i === current);
+        dot.setAttribute('aria-selected', i === current ? 'true' : 'false');
+      });
+      if (counter) counter.textContent = `${pad(current + 1)} / ${pad(slides.length)}`;
+    };
+
+    const stop = () => {
+      if (timer !== undefined) {
+        window.clearInterval(timer);
+        timer = undefined;
+      }
+    };
+
+    const start = () => {
+      stop();
+      if (reduceMotion || paused || document.hidden) return;
+      timer = window.setInterval(() => setSlide(current + 1), interval);
+    };
+
+    const go = (index: number) => {
+      setSlide(index);
+      start();
+    };
+
+    prev?.addEventListener('click', () => go(current - 1));
+    next?.addEventListener('click', () => go(current + 1));
+    dots.forEach((dot, i) => dot.addEventListener('click', () => go(i)));
+
+    hero.addEventListener('mouseenter', () => {
+      paused = true;
+      stop();
+    });
+    hero.addEventListener('mouseleave', () => {
+      paused = false;
+      start();
+    });
+    hero.addEventListener('focusin', () => {
+      paused = true;
+      stop();
+    });
+    hero.addEventListener('focusout', (event) => {
+      if (hero.contains(event.relatedTarget as Node | null)) return;
+      paused = false;
+      start();
+    });
+    hero.addEventListener('keydown', (event) => {
+      if (event.key === 'ArrowLeft') {
+        event.preventDefault();
+        go(current - 1);
+      } else if (event.key === 'ArrowRight') {
+        event.preventDefault();
+        go(current + 1);
+      }
+    });
+
+    let touchStartX: number | null = null;
+    hero.addEventListener('touchstart', (event) => {
+      if (event.touches.length !== 1) return;
+      const target = event.target as HTMLElement | null;
+      touchStartX = target?.closest('a, button') ? null : event.touches[0].clientX;
+    }, { passive: true });
+    hero.addEventListener('touchend', (event) => {
+      if (touchStartX === null || event.changedTouches.length !== 1) return;
+      const delta = event.changedTouches[0].clientX - touchStartX;
+      touchStartX = null;
+      if (Math.abs(delta) > 48) go(delta < 0 ? current + 1 : current - 1);
+    }, { passive: true });
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) stop();
+      else start();
+    });
+
+    setSlide(0);
+    start();
+  });
+</script>

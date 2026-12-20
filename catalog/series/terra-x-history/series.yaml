@@ -1,0 +1,27 @@
+id: series:terra-x-history
+kind: series
+title:
+  de: Terra X History
+  en: Terra X History
+description:
+  de: "Geschichte, die nachfragt: Dokumentationen über Wendepunkte, Menschen und Mythen — erzählt mit Archivmaterial und neuen Perspektiven."
+  en: "History that keeps asking questions: documentaries about turning points, people and myths, told with archival material and fresh perspectives."
+firstAirYear: 2000
+themes:
+  - documentary
+  - culture
+tags:
+  - history
+  - archive
+originCountries:
+  - DE
+addedAt: 2026-12-08T09:00:00Z
+tmdb:
+  type: tv
+  id: 82084
+  matchedBy: manual
+images:
+  backdropPath: /demo/art/terra-x-history-backdrop.svg
+  posterPath: /demo/art/terra-x-history-poster.svg
+broadcasterSeriesIds:
+  zdf: zdf-terra-x-history

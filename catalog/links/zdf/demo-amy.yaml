@@ -1,0 +1,30 @@
+id: link:zdf:demo-amy
+broadcaster: zdf
+channel: ZDF
+sourceId: demo-amy
+officialUrl: https://www.zdf.de/
+target:
+  kind: movie
+  id: movie:amy
+firstSeenAt: 2026-12-13T09:00:00Z
+availability:
+  regionMode: only
+  regions:
+    - DE
+    - AT
+    - CH
+  reachable: true
+  state: active
+  observedAt: 2026-12-19T08:00:00Z
+  endsAt: 2027-01-15T22:59:00Z
+  declaredEnd: 15.01.2027 23:59
+  timezone: Europe/Berlin
+technical:
+  quality: hd
+  audio:
+    - language: en
+      kind: original
+    - language: de
+      kind: dubbed
+  subtitles:
+    - de

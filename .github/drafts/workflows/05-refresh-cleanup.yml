@@ -1,0 +1,88 @@
+# DRAFT — optional automation. Manual-first is the default: leave
+# ENABLE_SCHEDULED_REFRESH unset until refresh.mjs/cleanup.mjs are implemented,
+# tested and you actually want a daily check.
+name: Optional refresh and cleanup
+
+on:
+  schedule:
+    # Stagger per broadcaster in the script rather than firing all at midnight.
+    - cron: "17 2 * * *"
+  workflow_dispatch:
+    inputs:
+      broadcaster:
+        description: "Broadcaster key (ard, zdf, arte, orf, srf) or 'all'"
+        required: true
+        default: all
+      dry_run:
+        description: "Only report what would change"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: availability-refresh
+  cancel-in-progress: false
+
+jobs:
+  refresh-cleanup:
+    # Scheduled runs do nothing unless explicitly enabled. Manual dispatch always runs.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      vars.ENABLE_SCHEDULED_REFRESH == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout default branch
+        uses: actions/checkout@v5 # TODO: pin SHA
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          fetch-depth: 0
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4 # TODO: pin SHA
+        with:
+          version: 10
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v5 # TODO: pin SHA
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Mint bot token
+        id: bot-token
+        uses: actions/create-github-app-token@v2 # TODO: pin SHA
+        with:
+          app-id: ${{ vars.BOT_APP_ID }}
+          private-key: ${{ secrets.BOT_APP_PRIVATE_KEY }}
+
+      - name: Refresh availability (per broadcaster)
+        env:
+          GITHUB_TOKEN: ${{ steps.bot-token.outputs.token }}
+          REPOSITORY: ${{ github.repository }}
+          BROADCASTER: ${{ inputs.broadcaster || 'all' }}
+          DRY_RUN: ${{ inputs.dry_run == true && '1' || '0' }}
+        run: node scripts/github/refresh.mjs
+
+      - name: Propose expired-link cleanup PR
+        if: ${{ inputs.dry_run != true }}
+        env:
+          GITHUB_TOKEN: ${{ steps.bot-token.outputs.token }}
+          REPOSITORY: ${{ github.repository }}
+          BROADCASTER: ${{ inputs.broadcaster || 'all' }}
+        run: node scripts/github/cleanup.mjs
+
+# Rules the scripts must implement:
+# - Never treat 403/451/404/410/consent walls as expired. They are unverified.
+# - Only write a link file when a meaningful value changed (no per-link daily heartbeat).
+# - A link is cleanup-eligible only if the latest successful refresh wrote
+#   state: ended, reachable: true, and endsAt is present, and now >= endsAt + 24–48h.
+# - One PR per broadcaster, deleting only matching files under links/<broadcaster>/.
+# - Circuit breaker: if an implausible share of a broadcaster's links suddenly looks
+#   ended, or the adapter errors spike, stop and leave the batch for manual review.
+# - Work/episode files are never deleted by cleanup.

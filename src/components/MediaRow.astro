@@ -1,0 +1,68 @@
+---
+import type { Lang } from '../lib/types';
+import type { RowView } from '../lib/catalog';
+import { t } from '../lib/i18n';
+import Icon from './Icon.astro';
+import MediaCard from './MediaCard.astro';
+
+interface Props {
+  row: RowView;
+  lang: Lang;
+}
+
+const { row, lang } = Astro.props;
+const headingId = `row-${row.id.replace(/[^a-zA-Z0-9]+/g, '-')}`;
+const showArrows = row.cards.length > 2;
+---
+
+<section class="relative py-4 sm:py-5" data-row aria-labelledby={headingId}>
+  <div class="mx-auto flex max-w-[1680px] items-end justify-between gap-4 px-4 sm:px-6 lg:px-10">
+    <div class="flex min-w-0 items-center gap-2.5">
+      {row.kind === 'collection' && (
+        <span class="grid h-7 w-7 shrink-0 place-items-center rounded-lg border border-primary/25 bg-primary/10 text-primary" aria-hidden="true">
+          <Icon name="sparkle" class="h-3.5 w-3.5" />
+        </span>
+      )}
+      <h2 id={headingId} class="truncate font-display text-[1.35rem] font-semibold tracking-[-0.015em] text-cream sm:text-[1.55rem]">
+        {row.title}
+      </h2>
+    </div>
+
+    <div class="flex shrink-0 items-center gap-2">
+      {row.href && (
+        <a
+          href={row.href}
+          class="hidden items-center gap-1 text-[0.72rem] font-semibold uppercase tracking-[0.13em] text-base-content/55 transition-colors hover:text-primary sm:inline-flex"
+        >
+          {t(lang, 'rowViewAll')}
+          <Icon name="arrow-right" class="h-3.5 w-3.5" />
+        </a>
+      )}
+      {showArrows && (
+        <div class="hidden items-center gap-1.5 md:flex">
+          <button
+            type="button"
+            data-row-prev
+            class="grid h-8 w-8 place-items-center rounded-full border border-white/10 bg-white/[0.04] text-base-content/70 transition-colors hover:border-primary/40 hover:text-primary disabled:cursor-default"
+            aria-label={lang === 'de' ? 'Weiter scrollen (zurück)' : 'Scroll back'}
+          >
+            <Icon name="chevron-left" class="h-4 w-4" />
+          </button>
+          <button
+            type="button"
+            data-row-next
+            class="grid h-8 w-8 place-items-center rounded-full border border-white/10 bg-white/[0.04] text-base-content/70 transition-colors hover:border-primary/40 hover:text-primary disabled:cursor-default"
+            aria-label={lang === 'de' ? 'Weiter scrollen' : 'Scroll forward'}
+          >
+            <Icon name="chevron-right" class="h-4 w-4" />
+          </button>
+        </div>
+      )}
+    </div>
+  </div>
+
+  <div class="hide-scrollbar media-row-scroll mt-3.5 flex gap-3.5 overflow-x-auto px-4 pb-1.5 sm:gap-4 sm:px-6 lg:px-10" data-row-scroller>
+    {row.cards.map((card) => <MediaCard card={card} lang={lang} />)}
+    <span class="w-1 shrink-0" aria-hidden="true"></span>
+  </div>
+</section>

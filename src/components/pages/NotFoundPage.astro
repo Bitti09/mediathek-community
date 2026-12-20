@@ -1,0 +1,394 @@
+---
+import type { Lang } from '../../lib/types';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import Icon from '../Icon.astro';
+import { getCatalog, getWorkBySlug } from '../../lib/catalog';
+import { otherLang, t } from '../../lib/i18n';
+import { alternateLangPath, homePath, searchPath } from '../../lib/routes';
+import { viewerFromRequest } from '../../lib/viewer';
+
+interface Props {
+  lang: Lang;
+}
+
+type IconName = 'film-reel' | 'tv' | 'music' | 'compass' | 'globe' | 'book' | 'live' | 'sparkle' | 'search' | 'film';
+
+interface Shape {
+  icon: IconName;
+  style: string;
+}
+
+interface ThemeDef {
+  icon: IconName;
+  accent: string;
+  accent2: string;
+  kicker: string;
+  title: string;
+  body: string;
+  shapes: Shape[];
+  strip?: boolean;
+  rings?: boolean;
+}
+
+const { lang } = Astro.props;
+const de = lang === 'de';
+
+function detectTheme(pathname: string): string {
+  const parts = pathname.split('/').filter(Boolean).map((part) => {
+    try { return decodeURIComponent(part); } catch { return part; }
+  });
+  const rest = ['de', 'en'].includes(parts[0] ?? '') ? parts.slice(1) : parts;
+  const first = (rest[0] ?? '').toLowerCase();
+
+  if (['filme', 'movies'].includes(first)) return 'movie';
+  if (['serien', 'series'].includes(first)) return 'series';
+  if (['titel', 'title'].includes(first)) {
+    const slug = rest[1] ?? '';
+    try {
+      const work = getWorkBySlug(getCatalog(), slug);
+      if (work?.kind === 'series') return 'series';
+    } catch {
+      // A broken catalog should never break the 404 page.
+    }
+    return 'movie';
+  }
+  if (['musik', 'music'].includes(first)) return 'music';
+  if (['dokumentation', 'documentary'].includes(first)) return 'documentary';
+  if (['kultur', 'culture'].includes(first)) return 'culture';
+  if (first === 'live') return 'live';
+  if (['sammlung', 'collection'].includes(first)) return 'collection';
+  if (['suche', 'search'].includes(first)) return 'search';
+  return 'unknown';
+}
+
+const themeKey = detectTheme(Astro.url.pathname);
+
+const THEMES: Record<string, ThemeDef> = {
+  movie: {
+    icon: 'film-reel',
+    accent: '#f0c15a',
+    accent2: '#df8a4b',
+    kicker: de ? 'Film' : 'Movie',
+    title: de ? 'Diesen Film gibt es nicht.' : 'This film doesn’t exist.',
+    body: de
+      ? 'Unter dieser Adresse liegt kein Film im Katalog. Vielleicht ist der Titel umgezogen, nicht mehr verfügbar oder die URL enthält einen Tippfehler. Auf der Filmseite kannst du weiterstöbern.'
+      : 'There is no film at this address in the catalog. It may have been moved, is no longer available, or the URL contains a typo. You can keep browsing on the Movies page.',
+    strip: true,
+    shapes: [
+      { icon: 'film-reel', style: 'top:-4.5rem;right:-4rem;width:26rem;height:26rem;transform:rotate(14deg);opacity:.16' },
+      { icon: 'film-reel', style: 'bottom:-7rem;left:-5rem;width:22rem;height:22rem;transform:rotate(-24deg);opacity:.1' },
+      { icon: 'film-reel', style: 'top:22%;left:9%;width:5.5rem;height:5.5rem;transform:rotate(-10deg);opacity:.16;animation-delay:-3s' },
+    ],
+  },
+  series: {
+    icon: 'tv',
+    accent: '#8ab7f0',
+    accent2: '#7a8df0',
+    kicker: de ? 'Serie' : 'Series',
+    title: de ? 'Diese Serie gibt es nicht.' : 'This series doesn’t exist.',
+    body: de
+      ? 'Unter dieser Adresse liegt keine Serie und keine Folge. Vielleicht wurde der Eintrag verschoben, entfernt oder die URL ist nicht vollständig. Auf der Serienseite findest du alle verfügbaren Serien und Folgen.'
+      : 'There is no series or episode at this address. The entry may have been moved, removed, or the URL may be incomplete. You can find all available series and episodes on the Series page.',
+    strip: true,
+    shapes: [
+      { icon: 'tv', style: 'top:-3rem;right:-2rem;width:25rem;height:25rem;transform:rotate(9deg);opacity:.15' },
+      { icon: 'tv', style: 'bottom:-6rem;left:-5rem;width:21rem;height:21rem;transform:rotate(-14deg);opacity:.09' },
+      { icon: 'tv', style: 'top:24%;left:8%;width:5rem;height:5rem;transform:rotate(-8deg);opacity:.17;animation-delay:-5s' },
+    ],
+  },
+  music: {
+    icon: 'music',
+    accent: '#f0a6dc',
+    accent2: '#b38af0',
+    kicker: de ? 'Musik' : 'Music',
+    title: de ? 'Diese Musikseite gibt es nicht.' : 'This music page doesn’t exist.',
+    body: de
+      ? 'Unter dieser Adresse liegt kein Musik-Eintrag. Vielleicht wurde er verschoben oder die URL enthält einen Tippfehler. Auf der Musikseite warten andere Konzerte, Porträts und Musikdokumentationen.'
+      : 'There is no music entry at this address. It may have been moved, or the URL may contain a typo. Other concerts, portraits and music documentaries are waiting on the Music page.',
+    shapes: [
+      { icon: 'music', style: 'top:4%;left:12%;width:11rem;height:11rem;transform:rotate(-14deg);opacity:.17' },
+      { icon: 'music', style: 'top:12%;right:9%;width:18rem;height:18rem;transform:rotate(12deg);opacity:.13;animation-delay:-2s' },
+      { icon: 'music', style: 'bottom:2%;left:4%;width:22rem;height:22rem;transform:rotate(9deg);opacity:.1;animation-delay:-4s' },
+      { icon: 'music', style: 'bottom:9%;right:12%;width:8.5rem;height:8.5rem;transform:rotate(-22deg);opacity:.18;animation-delay:-6s' },
+      { icon: 'music', style: 'top:42%;right:29%;width:4rem;height:4rem;transform:rotate(16deg);opacity:.24;animation-delay:-3s' },
+      { icon: 'music', style: 'top:56%;left:31%;width:3rem;height:3rem;transform:rotate(-8deg);opacity:.2;animation-delay:-7s' },
+    ],
+  },
+  documentary: {
+    icon: 'compass',
+    accent: '#8fe0c8',
+    accent2: '#5bb7c9',
+    kicker: de ? 'Dokumentation' : 'Documentary',
+    title: de ? 'Diese Dokumentation gibt es nicht.' : 'This documentary doesn’t exist.',
+    body: de
+      ? 'Unter dieser Adresse liegt keine Dokumentation im Katalog. Vielleicht ist der Beitrag umgezogen, nicht mehr verfügbar oder die URL enthält einen Tippfehler. Auf der Seite Dokumentation findest du weitere Recherchen und Porträts.'
+      : 'There is no documentary at this address in the catalog. It may have been moved, is no longer available, or the URL contains a typo. More investigations and portraits are waiting on the Documentary page.',
+    rings: true,
+    shapes: [
+      { icon: 'compass', style: 'top:-2rem;right:2%;width:20rem;height:20rem;transform:rotate(18deg);opacity:.16' },
+      { icon: 'globe', style: 'bottom:-7rem;left:-4rem;width:24rem;height:24rem;transform:rotate(-8deg);opacity:.1' },
+      { icon: 'compass', style: 'top:22%;left:10%;width:5rem;height:5rem;transform:rotate(-20deg);opacity:.18;animation-delay:-4s' },
+    ],
+  },
+  culture: {
+    icon: 'book',
+    accent: '#f3b58a',
+    accent2: '#e08a78',
+    kicker: de ? 'Kultur' : 'Culture',
+    title: de ? 'Diese Kulturseite gibt es nicht.' : 'This culture page doesn’t exist.',
+    body: de
+      ? 'Unter dieser Adresse liegt kein Kultur-Eintrag. Vielleicht wurde er verschoben oder die URL enthält einen Tippfehler. Auf der Kulturseite findest du Filme, Literatur, Bühne und Stadtgeschichten.'
+      : 'There is no culture entry at this address. It may have been moved, or the URL may contain a typo. Films, literature, stage and city stories are waiting on the Culture page.',
+    shapes: [
+      { icon: 'book', style: 'top:-1rem;right:4%;width:18rem;height:18rem;transform:rotate(10deg);opacity:.16' },
+      { icon: 'book', style: 'bottom:-5rem;left:1%;width:21rem;height:21rem;transform:rotate(-14deg);opacity:.11' },
+      { icon: 'book', style: 'top:31%;left:13%;width:4rem;height:4rem;transform:rotate(-10deg);opacity:.2;animation-delay:-5s' },
+      { icon: 'book', style: 'bottom:17%;right:18%;width:4.5rem;height:4.5rem;transform:rotate(18deg);opacity:.18;animation-delay:-2s' },
+    ],
+  },
+  live: {
+    icon: 'live',
+    accent: '#f08a78',
+    accent2: '#f0c15a',
+    kicker: 'Live',
+    title: de ? 'Dieses Live-Angebot gibt es nicht.' : 'This live offering doesn’t exist.',
+    body: de
+      ? 'Unter dieser Adresse liegt kein Live-Eintrag. Vielleicht ist der Kanal gerade nicht gelistet oder die URL stimmt nicht. Die Übersicht der offiziellen Live-Seiten findest du auf der Live-Seite.'
+      : 'There is no live entry at this address. The channel may not be listed right now, or the URL may be wrong. You can find the overview of official live pages on the Live page.',
+    rings: true,
+    shapes: [
+      { icon: 'live', style: 'top:8%;right:8%;width:20rem;height:20rem;transform:rotate(0deg);opacity:.16' },
+      { icon: 'live', style: 'bottom:-3rem;left:5%;width:16rem;height:16rem;transform:rotate(-8deg);opacity:.1;animation-delay:-3s' },
+    ],
+  },
+  collection: {
+    icon: 'sparkle',
+    accent: '#8fe0c8',
+    accent2: '#f0c15a',
+    kicker: de ? 'Sammlung' : 'Collection',
+    title: de ? 'Diese Sammlung gibt es nicht.' : 'This collection doesn’t exist.',
+    body: de
+      ? 'Diese Sammlung ist nicht im Katalog. Vielleicht heißt sie anders, ist gerade nicht aktiv oder wurde entfernt. Auf der Startseite findest du unsere aktuellen Empfehlungen.'
+      : 'This collection is not in the catalog. It may have a different name, be currently inactive, or have been removed. You can find our current picks on the home page.',
+    shapes: [
+      { icon: 'sparkle', style: 'top:-2rem;right:2%;width:20rem;height:20rem;transform:rotate(8deg);opacity:.15' },
+      { icon: 'sparkle', style: 'bottom:-4rem;left:3%;width:18rem;height:18rem;transform:rotate(-12deg);opacity:.1' },
+      { icon: 'sparkle', style: 'top:24%;left:12%;width:4rem;height:4rem;opacity:.22;animation-delay:-4s' },
+      { icon: 'sparkle', style: 'top:58%;right:23%;width:3rem;height:3rem;opacity:.24;animation-delay:-2s' },
+    ],
+  },
+  search: {
+    icon: 'search',
+    accent: '#9bc7f5',
+    accent2: '#8fe0c8',
+    kicker: de ? 'Suche' : 'Search',
+    title: de ? 'Diese Suche gibt es nicht.' : 'This search doesn’t exist.',
+    body: de
+      ? 'Diese Suchadresse führt zu keiner gültigen Suche. Starte eine neue Suche nach Titeln, Themen oder Personen – oder stöbere über die Startseite.'
+      : 'This search address does not lead to a valid search. Start a new search for titles, themes or people — or browse from the home page.',
+    shapes: [
+      { icon: 'search', style: 'top:-3rem;right:-2rem;width:22rem;height:22rem;transform:rotate(-6deg);opacity:.15' },
+      { icon: 'search', style: 'bottom:-6rem;left:-3rem;width:20rem;height:20rem;transform:rotate(12deg);opacity:.09' },
+      { icon: 'search', style: 'top:25%;left:11%;width:4.5rem;height:4.5rem;opacity:.2;animation-delay:-3s' },
+    ],
+  },
+  unknown: {
+    icon: 'film',
+    accent: '#8fe0c8',
+    accent2: '#8ab7f0',
+    kicker: de ? 'Nicht gefunden' : 'Not found',
+    title: de ? 'Diese Seite gibt es nicht.' : 'This page doesn’t exist.',
+    body: de
+      ? 'Die Adresse führt zu keinem Eintrag. Vielleicht wurde die Seite verschoben oder du hast dich vertippt. Über die Startseite oder die Suche findest du zurück in den Katalog.'
+      : 'This address does not lead to an entry. The page may have been moved, or there may be a typo in the URL. The home page or search will help you find your way back to the catalog.',
+    shapes: [
+      { icon: 'film-reel', style: 'top:-2rem;right:2%;width:18rem;height:18rem;transform:rotate(12deg);opacity:.13' },
+      { icon: 'music', style: 'bottom:-3rem;left:6%;width:14rem;height:14rem;transform:rotate(-14deg);opacity:.12;animation-delay:-3s' },
+      { icon: 'book', style: 'top:26%;left:8%;width:5rem;height:5rem;transform:rotate(-8deg);opacity:.16;animation-delay:-5s' },
+      { icon: 'sparkle', style: 'bottom:20%;right:16%;width:4rem;height:4rem;opacity:.2;animation-delay:-2s' },
+    ],
+  },
+};
+
+const theme = THEMES[themeKey] ?? THEMES.unknown;
+const viewer = viewerFromRequest(lang, Astro.request);
+const altHref = alternateLangPath(Astro.url.pathname, otherLang(lang));
+---
+
+<BaseLayout
+  lang={lang}
+  title={t(lang, 'notFoundTitle')}
+  description={t(lang, 'notFoundBody')}
+  altHref={altHref}
+  country={viewer.country}
+  countrySource={viewer.countrySource}
+  noindex
+>
+  <section
+    class:list={['nf-stage', `nf-${themeKey}`]}
+    style={`--nf-accent: ${theme.accent}; --nf-accent-2: ${theme.accent2};`}
+    aria-labelledby="nf-title"
+  >
+    <div class="nf-bg" aria-hidden="true">
+      <div class="nf-noise ambient-noise"></div>
+      {theme.rings && (
+        <>
+          <span class="nf-ring nf-ring-a"></span>
+          <span class="nf-ring nf-ring-b"></span>
+        </>
+      )}
+      {theme.strip && (
+        <>
+          <span class="nf-strip nf-strip-top"></span>
+          <span class="nf-strip nf-strip-bottom"></span>
+        </>
+      )}
+      {theme.shapes.map((shape) => (
+        <div class="nf-shape" style={shape.style}>
+          <Icon name={shape.icon} strokeWidth={1.1} class="h-full w-full" />
+        </div>
+      ))}
+      <span class="nf-big404">404</span>
+    </div>
+
+    <div class="relative z-10 mx-auto flex min-h-[calc(100vh-5rem)] max-w-5xl flex-col items-center justify-center px-4 py-20 text-center sm:px-6 lg:py-28">
+      <span class="nf-badge inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-[0.66rem] font-bold uppercase tracking-[0.17em]">
+        <Icon name={theme.icon} class="h-4 w-4" />
+        {theme.kicker} · {de ? 'Fehler 404' : 'Error 404'}
+      </span>
+
+      <h1
+        id="nf-title"
+        class="mt-6 max-w-4xl text-balance font-display text-[2.8rem] font-semibold leading-[0.95] tracking-[-0.03em] text-cream drop-shadow-[0_4px_30px_rgba(0,0,0,0.55)] sm:text-7xl lg:text-[5.6rem]"
+      >
+        {theme.title}
+      </h1>
+
+      <p class="mt-5 max-w-xl text-pretty text-[0.98rem] leading-relaxed text-base-content/65 sm:text-[1.05rem]">
+        {theme.body}
+      </p>
+
+      <div class="mt-9 flex flex-wrap justify-center gap-3">
+        <a href={homePath(lang)} class="btn btn-primary h-11 min-h-0 gap-2 rounded-full px-6 text-[0.85rem] font-bold shadow-[0_14px_38px_-16px_var(--color-primary)]">
+          <Icon name="arrow-right" class="h-4 w-4 rotate-180" />
+          {t(lang, 'backHome')}
+        </a>
+        <a
+          href={searchPath(lang)}
+          class="btn h-11 min-h-0 gap-2 rounded-full border-white/15 bg-white/[0.07] px-6 text-[0.85rem] font-semibold text-cream backdrop-blur-md hover:border-white/25 hover:bg-white/[0.12]"
+        >
+          <Icon name="search" class="h-4 w-4" />
+          {t(lang, 'navSearch')}
+        </a>
+      </div>
+    </div>
+  </section>
+</BaseLayout>
+
+<style>
+  .nf-stage {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    background: var(--color-base-100);
+  }
+
+  .nf-bg {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    background:
+      radial-gradient(72% 85% at 82% 8%, color-mix(in oklab, var(--nf-accent) 27%, transparent), transparent 62%),
+      radial-gradient(64% 85% at 8% 96%, color-mix(in oklab, var(--nf-accent-2) 22%, transparent), transparent 62%),
+      linear-gradient(155deg, #071419 0%, #0c2027 52%, #08151a 100%);
+  }
+
+  .nf-noise {
+    position: absolute;
+    inset: 0;
+    opacity: 0.14;
+    mix-blend-mode: soft-light;
+  }
+
+  .nf-shape {
+    position: absolute;
+    color: var(--nf-accent);
+    pointer-events: none;
+    animation: nf-drift 11s ease-in-out infinite;
+  }
+
+  .nf-shape :global(svg) {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  .nf-strip {
+    position: absolute;
+    left: 0;
+    right: 0;
+    height: 26px;
+    background: repeating-linear-gradient(
+      90deg,
+      transparent 0 10px,
+      color-mix(in oklab, var(--nf-accent) 85%, transparent) 10px 19px,
+      transparent 19px 33px
+    );
+    opacity: 0.2;
+    border-top: 1px dashed color-mix(in oklab, var(--nf-accent) 35%, transparent);
+    border-bottom: 1px dashed color-mix(in oklab, var(--nf-accent) 35%, transparent);
+  }
+  .nf-strip-top { top: 22px; }
+  .nf-strip-bottom { bottom: 22px; opacity: 0.12; }
+
+  .nf-ring {
+    position: absolute;
+    border-radius: 999px;
+    border: 1px solid color-mix(in oklab, var(--nf-accent) 32%, transparent);
+    pointer-events: none;
+  }
+  .nf-ring-a {
+    width: 44rem;
+    height: 44rem;
+    right: -15rem;
+    top: -17rem;
+    box-shadow:
+      0 0 0 4.5rem color-mix(in oklab, var(--nf-accent) 7%, transparent),
+      0 0 0 10rem color-mix(in oklab, var(--nf-accent) 5%, transparent);
+  }
+  .nf-ring-b {
+    width: 34rem;
+    height: 34rem;
+    left: -15rem;
+    bottom: -15rem;
+    box-shadow:
+      0 0 0 4rem color-mix(in oklab, var(--nf-accent-2) 7%, transparent),
+      0 0 0 9rem color-mix(in oklab, var(--nf-accent-2) 5%, transparent);
+  }
+
+  .nf-big404 {
+    position: absolute;
+    right: -0.06em;
+    bottom: -0.22em;
+    font-family: var(--font-display);
+    font-size: clamp(15rem, 41vw, 40rem);
+    font-weight: 600;
+    line-height: 0.74;
+    letter-spacing: -0.07em;
+    color: color-mix(in oklab, var(--nf-accent) 14%, transparent);
+    pointer-events: none;
+    user-select: none;
+  }
+
+  .nf-badge {
+    color: var(--nf-accent);
+    border-color: color-mix(in oklab, var(--nf-accent) 38%, transparent);
+    background: color-mix(in oklab, var(--nf-accent) 10%, transparent);
+    backdrop-filter: blur(10px);
+  }
+
+  @keyframes nf-drift {
+    0%, 100% { translate: 0 0; }
+    50% { translate: 0 -15px; }
+  }
+</style>

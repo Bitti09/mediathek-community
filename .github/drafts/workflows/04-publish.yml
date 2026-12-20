@@ -1,0 +1,71 @@
+# DRAFT — promote to .github/workflows/04-publish.yml and configure Cloudflare
+# deployment credentials. The deploy step is gated by a repository variable so
+# the workflow can be promoted before deployment is enabled.
+name: Publish site
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "catalog/**"
+      - "src/**"
+      - "public/**"
+      - "scripts/**"
+      - "astro.config.mjs"
+      - "cloudflare.config.ts"
+      - "package.json"
+      - "pnpm-lock.yaml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-production
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5 # TODO: pin SHA
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4 # TODO: pin SHA
+        with:
+          version: 10
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v5 # TODO: pin SHA
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Validate catalog
+        run: pnpm validate
+
+      - name: Type-check
+        run: pnpm check
+
+      - name: Build
+        run: pnpm build
+
+      # The Astro Cloudflare adapter v15 uses the `cf` CLI (not Wrangler/Pages).
+      # Set repository/environment variable CLOUDFLARE_DEPLOY_ENABLED=true and the
+      # CLOUDFLARE_API_TOKEN + CLOUDFLARE_ACCOUNT_ID secrets after verifying which
+      # auth variables the current `cf` CLI expects.
+      - name: Deploy with cf CLI
+        if: ${{ vars.CLOUDFLARE_DEPLOY_ENABLED == 'true' }}
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: pnpm exec cf deploy
+
+      - name: Deployment skipped notice
+        if: ${{ vars.CLOUDFLARE_DEPLOY_ENABLED != 'true' }}
+        run: echo "Build verified. Deployment is disabled until vars.CLOUDFLARE_DEPLOY_ENABLED is set to true."

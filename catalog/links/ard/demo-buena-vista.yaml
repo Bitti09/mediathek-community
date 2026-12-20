@@ -1,0 +1,28 @@
+id: link:ard:demo-buena-vista
+broadcaster: ard
+channel: Das Erste
+sourceId: demo-buena-vista
+officialUrl: https://www.ardmediathek.de/
+target:
+  kind: movie
+  id: movie:buena-vista-social-club
+firstSeenAt: 2026-12-12T09:00:00Z
+availability:
+  regionMode: only
+  regions:
+    - DE
+  reachable: true
+  state: active
+  observedAt: 2026-12-19T08:00:00Z
+  endsAt: 2027-01-31T22:59:00Z
+  declaredEnd: 31.01.2027 23:59
+  timezone: Europe/Berlin
+technical:
+  quality: hd
+  audio:
+    - language: de
+      kind: original
+    - language: es
+      kind: original
+  subtitles:
+    - de

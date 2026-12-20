@@ -1,0 +1,45 @@
+---
+import type { Lang } from '../lib/types';
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { otherLang } from '../lib/i18n';
+import { alternateLangPath } from '../lib/routes';
+import { viewerFromRequest } from '../lib/viewer';
+
+interface Props {
+  lang: Lang;
+  title: string;
+  eyebrow: string;
+  description: string;
+  active: 'about' | 'imprint' | 'privacy';
+}
+
+const { lang, title, eyebrow, description, active } = Astro.props;
+const viewer = viewerFromRequest(lang, Astro.request);
+const altHref = alternateLangPath(Astro.url.pathname, otherLang(lang));
+---
+
+<BaseLayout
+  lang={lang}
+  title={title}
+  description={description}
+  altHref={altHref}
+  active={active}
+  country={viewer.country}
+  countrySource={viewer.countrySource}
+>
+  <header class="relative overflow-hidden border-b border-white/[0.06]">
+    <div class="pointer-events-none absolute inset-0 bg-[radial-gradient(70%_130%_at_18%_0%,color-mix(in_oklab,var(--color-primary)_11%,transparent),transparent_60%)]"></div>
+    <div class="relative mx-auto max-w-[1680px] px-4 pb-9 pt-10 sm:px-6 sm:pb-10 sm:pt-12 lg:px-10">
+      <p class="eyebrow text-primary">{eyebrow}</p>
+      <h1 class="mt-3 max-w-4xl text-balance font-display text-[2.5rem] font-semibold leading-[1] tracking-[-0.025em] text-cream sm:text-5xl">
+        {title}
+      </h1>
+    </div>
+  </header>
+
+  <div class="mx-auto max-w-3xl px-4 py-10 sm:px-6 lg:px-0 lg:py-14">
+    <div class="legal-prose">
+      <slot />
+    </div>
+  </div>
+</BaseLayout>

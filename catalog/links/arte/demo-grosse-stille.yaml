@@ -1,0 +1,28 @@
+id: link:arte:demo-grosse-stille
+broadcaster: arte
+channel: ARTE
+sourceId: demo-grosse-stille
+officialUrl: https://www.arte.tv/de/
+target:
+  kind: movie
+  id: movie:die-grosse-stille
+firstSeenAt: 2026-12-11T09:00:00Z
+availability:
+  regionMode: only
+  regions:
+    - DE
+    - FR
+  reachable: true
+  state: active
+  observedAt: 2026-12-19T08:00:00Z
+  endsAt: 2027-03-01T22:59:00Z
+  declaredEnd: 01.03.2027 23:59
+  timezone: Europe/Berlin
+technical:
+  quality: hd
+  audio:
+    - language: de
+      kind: original
+  subtitles:
+    - de
+    - fr

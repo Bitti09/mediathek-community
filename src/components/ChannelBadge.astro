@@ -1,0 +1,44 @@
+---
+import { channelLogo } from '../lib/channels';
+
+interface Props {
+  broadcaster: string;
+  channel?: string;
+  size?: 'xs' | 'sm' | 'md' | 'lg';
+  class?: string;
+  solid?: boolean;
+}
+
+const { broadcaster, channel, size = 'sm', class: className = '', solid = false } = Astro.props;
+const logo = channelLogo(broadcaster);
+const label = channel || broadcaster.toUpperCase();
+
+const sizeClass = {
+  xs: 'gap-1 rounded px-1.5 py-0.5 text-[0.6rem]',
+  sm: 'gap-1.5 rounded-md px-2 py-1 text-[0.68rem]',
+  md: 'gap-2 rounded-lg px-2.5 py-1.5 text-xs',
+  lg: 'gap-2 rounded-lg px-3 py-2 text-sm',
+}[size];
+
+const imageClass = {
+  xs: 'h-2.5 w-auto',
+  sm: 'h-3 w-auto',
+  md: 'h-3.5 w-auto',
+  lg: 'h-4 w-auto',
+}[size];
+---
+
+<span
+  class:list={[
+    'inline-flex max-w-full shrink-0 items-center font-semibold leading-none tracking-[0.08em]',
+    solid
+      ? 'bg-base-content text-base-100'
+      : 'border border-white/10 bg-base-100/60 text-base-content/90 backdrop-blur-sm',
+    sizeClass,
+    className,
+  ]}
+  title={label}
+>
+  {logo && <img src={logo} alt="" class={`${imageClass} object-contain`} loading="lazy" decoding="async" />}
+  <span class="truncate">{label}</span>
+</span>

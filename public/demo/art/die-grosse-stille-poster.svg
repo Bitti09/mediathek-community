@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 1200" width="800" height="1200" role="img" aria-label="Demo-Poster für Die große Stille">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="0.8" y2="1">
+      <stop offset="0" stop-color="#0e1517"/><stop offset="0.48" stop-color="#253537"/><stop offset="0.8" stop-color="#5a6d69"/><stop offset="1" stop-color="#c8c3ad"/>
+    </linearGradient>
+    <radialGradient id="v" cx="0.65" cy="0.38" r="0.8">
+      <stop offset="0" stop-color="#c8c3ad" stop-opacity="0.35"/><stop offset="0.55" stop-color="#253537" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="0.72"/>
+    </radialGradient>
+    <filter id="b" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="55"/></filter>
+    <filter id="n"><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" stitchTiles="stitch"/><feColorMatrix type="saturate" values="0"/><feComponentTransfer><feFuncA type="linear" slope="0.07"/></feComponentTransfer></filter>
+  </defs>
+  <rect width="800" height="1200" fill="url(#g)"/>
+  <circle cx="600" cy="330" r="260" fill="#c8c3ad" opacity="0.3" filter="url(#b)"/>
+  <circle cx="170" cy="760" r="240" fill="#5a6d69" opacity="0.45" filter="url(#b)"/>
+  <g opacity="0.3" fill="none" stroke="#e7e1cf" stroke-width="2">
+    <circle cx="560" cy="390" r="170"/><circle cx="560" cy="390" r="240"/><circle cx="560" cy="390" r="310"/>
+  </g>
+  <text x="70" y="835" font-family="Georgia, 'Times New Roman', serif" font-size="78" fill="#f6eedf" letter-spacing="-1">Die große</text>
+  <text x="70" y="921" font-family="Georgia, 'Times New Roman', serif" font-size="78" fill="#f6eedf" letter-spacing="-1">Stille</text>
+  <text x="72" y="1142" font-family="ui-sans-serif, system-ui, sans-serif" font-size="20" letter-spacing="5" fill="#e7e1cf" opacity="0.9">MEDIATHEK.COMMUNITY · DEMO</text>
+  <rect width="800" height="1200" fill="url(#v)"/>
+  <rect width="800" height="1200" filter="url(#n)" opacity="0.5"/>
+</svg>

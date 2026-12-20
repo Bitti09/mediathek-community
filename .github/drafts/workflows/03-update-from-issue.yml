@@ -1,0 +1,87 @@
+# DRAFT — promote to .github/workflows/03-update-from-issue.yml after implementing
+# scripts/github/update.mjs. The script (not this YAML) must verify that the
+# commenter has write/triage permission before doing anything.
+name: Update — single-link or TMDB refresh from issue
+
+on:
+  issues:
+    types: [labeled]
+  issue_comment:
+    types: [created]
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: update-${{ github.event.issue.number }}
+  cancel-in-progress: false
+
+jobs:
+  update:
+    if: >-
+      (github.event_name == 'issues' &&
+       github.event.label.name == 'update:approved' &&
+       github.event.issue.state == 'open') ||
+      (github.event_name == 'issue_comment' &&
+       github.event.issue.pull_request == null &&
+       startsWith(github.event.comment.body, '/update '))
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout default branch
+        uses: actions/checkout@v5 # TODO: pin SHA
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          fetch-depth: 0
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4 # TODO: pin SHA
+        with:
+          version: 10
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v5 # TODO: pin SHA
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Mint bot token
+        id: bot-token
+        uses: actions/create-github-app-token@v2 # TODO: pin SHA
+        with:
+          app-id: ${{ vars.BOT_APP_ID }}
+          private-key: ${{ secrets.BOT_APP_PRIVATE_KEY }}
+
+      - name: Run update bot
+        env:
+          GITHUB_TOKEN: ${{ steps.bot-token.outputs.token }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+          REPOSITORY: ${{ github.repository }}
+          # Empty when triggered by a label; the script uses /update link by default then.
+          COMMAND: ${{ github.event.comment.body || '' }}
+          COMMENT_ID: ${{ github.event.comment.id || '' }}
+          COMMENT_AUTHOR: ${{ github.event.comment.user.login || '' }}
+          COMMENT_ASSOCIATION: ${{ github.event.comment.author_association || '' }}
+          TMDB_READ_ACCESS_TOKEN: ${{ secrets.TMDB_READ_ACCESS_TOKEN }}
+          TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
+        run: node scripts/github/update.mjs
+
+      - name: Comment on failure
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+        run: |
+          gh issue comment "$ISSUE_NUMBER" --repo "${{ github.repository }}" \
+            --body "The update bot stopped before producing a result. A maintainer needs to check the workflow log. Nothing was written to \`main\`."
+
+# Notes for the implementation:
+# - Only the exact grammar `/update link` or `/update tmdb` is accepted.
+# - Ignore comments written by bots and dedupe by COMMENT_ID.
+# - Verify write/triage permission through the API, not via author_association alone.
+# - One active update PR per target; reuse it rather than opening duplicates.
+# - Touch only the target link/work/episode file(s). Never push to main.
+# - A blocked / 404 / consent-wall fetch is recorded as unverified, never as expired.

@@ -1,0 +1,17 @@
+id: live:arte:arte
+broadcaster: arte
+channel: ARTE
+topics:
+  - culture
+  - documentary
+language: de
+originCountry: FR
+officialUrl: https://www.arte.tv/de/live/
+availability:
+  regionMode: only
+  regions:
+    - DE
+    - FR
+  reachable: true
+  state: active
+  observedAt: 2026-12-19T09:00:00Z

@@ -1,0 +1,33 @@
+id: link:arte:demo-himmel
+broadcaster: arte
+channel: ARTE
+sourceId: demo-himmel
+officialUrl: https://www.arte.tv/de/
+target:
+  kind: movie
+  id: movie:der-himmel-ueber-berlin
+firstSeenAt: 2026-12-01T09:00:00Z
+availability:
+  regionMode: only
+  regions:
+    - DE
+    - FR
+    - AT
+    - CH
+  reachable: true
+  state: active
+  observedAt: 2026-12-19T08:00:00Z
+  endsAt: 2026-12-28T22:59:00Z
+  declaredEnd: 28.12.2026 23:59
+  timezone: Europe/Berlin
+technical:
+  quality: fullHd
+  audio:
+    - language: de
+      kind: original
+    - language: fr
+      kind: dubbed
+  subtitles:
+    - de
+    - fr
+    - en

@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" width="1600" height="900" role="img" aria-label="Abstraktes Demo-Artwork für Die große Stille">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0e1517"/><stop offset="0.52" stop-color="#253537"/><stop offset="0.84" stop-color="#5a6d69"/><stop offset="1" stop-color="#c8c3ad"/>
+    </linearGradient>
+    <radialGradient id="v" cx="0.62" cy="0.42" r="0.75">
+      <stop offset="0" stop-color="#c8c3ad" stop-opacity="0.25"/><stop offset="0.6" stop-color="#253537" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="0.55"/>
+    </radialGradient>
+    <filter id="b" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="70"/></filter>
+    <filter id="n"><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" stitchTiles="stitch"/><feColorMatrix type="saturate" values="0"/><feComponentTransfer><feFuncA type="linear" slope="0.06"/></feComponentTransfer></filter>
+  </defs>
+  <rect width="1600" height="900" fill="url(#g)"/>
+  
+    <circle cx="1194" cy="202" r="410" fill="#c8c3ad" opacity="0.26" filter="url(#b)" />
+    <circle cx="240" cy="767" r="360" fill="#5a6d69" opacity="0.35" filter="url(#b)" />
+    <circle cx="849" cy="636" r="250" fill="#253537" opacity="0.55" filter="url(#b)" />
+  
+  
+        <g fill="none" stroke="#e7e1cf" opacity="0.28">
+          <path d="M900 900 L900 430 C 900 250, 1100 250, 1100 430 L1100 900" stroke-width="3"/>
+          <path d="M1010 900 L1010 520 C 1010 430, 1110 430, 1110 520 L1110 900" stroke-width="2"/>
+          <path d="M1130 900 L1130 430 C 1130 250, 1330 250, 1330 430 L1330 900" stroke-width="3"/>
+        </g>
+        <rect x="0" y="800" width="1600" height="100" fill="#070d0f" opacity="0.7"/>
+      
+  <rect width="1600" height="900" fill="url(#v)"/>
+  <rect width="1600" height="900" filter="url(#n)" opacity="0.5"/>
+  <g opacity="0.55" fill="none" stroke="#e7e1cf" stroke-width="1">
+    <rect x="40" y="40" width="1520" height="820" rx="10"/>
+  </g>
+</svg>

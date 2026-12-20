@@ -1,0 +1,38 @@
+id: picks
+title:
+  de: Sehenswert
+  en: Worth Watching
+description:
+  de: Handverlesene Fundstücke aus den Mediatheken — ohne Algorithmus, nur nach redaktioneller Reihenfolge.
+  en: Hand-picked finds from the public-service media libraries — no algorithm, just editorial order.
+items:
+  - target:
+      kind: work
+      id: movie:der-himmel-ueber-berlin
+    note:
+      de: Ein großes Stadtgedicht — und ein Film, der beim Wiedersehen noch größer wird.
+      en: A great poem of a city — and a film that grows even larger on a second viewing.
+  - target:
+      kind: work
+      id: movie:die-grosse-stille
+    note:
+      de: Drei Stunden Ruhe, die sich wie ein tiefer Atemzug anfühlen.
+      en: Nearly three hours of quiet that feel like a deep breath.
+  - target:
+      kind: work
+      id: movie:amy
+    note:
+      de: Näher an einer Ausnahmekünstlerin kann ein Porträt kaum sein.
+      en: Few portraits get this close to an exceptional artist.
+  - target:
+      kind: work
+      id: series:tatort
+    note:
+      de: Unsere Beispielfolgen zeigen, wie die Reihe über mehrere Sendeanstalten hinweg funktioniert.
+      en: Our example episodes show how the series works across several broadcasters.
+  - target:
+      kind: work
+      id: movie:buena-vista-social-club
+    note:
+      de: Musik, die man nicht nur hört, sondern in der man wohnen möchte.
+      en: Music you do not just hear — you want to move in.

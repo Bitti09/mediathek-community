@@ -1,0 +1,13 @@
+---
+import TitlePage from '../../../components/pages/TitlePage.astro';
+import NotFoundPage from '../../../components/pages/NotFoundPage.astro';
+import { isLang } from '../../../lib/i18n';
+
+const rawLang = Astro.params.lang;
+const slug = Astro.params.slug ?? '';
+const lang = isLang(rawLang) ? rawLang : 'en';
+const valid = rawLang === 'en';
+if (!valid) Astro.response.status = 404;
+---
+
+{valid ? <TitlePage lang="en" slug={slug} /> : <NotFoundPage lang={lang} />}

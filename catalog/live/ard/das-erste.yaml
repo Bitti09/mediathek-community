@@ -1,0 +1,16 @@
+id: live:ard:das-erste
+broadcaster: ard
+channel: Das Erste
+topics:
+  - news
+  - culture
+language: de
+originCountry: DE
+officialUrl: https://www.ardmediathek.de/live
+availability:
+  regionMode: only
+  regions:
+    - DE
+  reachable: true
+  state: active
+  observedAt: 2026-12-19T09:00:00Z

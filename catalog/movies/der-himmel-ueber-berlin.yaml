@@ -1,0 +1,66 @@
+id: movie:der-himmel-ueber-berlin
+kind: movie
+title:
+  de: Der Himmel über Berlin
+  en: Wings of Desire
+description:
+  de: Ein Film über Berlin, über Engel, die Menschen beobachten, und über die Sehnsucht, sterblich zu werden. Wim Wenders’ poetisches Stadtporträt ist ein Klassiker des europäischen Kinos.
+  en: A poem about Berlin, angels who watch over people, and the longing to become mortal. Wim Wenders’ portrait of the city is a landmark of European cinema.
+year: 1987
+runtimeMinutes: 128
+themes:
+  - culture
+tags:
+  - cinema
+  - classic
+  - berlin
+originCountries:
+  - DE
+  - FR
+highlight: 1
+addedAt: 2026-12-10T09:00:00Z
+tmdb:
+  type: movie
+  id: 144
+  matchedBy: manual
+images:
+  backdropPath: /demo/art/der-himmel-ueber-berlin-backdrop.svg
+  posterPath: /demo/art/der-himmel-ueber-berlin-poster.svg
+credits:
+  cast:
+    - id: 900001
+      name: Bruno Ganz
+      character: Damiel
+    - id: 900002
+      name: Solveig Dommartin
+      character: Marion
+    - id: 900003
+      name: Otto Sander
+      character: Cassiel
+    - id: 900004
+      name: Peter Falk
+      character: Der amerikanische Schauspieler
+    - id: 900005
+      name: Curt Bois
+      character: Homer
+  crew:
+    - id: 900010
+      name: Wim Wenders
+      job: Director
+      department: Directing
+    - id: 900011
+      name: Peter Handke
+      job: Screenplay
+      department: Writing
+    - id: 900012
+      name: Jürgen Knieper
+      job: Original Music Composer
+      department: Sound
+    - id: 900013
+      name: Henri Alekan
+      job: Director of Photography
+      department: Camera
+    - id: 900014
+      name: Peter Przygodda
+      job: Editor
+      department: Editing

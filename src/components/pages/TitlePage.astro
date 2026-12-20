@@ -1,0 +1,374 @@
+---
+import type { Lang, Theme, Work } from '../../lib/types';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import AvailabilityBox from '../AvailabilityBox.astro';
+import CountryFlag from '../CountryFlag.astro';
+import Icon from '../Icon.astro';
+import LinkCard from '../LinkCard.astro';
+import NotFoundPage from './NotFoundPage.astro';
+import {
+  episodeSlug,
+  getCatalog,
+  getEligibleLinkViews,
+  getSeriesEpisodes,
+  getWorkBySlug,
+  getWorkCard,
+  themeLabel,
+} from '../../lib/catalog';
+import { imageSource } from '../../lib/images';
+import { countryName } from '../../lib/countries';
+import { localized, otherLang, t } from '../../lib/i18n';
+import { alternateLangPath, searchPath, sectionPath } from '../../lib/routes';
+import { SECTION_META, type SectionKey } from '../../lib/sections';
+import { formatAddedDate } from '../../lib/time';
+import { viewerFromRequest } from '../../lib/viewer';
+
+interface Props {
+  lang: Lang;
+  slug: string;
+}
+
+const { lang, slug } = Astro.props;
+const viewer = viewerFromRequest(lang, Astro.request);
+const catalog = getCatalog();
+const work = getWorkBySlug(catalog, slug);
+
+if (!work) {
+  Astro.response.status = 404;
+}
+
+const altHref = alternateLangPath(Astro.url.pathname, otherLang(lang));
+const workCard = work ? getWorkCard(catalog, viewer, work) : null;
+const eligibleLinks = workCard?.eligibleLinks ?? [];
+const title = work ? localized(work.title, lang, work.id) : '';
+const description = work ? localized(work.description, lang) : '';
+const backdrop = work ? imageSource(work.images?.backdropPath, 'backdrop', '100vw') : null;
+const poster = work ? imageSource(work.images?.posterPath, 'poster', '320px') : null;
+const trailer = work?.trailer?.provider === 'youtube' ? work.trailer : undefined;
+const primarySection: SectionKey = (work?.themes?.[0] as Theme | undefined) ?? (work?.kind === 'series' ? 'series' : 'movies');
+
+const episodes = work?.kind === 'series'
+  ? getSeriesEpisodes(catalog, work.id).map((episode) => ({
+      episode,
+      slug: episodeSlug(episode),
+      image: imageSource(episode.images?.stillPath ?? work.images?.backdropPath, 'still', '(min-width: 640px) 12rem, 100vw'),
+      links: getEligibleLinkViews(catalog, catalog.linksByTarget.get(episode.id) ?? [], viewer),
+    }))
+  : [];
+
+function metaYear(w: Work): string {
+  if (w.kind === 'series' && w.firstAirYear) return t(lang, 'firstAirYear', { year: w.firstAirYear });
+  if (w.year) return String(w.year);
+  return '';
+}
+
+const yearLabel = work ? metaYear(work) : '';
+const runtimeLabel = work?.runtimeMinutes ? t(lang, 'runtimeMinutes', { minutes: work.runtimeMinutes }) : '';
+
+// Cast and crew come from the TMDB snapshot in the work file. Each person links
+// to the search page filtered by that TMDB person id (and prefilled with the name).
+const cast = (work?.credits?.cast ?? []).filter((person) => person && person.id && person.name).slice(0, 12);
+const crew = (work?.credits?.crew ?? []).filter((person) => person && person.id && person.name).slice(0, 12);
+
+const JOB_LABELS: Record<string, { de: string; en: string }> = {
+  Director: { de: 'Regie', en: 'Director' },
+  Screenplay: { de: 'Drehbuch', en: 'Screenplay' },
+  Writer: { de: 'Drehbuch', en: 'Writer' },
+  Story: { de: 'Idee', en: 'Story' },
+  Producer: { de: 'Produktion', en: 'Producer' },
+  'Executive Producer': { de: 'Ausführende Produktion', en: 'Executive Producer' },
+  'Director of Photography': { de: 'Kamera', en: 'Cinematography' },
+  Editor: { de: 'Schnitt', en: 'Editor' },
+  'Original Music Composer': { de: 'Musik', en: 'Music' },
+  Music: { de: 'Musik', en: 'Music' },
+  'Production Design': { de: 'Szenenbild', en: 'Production Design' },
+  'Costume Design': { de: 'Kostüm', en: 'Costume Design' },
+  'Visual Effects Supervisor': { de: 'Visuelle Effekte', en: 'Visual Effects' },
+  Casting: { de: 'Casting', en: 'Casting' },
+  Creator: { de: 'Idee', en: 'Creator' },
+  'Series Composition': { de: 'Serienkonzept', en: 'Series Composition' },
+};
+
+function jobLabel(job: string | undefined, department: string | undefined): string {
+  if (job && JOB_LABELS[job]) return JOB_LABELS[job][lang];
+  return job || department || (lang === 'de' ? 'Crew' : 'Crew');
+}
+
+function personHref(id: number, name: string): string {
+  return `${searchPath(lang)}?q=${encodeURIComponent(name)}&person=${encodeURIComponent(id)}`;
+}
+
+function initials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return '?';
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0] ?? ''}${parts[parts.length - 1][0] ?? ''}`.toUpperCase();
+}
+
+const hasPeople = cast.length > 0 || crew.length > 0;
+---
+
+{
+  !work ? (
+    <NotFoundPage lang={lang} />
+  ) : (
+    <BaseLayout
+      lang={lang}
+      title={title}
+      description={description || t(lang, 'footerDisclaimer')}
+      altHref={altHref}
+      country={viewer.country}
+      countrySource={viewer.countrySource}
+    >
+      <article>
+        <header class="relative isolate overflow-hidden">
+          <div class="absolute inset-0 -z-10 bg-ink-950">
+            {backdrop ? (
+              <img
+                src={backdrop.src}
+                srcset={backdrop.srcSet}
+                sizes={backdrop.srcSet ? '100vw' : undefined}
+                alt=""
+                class="h-full w-full object-cover object-center opacity-55"
+                loading="eager"
+                fetchpriority="high"
+                decoding="async"
+              />
+            ) : (
+              <div class="media-card-art h-full w-full opacity-70"></div>
+            )}
+            <div class="absolute inset-0 bg-gradient-to-t from-base-100 via-base-100/80 to-base-100/30"></div>
+            <div class="absolute inset-0 bg-[linear-gradient(90deg,var(--color-base-100)_0%,transparent_55%,color-mix(in_oklab,var(--color-base-100)_40%,transparent)_100%)]"></div>
+            <div class="ambient-noise pointer-events-none absolute inset-0 opacity-[0.14] mix-blend-soft-light"></div>
+          </div>
+
+          <div class="mx-auto max-w-[1680px] px-4 pb-8 pt-7 sm:px-6 sm:pb-10 sm:pt-9 lg:px-10">
+            <a
+              href={sectionPath(lang, primarySection)}
+              class="inline-flex items-center gap-1.5 text-[0.72rem] font-semibold uppercase tracking-[0.13em] text-base-content/55 transition-colors hover:text-primary"
+            >
+              <Icon name="chevron-left" class="h-3.5 w-3.5" />
+              {t(lang, 'back')}: {SECTION_META[primarySection].title[lang]}
+            </a>
+
+            <div class="mt-6 flex flex-col gap-6 sm:flex-row sm:items-end sm:gap-7">
+              {poster && (
+                <img
+                  src={poster.src}
+                  srcset={poster.srcSet}
+                  sizes={poster.sizes ?? '176px'}
+                  alt={`${title} — Poster`}
+                  width="352"
+                  height="528"
+                  class="hidden aspect-[2/3] w-36 shrink-0 rounded-xl border border-white/10 object-cover shadow-[0_24px_60px_-22px_rgba(0,0,0,0.9)] md:block lg:w-44"
+                  loading="eager"
+                  decoding="async"
+                />
+              )}
+
+              <div class="min-w-0 max-w-4xl">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="eyebrow text-primary">{work.themes.map((theme) => themeLabel(theme, lang)).join(' · ')}</span>
+                  <span class="h-1 w-1 rounded-full bg-primary/50" aria-hidden="true"></span>
+                  <span class="rounded-full border border-white/10 bg-white/[0.05] px-2.5 py-1 text-[0.62rem] font-semibold uppercase tracking-[0.13em] text-base-content/60">
+                    {work.kind === 'series' ? (lang === 'de' ? 'Serie' : 'Series') : (lang === 'de' ? 'Film' : 'Movie')}
+                  </span>
+                </div>
+
+                <h1 class="mt-3 text-balance font-display text-[2.5rem] font-semibold leading-[0.98] tracking-[-0.025em] text-cream drop-shadow-[0_2px_24px_rgba(0,0,0,0.4)] sm:text-6xl lg:text-[4.25rem]">
+                  {title}
+                </h1>
+
+                <div class="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 text-[0.82rem] text-base-content/70">
+                  {yearLabel && <span>{yearLabel}</span>}
+                  {runtimeLabel && (
+                    <>
+                      <span class="h-1 w-1 rounded-full bg-base-content/30" aria-hidden="true"></span>
+                      <span>{runtimeLabel}</span>
+                    </>
+                  )}
+                  {work.originCountries?.map((code) => (
+                    <span class="inline-flex items-center gap-1.5">
+                      <span class="h-1 w-1 rounded-full bg-base-content/30" aria-hidden="true"></span>
+                      <CountryFlag code={code} lang={lang} class="h-3 w-auto" decorative />
+                      <span>{countryName(code, lang)}</span>
+                    </span>
+                  ))}
+                </div>
+
+                {trailer && (
+                  <div class="mt-5">
+                    <button
+                      type="button"
+                      class="btn h-10 min-h-0 gap-2 rounded-full border border-white/15 bg-white/[0.06] px-4 text-[0.8rem] font-semibold text-cream hover:border-white/25 hover:bg-white/[0.11]"
+                      data-trailer-open
+                      data-trailer-provider={trailer.provider}
+                      data-trailer-key={trailer.key}
+                      data-trailer-title={title}
+                    >
+                      <Icon name="play" class="h-3.5 w-3.5" />
+                      {t(lang, 'trailer')}
+                    </button>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        </header>
+
+        <div class="mx-auto grid max-w-[1680px] gap-8 px-4 pb-12 pt-5 sm:px-6 lg:grid-cols-[minmax(0,1fr)_minmax(21rem,25rem)] lg:gap-10 lg:px-10">
+          <div class="min-w-0">
+            {description && (
+              <section aria-label={lang === 'de' ? 'Beschreibung' : 'Description'}>
+                <p class="max-w-3xl text-pretty text-[1rem] leading-[1.8] text-base-content/78 sm:text-[1.05rem]">
+                  {description}
+                </p>
+              </section>
+            )}
+
+            {hasPeople && (
+              <div class:list={['mt-8 grid gap-4', cast.length > 0 && crew.length > 0 ? 'sm:grid-cols-2' : 'grid-cols-1']}>
+                {cast.length > 0 && (
+                  <section class="glass-panel rounded-2xl p-4 sm:p-5" aria-labelledby="cast-heading">
+                    <div class="flex items-center justify-between gap-3">
+                      <h2 id="cast-heading" class="flex items-center gap-2 font-display text-[1.22rem] font-semibold tracking-[-0.01em] text-cream">
+                        <span class="text-primary"><Icon name="film-reel" class="h-[1.15rem] w-[1.15rem]" /></span>
+                        {lang === 'de' ? 'Besetzung' : 'Cast'}
+                      </h2>
+                      <span class="rounded-full border border-white/10 bg-white/[0.04] px-2 py-0.5 text-[0.62rem] font-semibold tabular-nums text-base-content/50">{cast.length}</span>
+                    </div>
+                    <div class="mt-2.5 flex flex-col">
+                      {cast.map((person) => (
+                        <a
+                          href={personHref(person.id, person.name)}
+                          class="group -mx-2 flex items-center gap-3 rounded-xl px-2 py-2 transition-colors hover:bg-white/[0.055]"
+                          aria-label={lang === 'de' ? `${person.name}: Titel mit dieser Person suchen` : `${person.name}: search titles with this person`}
+                        >
+                          <span class="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-white/10 bg-white/[0.055] text-[0.64rem] font-bold tracking-wide text-base-content/70 transition-colors group-hover:border-primary/40 group-hover:text-primary">
+                            {initials(person.name)}
+                          </span>
+                          <span class="min-w-0 flex-1">
+                            <span class="block truncate text-[0.85rem] font-semibold text-cream transition-colors group-hover:text-primary">{person.name}</span>
+                            {person.character && (
+                              <span class="mt-0.5 block truncate text-[0.68rem] text-base-content/45">{person.character}</span>
+                            )}
+                          </span>
+                          <Icon name="arrow-right" class="h-3.5 w-3.5 shrink-0 text-base-content/25 transition-colors group-hover:text-primary" />
+                        </a>
+                      ))}
+                    </div>
+                  </section>
+                )}
+
+                {crew.length > 0 && (
+                  <section class="glass-panel rounded-2xl p-4 sm:p-5" aria-labelledby="crew-heading">
+                    <div class="flex items-center justify-between gap-3">
+                      <h2 id="crew-heading" class="flex items-center gap-2 font-display text-[1.22rem] font-semibold tracking-[-0.01em] text-cream">
+                        <span class="text-primary"><Icon name="clapperboard" class="h-[1.15rem] w-[1.15rem]" /></span>
+                        {lang === 'de' ? 'Stab' : 'Crew'}
+                      </h2>
+                      <span class="rounded-full border border-white/10 bg-white/[0.04] px-2 py-0.5 text-[0.62rem] font-semibold tabular-nums text-base-content/50">{crew.length}</span>
+                    </div>
+                    <div class="mt-2.5 flex flex-col">
+                      {crew.map((person) => (
+                        <a
+                          href={personHref(person.id, person.name)}
+                          class="group -mx-2 flex items-center gap-3 rounded-xl px-2 py-2 transition-colors hover:bg-white/[0.055]"
+                          aria-label={lang === 'de' ? `${person.name}: Titel mit dieser Person suchen` : `${person.name}: search titles with this person`}
+                        >
+                          <span class="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-white/10 bg-white/[0.055] text-[0.64rem] font-bold tracking-wide text-base-content/70 transition-colors group-hover:border-primary/40 group-hover:text-primary">
+                            {initials(person.name)}
+                          </span>
+                          <span class="min-w-0 flex-1">
+                            <span class="block truncate text-[0.85rem] font-semibold text-cream transition-colors group-hover:text-primary">{person.name}</span>
+                            <span class="mt-0.5 block truncate text-[0.68rem] text-base-content/45">{jobLabel(person.job, person.department)}</span>
+                          </span>
+                          <Icon name="arrow-right" class="h-3.5 w-3.5 shrink-0 text-base-content/25 transition-colors group-hover:text-primary" />
+                        </a>
+                      ))}
+                    </div>
+                  </section>
+                )}
+              </div>
+            )}
+
+            {episodes.length > 0 && (
+              <section class="mt-12" aria-labelledby="episodes-heading">
+                <div class="flex flex-wrap items-end justify-between gap-x-4 gap-y-1 border-b border-white/[0.08] pb-3.5">
+                  <h2 id="episodes-heading" class="font-display text-2xl font-semibold tracking-[-0.015em] text-cream sm:text-[1.75rem]">
+                    {t(lang, 'episodes')}
+                  </h2>
+                  <p class="text-[0.7rem] text-base-content/45">{t(lang, 'episodesHint')}</p>
+                </div>
+
+                <div class="mt-5 grid gap-5">
+                  {episodes.map(({ episode, slug: epSlug, image, links }) => (
+                    <article
+                      id={`episode-${epSlug}`}
+                      class="scroll-mt-28 rounded-2xl border border-white/[0.075] bg-white/[0.025] p-4 sm:p-5"
+                    >
+                      <div class="grid gap-4 sm:grid-cols-[11.5rem_minmax(0,1fr)] sm:gap-5">
+                        <div class="media-card-art aspect-video overflow-hidden rounded-xl ring-1 ring-white/[0.08]">
+                          {image ? (
+                            <img
+                              src={image.src}
+                              srcset={image.srcSet}
+                              sizes={image.srcSet ? '(min-width: 640px) 11.5rem, 100vw' : undefined}
+                              alt=""
+                              width="640"
+                              height="360"
+                              class="h-full w-full object-cover"
+                              loading="lazy"
+                              decoding="async"
+                            />
+                          ) : (
+                            <div class="grid h-full w-full place-items-center">
+                              <Icon name="tv" class="h-8 w-8 text-white/15" />
+                            </div>
+                          )}
+                        </div>
+
+                        <div class="min-w-0">
+                          <p class="eyebrow text-primary">
+                            {t(lang, 'seasonEpisode', { season: episode.season, episode: episode.episode })}
+                          </p>
+                          <h3 class="mt-1.5 font-display text-[1.35rem] font-semibold leading-tight tracking-[-0.01em] text-cream">
+                            {localized(episode.title, lang, episode.id)}
+                          </h3>
+                          {episode.airDate && (
+                            <p class="mt-1 text-[0.68rem] text-base-content/40">
+                              {t(lang, 'firstAiredOn', { date: formatAddedDate(episode.airDate, lang) })}
+                            </p>
+                          )}
+                          {localized(episode.description, lang) && (
+                            <p class="mt-2.5 text-[0.85rem] leading-relaxed text-base-content/65">
+                              {localized(episode.description, lang)}
+                            </p>
+                          )}
+
+                          <div class="mt-4 grid gap-2.5">
+                            {links.length > 0 ? (
+                              links.map((link) => <LinkCard link={link} lang={lang} buttonSize="sm" />)
+                            ) : (
+                              <p class="rounded-xl border border-dashed border-white/10 bg-white/[0.02] px-3.5 py-3 text-[0.78rem] leading-relaxed text-base-content/50">
+                                {viewer.country ? t(lang, 'noLinksForRegion') : t(lang, 'noLinksGeneric')}
+                              </p>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              </section>
+            )}
+          </div>
+
+          <aside class="lg:sticky lg:top-24 lg:self-start">
+            <AvailabilityBox links={eligibleLinks} lang={lang} viewer={viewer} />
+          </aside>
+        </div>
+      </article>
+    </BaseLayout>
+  )
+}

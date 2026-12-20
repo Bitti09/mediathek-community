@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" width="1600" height="900" role="img" aria-label="Abstraktes Demo-Artwork für Buena Vista Social Club">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1b120d"/><stop offset="0.52" stop-color="#5a2a18"/><stop offset="0.84" stop-color="#b85c32"/><stop offset="1" stop-color="#e2b05d"/>
+    </linearGradient>
+    <radialGradient id="v" cx="0.62" cy="0.42" r="0.75">
+      <stop offset="0" stop-color="#e2b05d" stop-opacity="0.25"/><stop offset="0.6" stop-color="#5a2a18" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="0.55"/>
+    </radialGradient>
+    <filter id="b" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="70"/></filter>
+    <filter id="n"><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" stitchTiles="stitch"/><feColorMatrix type="saturate" values="0"/><feComponentTransfer><feFuncA type="linear" slope="0.06"/></feComponentTransfer></filter>
+  </defs>
+  <rect width="1600" height="900" fill="url(#g)"/>
+  
+    <circle cx="1194" cy="202" r="410" fill="#e2b05d" opacity="0.26" filter="url(#b)" />
+    <circle cx="240" cy="767" r="360" fill="#b85c32" opacity="0.35" filter="url(#b)" />
+    <circle cx="849" cy="636" r="250" fill="#5a2a18" opacity="0.55" filter="url(#b)" />
+  
+  
+        <circle cx="1240" cy="260" r="150" fill="#f5d38c" opacity="0.82"/>
+        <circle cx="1240" cy="260" r="200" fill="#e2b05d" opacity="0.2"/>
+        <path d="M0 680 C 300 620, 520 730, 800 650 S 1300 610, 1600 690 L1600 900 L0 900Z" fill="#150d09" opacity="0.85"/>
+        <g stroke="#f5d38c" opacity="0.25" fill="none">
+          <path d="M120 760 C 350 600, 460 560, 640 430" stroke-width="2"/>
+          <path d="M300 800 C 500 650, 620 590, 800 480" stroke-width="1.4"/>
+        </g>
+      
+  <rect width="1600" height="900" fill="url(#v)"/>
+  <rect width="1600" height="900" filter="url(#n)" opacity="0.5"/>
+  <g opacity="0.55" fill="none" stroke="#f5d38c" stroke-width="1">
+    <rect x="40" y="40" width="1520" height="820" rx="10"/>
+  </g>
+</svg>

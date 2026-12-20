@@ -1,0 +1,59 @@
+id: series:tatort
+kind: series
+title:
+  de: Tatort
+  en: Tatort
+description:
+  de: "Die erfolgreichste Krimireihe im deutschsprachigen Raum: Jede Folge ermittelt ein anderes Team an einem anderen Ort. Die Beispiele hier zeigen, wie eine Serie mit Folgen und mehreren Sendeanstalten abgebildet wird."
+  en: "The long-running crime anthology from Germany, Austria and Switzerland: every episode follows a different team in a different city. The examples here show how a series is modelled with episodes and several broadcasters."
+firstAirYear: 1970
+themes:
+  - culture
+tags:
+  - crime
+  - dach
+  - series
+originCountries:
+  - DE
+  - AT
+  - CH
+highlight: 2
+addedAt: 2026-12-09T09:00:00Z
+tmdb:
+  type: tv
+  id: 3034
+  matchedBy: manual
+images:
+  backdropPath: /demo/art/tatort-backdrop.svg
+  posterPath: /demo/art/tatort-poster.svg
+credits:
+  cast:
+    - id: 900060
+      name: Klaus J. Behrendt
+      character: Max Ballauf
+    - id: 900061
+      name: Miroslav Nemec
+      character: Ivo Batic
+    - id: 900062
+      name: Udo Wachtveitl
+      character: Franz Leitmayr
+    - id: 900063
+      name: Dietmar Bär
+      character: Freddy Schenk
+  crew:
+    - id: 900064
+      name: Niki Stein
+      job: Director
+      department: Directing
+    - id: 900065
+      name: Frank Döhmann
+      job: Producer
+      department: Production
+    - id: 900066
+      name: Klaus Doldinger
+      job: Music
+      department: Sound
+broadcasterSeriesIds:
+  ard: ard-tatort
+  orf: orf-tatort
+  srf: srf-tatort

@@ -1,0 +1,25 @@
+---
+import SectionPage from '../../components/pages/SectionPage.astro';
+import LivePage from '../../components/pages/LivePage.astro';
+import NotFoundPage from '../../components/pages/NotFoundPage.astro';
+import { isLang } from '../../lib/i18n';
+import { sectionFromSlug } from '../../lib/sections';
+
+const rawLang = Astro.params.lang;
+const slug = Astro.params.section ?? '';
+const lang = isLang(rawLang) ? rawLang : null;
+const isLive = slug === 'live';
+const section = lang ? sectionFromSlug(lang, slug) : undefined;
+const valid = Boolean(lang && (isLive || section));
+if (!valid) Astro.response.status = 404;
+---
+
+{
+  !valid || !lang ? (
+    <NotFoundPage lang={lang ?? 'de'} />
+  ) : isLive ? (
+    <LivePage lang={lang} />
+  ) : section ? (
+    <SectionPage lang={lang} section={section} />
+  ) : null
+}

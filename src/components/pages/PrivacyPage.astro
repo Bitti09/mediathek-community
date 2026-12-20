@@ -1,0 +1,191 @@
+---
+import type { Lang } from '../../lib/types';
+import InfoShell from '../InfoShell.astro';
+import { t } from '../../lib/i18n';
+
+interface Props {
+  lang: Lang;
+}
+
+const { lang } = Astro.props;
+const de = lang === 'de';
+const operator = (import.meta.env.PUBLIC_OPERATOR_NAME as string | undefined)?.trim();
+const address = (import.meta.env.PUBLIC_OPERATOR_ADDRESS as string | undefined)?.trim();
+const email = (import.meta.env.PUBLIC_CONTACT_EMAIL as string | undefined)?.trim() || 'kontakt@mediathek.community';
+const missing = !operator || !address;
+const emailHref = `mailto:${email}`;
+---
+
+<InfoShell
+  lang={lang}
+  title={t(lang, 'privacyTitle')}
+  eyebrow={de ? 'Rechtliches' : 'Legal'}
+  description={t(lang, 'privacyTitle')}
+  active="privacy"
+>
+  {
+    missing && (
+      <p class="mb-6 rounded-xl border border-warning/35 bg-warning/10 px-4 py-3 text-[0.8rem] leading-relaxed !text-warning">
+        {de
+          ? 'Hinweis: Diese Datenschutzerklärung ist noch eine Vorlage. Ergänze Verantwortlichen und Anschrift in der .env und prüfe den Text, bevor du die Seite veröffentlichst.'
+          : 'Note: this privacy notice is a template. Add the controller and address in your .env and review the text before publishing.'}
+      </p>
+    )
+  }
+
+  {
+    de ? (
+      <>
+        <p>
+          Diese Seite kommt mit wenigen Diensten aus: Es gibt keine Benutzerkonten, keine Kommentare, keine Werbung,
+          kein Tracking und keine eigenen Cookies. Trotzdem werden beim Aufruf einige Daten verarbeitet. Hier steht,
+          welche das sind und warum.
+        </p>
+
+        <h2>Verantwortlicher</h2>
+        <p>
+          {operator || '[Name ergänzen]'}
+          <br />
+          <span class="whitespace-pre-line">{address || '[c/o Zustellservice, Straße, PLZ Ort ergänzen]'}</span>
+          <br />
+          E-Mail: <a href={emailHref}>{email}</a>
+        </p>
+
+        <h2>Hosting und Auslieferung über Cloudflare</h2>
+        <p>
+          Die Seite wird über Cloudflare ausgeliefert und direkt am Netzrand von Cloudflare gerendert. Dabei verarbeitet
+          Cloudflare technisch notwendige Verbindungsdaten wie IP-Adresse, Zeitpunkt, aufgerufene Adresse,
+          Browserkennung und Statuscode. Das brauchen wir, um die Seite sicher und schnell bereitzustellen (Art. 6
+          Abs. 1 lit. f DSGVO). Cloudflare handelt dabei als Auftragsverarbeiter; mehr dazu steht in der
+          Datenschutzerklärung von Cloudflare. Protokolle bewahren wir nur so lange auf, wie es für einen sicheren
+          Betrieb und die Fehlersuche nötig ist.
+        </p>
+
+        <h2>Regionserkennung</h2>
+        <p>
+          Cloudflare nennt unserer Anwendung das ungefähre Land des aufrufenden Netzwerks (z. B. „DE“). Diese Angabe
+          nutzen wir nur im Moment des Aufrufs, um Links und Hinweise für die passende Region zusammenzustellen. Sie
+          wird keinem Konto zugeordnet, nicht dauerhaft in einer eigenen Datenbank gespeichert und nicht verwendet, um
+          Besuche wiederzuerkennen. Rechtsgrundlage ist unser berechtigtes Interesse, die Seite passend zur Region
+          darzustellen (Art. 6 Abs. 1 lit. f DSGVO). Die Erkennung ist ungefähr und kann bei VPN-Diensten oder
+          besonderen Netzwerken vom tatsächlichen Aufenthaltsort abweichen.
+        </p>
+
+        <h2>Bilder, Beschreibungen und Trailer</h2>
+        <p>
+          Beschreibungen, Poster und Hintergrundbilder stammen von TMDB. Bilder laden wir erst, wenn sie auf der Seite
+          sichtbar werden. Dabei wird deine IP-Adresse an den Bildserver von TMDB übertragen. Trailer werden erst
+          geladen, wenn du auf die Trailer-Schaltfläche klickst. Dann wird ein Video von YouTube im Datenschutzmodus
+          „youtube-nocookie.com“ eingebunden. Dabei werden Daten wie deine IP-Adresse an Google übertragen, und
+          möglicherweise setzt Google Cookies. Ohne deinen Klick wird keine Verbindung zu YouTube hergestellt.
+          Rechtsgrundlage ist deine Einwilligung durch den Klick beziehungsweise unser berechtigtes Interesse an einer
+          funktionierenden Darstellung (Art. 6 Abs. 1 lit. a bzw. f DSGVO).
+        </p>
+
+        <h2>Kontakt per E-Mail und Post</h2>
+        <p>
+          Schreibst du uns per E-Mail, verarbeiten wir deine E-Mail-Adresse und den Inhalt deiner Nachricht, um dein
+          Anliegen zu beantworten (Art. 6 Abs. 1 lit. b oder f DSGVO). Post wird von einem beauftragten Zustellservice
+          entgegengenommen und an uns weitergeleitet. Auch die dabei anfallenden Daten nutzen wir nur, um dein Anliegen
+          zu bearbeiten. Wir löschen Nachrichten, sobald sie erledigt sind und keine gesetzlichen Aufbewahrungspflichten
+          entgegenstehen.
+        </p>
+
+        <h2>Keine Weitergabe zu Werbezwecken</h2>
+        <p>
+          Wir verkaufen keine Daten und nutzen keine Werbe- oder Profiling-Dienste. Daten geben wir nur an die genannten
+          technischen Dienstleister weiter (Cloudflare, TMDB, YouTube/Google, E-Mail- und Zustellservice) oder wenn wir
+          gesetzlich dazu verpflichtet sind.
+        </p>
+
+        <h2>Deine Rechte</h2>
+        <p>
+          Du hast das Recht auf Auskunft, Berichtigung, Löschung, Einschränkung der Verarbeitung, Datenübertragbarkeit
+          und Widerspruch gegen die Verarbeitung deiner personenbezogenen Daten. Außerdem kannst du dich bei einer
+          Datenschutzaufsichtsbehörde beschweren. Für Anfragen schreib uns an <a href={emailHref}>{email}</a>.
+        </p>
+
+        <h2>Stand und Hinweis</h2>
+        <p class="!text-[0.8rem] !text-base-content/45">
+          Stand: Dezember 2026. Diese Datenschutzerklärung ist eine technische Vorlage und keine Rechtsberatung. Vor
+          der Veröffentlichung muss sie an die tatsächlichen Gegebenheiten angepasst (Verantwortlicher, Dienstleister,
+          Aufbewahrungsfristen) und rechtlich geprüft werden.
+        </p>
+      </>
+    ) : (
+      <>
+        <p>
+          This site is deliberately lean: there are no user accounts, comments, ads, analytics or tracking tools, and no
+          cookies of our own. Below we explain which data is still processed when you visit the site.
+        </p>
+
+        <h2>Controller</h2>
+        <p>
+          {operator || '[Add name]'}
+          <br />
+          <span class="whitespace-pre-line">{address || '[c/o mail forwarding service, street, postcode, city]'}</span>
+          <br />
+          Email: <a href={emailHref}>{email}</a>
+        </p>
+
+        <h2>Hosting and delivery via Cloudflare</h2>
+        <p>
+          The site is delivered and rendered at the edge by Cloudflare. In doing so, Cloudflare processes technically
+          necessary connection data such as IP address, time, requested URL, browser identifier and status code. This is
+          required to provide the site securely and quickly (Art. 6(1)(f) GDPR). Cloudflare processes this data as a
+          processor; further details are available in Cloudflare’s privacy policy. Logs are kept only as long as
+          necessary for secure operation and error analysis.
+        </p>
+
+        <h2>Region detection</h2>
+        <p>
+          Cloudflare provides the application with the approximate country of the requesting network (e.g. “DE”). We use
+          this information only at the moment of the request to assemble links and notices for the matching region. It
+          is not linked to an account, not stored permanently in our own database and not used to recognise return
+          visits. The legal basis is our legitimate interest in displaying the site appropriately for each region
+          (Art. 6(1)(f) GDPR). Detection is approximate and may differ from your actual location when using a VPN or
+          special networks.
+        </p>
+
+        <h2>Images, descriptions and trailers</h2>
+        <p>
+          Descriptions, posters and backdrops come from TMDB. Images are loaded when they become visible on the page; in
+          doing so, your IP address is transmitted to TMDB’s image server. Trailers are loaded only when you click a
+          trailer button. A video from YouTube (privacy-enhanced “youtube-nocookie.com” mode) is then embedded, and
+          data such as your IP address is transmitted to Google and cookies may be set. Without a click, no connection
+          to YouTube is made. The legal basis is your consent given by clicking or our legitimate interest in a
+          functioning presentation (Art. 6(1)(a) or (f) GDPR).
+        </p>
+
+        <h2>Contact by email and post</h2>
+        <p>
+          If you write to us by email, we process your email address and the content of your message to answer your
+          request (Art. 6(1)(b) or (f) GDPR). Postal mail is received by a contracted mail forwarding service and
+          forwarded to us; any data arising in this process is used only to handle your request. We delete messages
+          once they are resolved and no statutory retention obligations apply.
+        </p>
+
+        <h2>No disclosure for advertising</h2>
+        <p>
+          We do not sell data and do not use advertising or profiling services. Data is disclosed only to the technical
+          service providers named above (Cloudflare, TMDB, YouTube/Google, email and mail forwarding services) or where
+          we are legally obliged to do so.
+        </p>
+
+        <h2>Your rights</h2>
+        <p>
+          You have the right to information, rectification, erasure, restriction of processing, data portability and to
+          object to the processing of your personal data. You may also lodge a complaint with a data protection
+          supervisory authority. For requests, contact <a href={emailHref}>{email}</a>.
+        </p>
+
+        <h2>Status and note</h2>
+        <p class="!text-[0.8rem] !text-base-content/45">
+          Status: December 2026. This privacy notice is a technical template, not legal advice. Before publishing, it
+          must be adapted to the actual circumstances (controller, service providers, retention periods) and reviewed
+          legally.
+        </p>
+      </>
+    )
+  }
+</InfoShell>

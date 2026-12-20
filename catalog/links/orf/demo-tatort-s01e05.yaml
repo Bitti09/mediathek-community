@@ -1,0 +1,26 @@
+id: link:orf:demo-tatort-s01e05
+broadcaster: orf
+channel: ORF 1
+sourceId: demo-tatort-s01e05
+officialUrl: https://on.orf.at/
+target:
+  kind: episode
+  id: episode:tatort-s01e05
+firstSeenAt: 2026-12-01T09:00:00Z
+availability:
+  regionMode: only
+  regions:
+    - AT
+  reachable: true
+  state: active
+  observedAt: 2026-12-19T08:00:00Z
+  endsAt: 2026-12-27T22:59:00Z
+  declaredEnd: 27.12.2026 23:59
+  timezone: Europe/Berlin
+technical:
+  quality: hd
+  audio:
+    - language: de
+      kind: original
+  subtitles:
+    - de

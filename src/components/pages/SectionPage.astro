@@ -1,0 +1,84 @@
+---
+import type { Lang } from '../../lib/types';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import EmptyState from '../EmptyState.astro';
+import HeroSlider from '../HeroSlider.astro';
+import MediaRow from '../MediaRow.astro';
+import RegionBar from '../RegionBar.astro';
+import { getCatalog, getHeroCards, getPageRows } from '../../lib/catalog';
+import { otherLang, t } from '../../lib/i18n';
+import { alternateLangPath } from '../../lib/routes';
+import { SECTION_META, pageBlurb, sectionMatches, type SectionKey } from '../../lib/sections';
+import { viewerFromRequest } from '../../lib/viewer';
+
+interface Props {
+  lang: Lang;
+  section: SectionKey;
+}
+
+const { lang, section } = Astro.props;
+const viewer = viewerFromRequest(lang, Astro.request);
+const catalog = getCatalog();
+const hero = getHeroCards(catalog, viewer, section);
+const rows = getPageRows(catalog, viewer, section);
+const altHref = alternateLangPath(Astro.url.pathname, otherLang(lang));
+const title = SECTION_META[section].title[lang];
+const description = pageBlurb(lang, section);
+const hasContent = hero.length > 0 || rows.length > 0;
+const hasSectionContent = catalog.works.some((work) => sectionMatches(section, work));
+
+const EMPTY_THEME = {
+  movies: {
+    icon: 'film-reel', accent: '#f0c15a', accent2: '#df8a4b',
+    title: 'emptyMoviesTitle', regionTitle: 'emptyMoviesRegionTitle', body: 'emptyMoviesBody',
+  },
+  series: {
+    icon: 'tv', accent: '#8ab7f0', accent2: '#7a8df0',
+    title: 'emptySeriesTitle', regionTitle: 'emptySeriesRegionTitle', body: 'emptySeriesBody',
+  },
+  music: {
+    icon: 'music', accent: '#f0a6dc', accent2: '#b38af0',
+    title: 'emptyMusicTitle', regionTitle: 'emptyMusicRegionTitle', body: 'emptyMusicBody',
+  },
+  documentary: {
+    icon: 'compass', accent: '#8fe0c8', accent2: '#5bb7c9',
+    title: 'emptyDocumentaryTitle', regionTitle: 'emptyDocumentaryRegionTitle', body: 'emptyDocumentaryBody',
+  },
+  culture: {
+    icon: 'book', accent: '#f3b58a', accent2: '#e08a78',
+    title: 'emptyCultureTitle', regionTitle: 'emptyCultureRegionTitle', body: 'emptyCultureBody',
+  },
+} as const;
+const emptyTheme = EMPTY_THEME[section];
+---
+
+<BaseLayout
+  lang={lang}
+  title={title}
+  description={description}
+  altHref={altHref}
+  active={section}
+  country={viewer.country}
+  countrySource={viewer.countrySource}
+>
+  {hero.length > 0 && <HeroSlider slides={hero} lang={lang} />}
+  <RegionBar lang={lang} viewer={viewer} />
+
+  {
+    hasContent ? (
+      <div class="relative z-10 pb-6 pt-2">
+        {rows.map((row) => <MediaRow row={row} lang={lang} />)}
+      </div>
+    ) : (
+      <div class="mx-auto max-w-[1680px] px-4 pb-12 pt-4 sm:px-6 lg:px-10">
+        <EmptyState
+          icon={emptyTheme.icon}
+          title={t(lang, hasSectionContent ? emptyTheme.regionTitle : emptyTheme.title)}
+          body={t(lang, hasSectionContent ? 'emptyRegionBody' : emptyTheme.body)}
+          accent={emptyTheme.accent}
+          accent2={emptyTheme.accent2}
+        />
+      </div>
+    )
+  }
+</BaseLayout>

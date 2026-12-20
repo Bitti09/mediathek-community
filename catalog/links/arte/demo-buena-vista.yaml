@@ -1,0 +1,33 @@
+id: link:arte:demo-buena-vista
+broadcaster: arte
+channel: ARTE
+sourceId: demo-buena-vista
+officialUrl: https://www.arte.tv/de/
+target:
+  kind: movie
+  id: movie:buena-vista-social-club
+firstSeenAt: 2026-12-12T09:00:00Z
+availability:
+  regionMode: only
+  regions:
+    - DE
+    - FR
+  reachable: true
+  state: active
+  observedAt: 2026-12-19T08:00:00Z
+  endsAt: 2027-02-15T22:59:00Z
+  declaredEnd: 15.02.2027 23:59
+  timezone: Europe/Berlin
+technical:
+  quality: fullHd
+  audio:
+    - language: de
+      kind: original
+    - language: es
+      kind: original
+    - language: fr
+      kind: dubbed
+  subtitles:
+    - de
+    - fr
+    - en

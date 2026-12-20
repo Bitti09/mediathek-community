@@ -1,0 +1,17 @@
+id: weihnachten-im-zdf
+title:
+  de: Weihnachten im ZDF
+  en: Christmas on ZDF
+description:
+  de: "Ein Beispiel-Pick für die Feiertage: Der kleine Lord gehört für viele einfach dazu."
+  en: "An example holiday pick: for many, Little Lord Fauntleroy is simply part of Christmas."
+active:
+  from: 2026-12-01T00:00:00+01:00
+  until: 2026-12-31T23:59:59+01:00
+items:
+  - target:
+      kind: work
+      id: movie:der-kleine-lord
+    note:
+      de: Unser Tipp für den Heiligabend — rechtzeitig schauen, die Lizenz läuft über die Feiertage aus.
+      en: Our pick for Christmas Eve — watch it in time, the licence runs out over the holidays.
