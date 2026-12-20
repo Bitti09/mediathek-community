@@ -1,14 +1,19 @@
 import { formatTimeLeft, getTimeLeft } from '../lib/time';
+import type { WatchEpisodePayload, WatchLinkPayload, WatchPayload } from '../lib/watch-modal';
 
 const lang = document.documentElement.lang === 'en' ? 'en' : 'de';
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const fineHoverQuery = window.matchMedia('(hover: hover) and (pointer: fine)');
+
+const escapeHtml = (value: string) =>
+  value.replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char] ?? char));
 
 // ---------------------------------------------------------------------------
 // Live countdowns (<span data-ends-at="…"> initial server text </span>)
 // ---------------------------------------------------------------------------
-function updateCountdowns(): void {
+function updateCountdowns(root: ParentNode = document): void {
   const now = new Date();
-  document.querySelectorAll<HTMLElement>('[data-ends-at]').forEach((element) => {
+  root.querySelectorAll<HTMLElement>('[data-ends-at]').forEach((element) => {
     const iso = element.dataset.endsAt;
     if (!iso) return;
     const timeLeft = getTimeLeft(iso, now);
@@ -16,40 +21,752 @@ function updateCountdowns(): void {
   });
 }
 updateCountdowns();
-window.setInterval(updateCountdowns, 30_000);
+window.setInterval(() => updateCountdowns(), 30_000);
 
 // ---------------------------------------------------------------------------
-// Horizontal rows: prev/next buttons
+// Scroll-aware floating Netflix header
+// ---------------------------------------------------------------------------
+const siteHeader = document.querySelector<HTMLElement>('[data-site-header][data-overlay="true"]');
+if (siteHeader) {
+  const syncHeader = () => {
+    siteHeader.dataset.scrolled = window.scrollY > 36 ? 'true' : 'false';
+  };
+  syncHeader();
+  window.addEventListener('scroll', syncHeader, { passive: true });
+}
+
+// ---------------------------------------------------------------------------
+// Inline desktop header search
+// ---------------------------------------------------------------------------
+const headerSearch = document.querySelector<HTMLFormElement>('[data-header-search]');
+if (headerSearch) {
+  const toggle = headerSearch.querySelector<HTMLButtonElement>('[data-header-search-toggle]');
+  const input = headerSearch.querySelector<HTMLInputElement>('input[name="q"]');
+
+  const setOpen = (open: boolean) => {
+    headerSearch.dataset.open = open ? 'true' : 'false';
+    toggle?.setAttribute('aria-expanded', open ? 'true' : 'false');
+    if (input) {
+      input.tabIndex = open ? 0 : -1;
+      if (open) window.setTimeout(() => input.focus(), 60);
+    }
+  };
+
+  toggle?.addEventListener('click', () => {
+    const isOpen = headerSearch.dataset.open === 'true';
+    if (isOpen && input && input.value.trim()) {
+      headerSearch.requestSubmit();
+      return;
+    }
+    setOpen(!isOpen);
+  });
+
+  headerSearch.addEventListener('submit', (event) => {
+    if (!input || !input.value.trim()) {
+      event.preventDefault();
+      setOpen(true);
+    }
+  });
+
+  document.addEventListener('click', (event) => {
+    if (headerSearch.dataset.open !== 'true') return;
+    if (headerSearch.contains(event.target as Node)) return;
+    if (input && !input.value.trim()) setOpen(false);
+  });
+
+  input?.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') {
+      input.value = '';
+      setOpen(false);
+      toggle?.focus();
+    }
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Horizontal rows: full-height edge paddles + page indicator bars
 // ---------------------------------------------------------------------------
 document.querySelectorAll<HTMLElement>('[data-row]').forEach((row) => {
   const scroller = row.querySelector<HTMLElement>('[data-row-scroller]');
   const prev = row.querySelector<HTMLButtonElement>('[data-row-prev]');
   const next = row.querySelector<HTMLButtonElement>('[data-row-next]');
-  if (!scroller || !prev || !next) return;
+  const pagesEl = row.querySelector<HTMLElement>('[data-row-pages]');
+  if (!scroller) return;
 
   const sync = () => {
-    const max = scroller.scrollWidth - scroller.clientWidth;
-    const atStart = scroller.scrollLeft <= 4;
-    const atEnd = scroller.scrollLeft >= max - 4 || max <= 0;
-    prev.disabled = atStart;
-    next.disabled = atEnd;
-    prev.classList.toggle('opacity-30', atStart);
-    next.classList.toggle('opacity-30', atEnd);
+    const max = Math.max(0, scroller.scrollWidth - scroller.clientWidth);
+    const atStart = scroller.scrollLeft <= 6;
+    const atEnd = scroller.scrollLeft >= max - 6 || max <= 0;
+
+    if (prev) prev.disabled = atStart;
+    if (next) next.disabled = atEnd;
+
+    if (pagesEl) {
+      const pageCount = max <= 8 ? 0 : Math.min(8, Math.ceil(scroller.scrollWidth / Math.max(1, scroller.clientWidth * 0.85)));
+      if (pageCount <= 1) {
+        pagesEl.innerHTML = '';
+      } else {
+        const progress = max > 0 ? scroller.scrollLeft / max : 0;
+        const activePage = Math.min(pageCount - 1, Math.round(progress * (pageCount - 1)));
+        pagesEl.innerHTML = Array.from({ length: pageCount }, (_, i) =>
+          `<span class="block h-[2px] w-3 rounded-full transition-colors ${i === activePage ? 'bg-white' : 'bg-white/25'}"></span>`,
+        ).join('');
+      }
+    }
   };
 
   const scrollBy = (direction: 1 | -1) => {
     scroller.scrollBy({
-      left: direction * Math.round(scroller.clientWidth * 0.82),
+      left: direction * Math.round(scroller.clientWidth * 0.84),
       behavior: reduceMotion ? 'auto' : 'smooth',
     });
   };
 
-  prev.addEventListener('click', () => scrollBy(-1));
-  next.addEventListener('click', () => scrollBy(1));
+  prev?.addEventListener('click', () => scrollBy(-1));
+  next?.addEventListener('click', () => scrollBy(1));
   scroller.addEventListener('scroll', sync, { passive: true });
   window.addEventListener('resize', sync, { passive: true });
   sync();
 });
+
+// ---------------------------------------------------------------------------
+// Watch modal (<dialog id="watch-dialog">) — multi-channel movies & series
+// ---------------------------------------------------------------------------
+interface WatchDialogLabels {
+  eyebrow: string;
+  close: string;
+  watchShort: string;
+  fullDetails: string;
+  allChannels: string;
+  allSeasons: string;
+  seasonNumber: string;
+  endsOn: string;
+  endsUnknown: string;
+  unverifiedNote: string;
+  quality: string;
+  audio: string;
+  subtitles: string;
+  episodesShort: string;
+  episodeShortCount: string;
+}
+
+const watchDialog = document.getElementById('watch-dialog') as HTMLDialogElement | null;
+const watchLabelsEl = document.getElementById('watch-dialog-labels');
+let hidePortalNow = () => {};
+let openWatchModal = (_payload: WatchPayload) => {};
+
+if (watchDialog && watchLabelsEl) {
+  const wLabels: WatchDialogLabels = JSON.parse(watchLabelsEl.textContent || '{}');
+  const titleEl = watchDialog.querySelector<HTMLElement>('[data-watch-title]');
+  const controlsEl = watchDialog.querySelector<HTMLElement>('[data-watch-controls]');
+  const bodyEl = watchDialog.querySelector<HTMLElement>('[data-watch-body]');
+  const detailsLink = watchDialog.querySelector<HTMLAnchorElement>('[data-watch-details]');
+  const closeBtn = watchDialog.querySelector<HTMLButtonElement>('[data-watch-close]');
+
+  let currentPayload: WatchPayload | null = null;
+  let activeChannel = 'all';
+  let activeSeason = 'all';
+
+  const closeWatch = () => {
+    if (typeof watchDialog.close === 'function') watchDialog.close();
+    else watchDialog.removeAttribute('open');
+  };
+
+  const renderMovieLinks = (links: WatchLinkPayload[]) => {
+    return `<div class="grid gap-2.5">${links
+      .map((link) => {
+        const badgeClass = link.urgent
+          ? 'bg-warning/15 text-warning ring-1 ring-warning/40'
+          : 'bg-white/[0.07] text-white/75 ring-1 ring-white/10';
+        const techBits = [
+          link.quality ? `<span class="rounded bg-white/[0.06] px-1.5 py-0.5 font-semibold text-white/80">${escapeHtml(link.quality)}</span>` : '',
+          link.audio.length > 0 ? `<span class="text-white/60">${escapeHtml(link.audio.join(' · '))}</span>` : '',
+          link.subtitles ? `<span class="text-white/50">${escapeHtml(wLabels.subtitles)}: ${escapeHtml(link.subtitles)}</span>` : '',
+        ].filter(Boolean).join('<span class="text-white/25">·</span>');
+
+        const dateLine = link.exactEnd
+          ? wLabels.endsOn.replace('{date}', link.exactEnd)
+          : wLabels.endsUnknown;
+
+        return `
+          <div class="rounded-md border border-white/[0.09] bg-[#121212] p-3.5 transition-colors hover:border-white/25">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div class="min-w-0 flex-1">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="text-[0.94rem] font-bold text-white">${escapeHtml(link.channel)}</span>
+                  ${link.unverified ? `<span class="rounded bg-white/[0.08] px-1.5 py-0.5 text-[0.58rem] font-semibold uppercase tracking-wider text-white/55">${escapeHtml(wLabels.unverifiedNote)}</span>` : ''}
+                  <span class="rounded px-2 py-0.5 text-[0.68rem] font-bold tabular-nums ${badgeClass}"${link.endsAt ? ` data-ends-at="${escapeHtml(link.endsAt)}"` : ''}>
+                    ${escapeHtml(link.timeLeft)}
+                  </span>
+                </div>
+                <p class="mt-1 text-[0.72rem] text-white/45">${escapeHtml(dateLine)}</p>
+                ${techBits ? `<div class="mt-2 flex flex-wrap items-center gap-1.5 text-[0.7rem]">${techBits}</div>` : ''}
+              </div>
+              <a
+                href="${escapeHtml(link.url)}"
+                target="_blank"
+                rel="noopener noreferrer"
+                data-stat-watch-type="work"
+                data-stat-watch-id="${escapeHtml(currentPayload?.workId ?? '')}"
+                data-stat-channel="${escapeHtml(link.channel)}"
+                class="btn-nf-play inline-flex h-9 shrink-0 items-center gap-1.5 rounded-md px-4 text-[0.8rem] font-bold"
+              >
+                <svg viewBox="0 0 24 24" class="h-3.5 w-3.5" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5L8 5.5Z"/></svg>
+                <span>${escapeHtml(link.watchLabel)}</span>
+                <svg viewBox="0 0 24 24" class="h-3 w-3 opacity-65" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6"/><path d="M20 4 11 13"/><path d="M18 13v5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h5"/></svg>
+              </a>
+            </div>
+          </div>`;
+      })
+      .join('')}</div>`;
+  };
+
+  const renderSeriesBody = (episodes: WatchEpisodePayload[]) => {
+    const filtered = episodes
+      .filter((ep) => activeSeason === 'all' || String(ep.season) === activeSeason)
+      .map((ep) => ({
+        ...ep,
+        links: activeChannel === 'all' ? ep.links : ep.links.filter((l) => l.channel === activeChannel),
+      }))
+      .filter((ep) => ep.links.length > 0);
+
+    if (filtered.length === 0) return '';
+
+    return `<div class="space-y-3">${filtered
+      .map((ep) => {
+        const rows = ep.links
+          .map((link) => {
+            const badgeClass = link.urgent
+              ? 'bg-warning/15 text-warning ring-1 ring-warning/40'
+              : 'bg-white/[0.06] text-white/70';
+            const tech = [
+              link.quality,
+              link.audio.length > 0 ? link.audio.join(', ') : null,
+              link.subtitles ? `${wLabels.subtitles}: ${link.subtitles}` : null,
+            ].filter(Boolean).join(' · ');
+
+            return `
+              <div class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 transition-colors hover:bg-white/[0.03]">
+                <div class="min-w-0 flex-1">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span class="text-[0.82rem] font-bold text-white">${escapeHtml(link.channel)}</span>
+                    <span class="rounded px-1.5 py-0.5 text-[0.64rem] font-bold tabular-nums ${badgeClass}"${link.endsAt ? ` data-ends-at="${escapeHtml(link.endsAt)}"` : ''}>
+                      ${escapeHtml(link.timeLeft)}
+                    </span>
+                  </div>
+                  ${tech ? `<p class="mt-0.5 truncate text-[0.68rem] text-white/45">${escapeHtml(tech)}</p>` : ''}
+                </div>
+                <a
+                  href="${escapeHtml(link.url)}"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  data-stat-watch-type="work"
+                  data-stat-watch-id="${escapeHtml(currentPayload?.workId ?? '')}"
+                  data-stat-channel="${escapeHtml(link.channel)}"
+                  class="btn-nf-play inline-flex h-8 shrink-0 items-center gap-1.5 rounded px-3 text-[0.74rem] font-bold"
+                >
+                  <svg viewBox="0 0 24 24" class="h-3 w-3" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5L8 5.5Z"/></svg>
+                  <span>${escapeHtml(wLabels.watchShort)}</span>
+                  <svg viewBox="0 0 24 24" class="h-3 w-3 opacity-65" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6"/><path d="M20 4 11 13"/><path d="M18 13v5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h5"/></svg>
+                </a>
+              </div>`;
+          })
+          .join('');
+
+        return `
+          <div class="overflow-hidden rounded-md border border-white/[0.09] bg-[#121212]">
+            <div class="flex flex-wrap items-baseline justify-between gap-2 border-b border-white/[0.07] bg-white/[0.025] px-3 py-2">
+              <div class="flex min-w-0 items-baseline gap-2">
+                <span class="shrink-0 rounded bg-white/10 px-1.5 py-0.5 font-mono text-[0.64rem] font-bold text-white/85">${escapeHtml(ep.code)}</span>
+                <span class="truncate font-display text-[0.92rem] font-bold text-white">${escapeHtml(ep.title)}</span>
+              </div>
+              ${ep.airDate ? `<span class="shrink-0 text-[0.68rem] text-white/45">${escapeHtml(ep.airDate)}</span>` : ''}
+            </div>
+            <div class="divide-y divide-white/[0.06]">${rows}</div>
+          </div>`;
+      })
+      .join('')}</div>`;
+  };
+
+  const renderWatchModal = () => {
+    if (!currentPayload || !bodyEl || !controlsEl) return;
+    if (titleEl) titleEl.textContent = currentPayload.title;
+    if (detailsLink) detailsLink.href = currentPayload.href;
+
+    if (currentPayload.kind === 'series' && currentPayload.episodes.length > 0) {
+      const seasons = Array.from(new Set(currentPayload.episodes.map((ep) => ep.season))).sort((a, b) => a - b);
+      const hasChannelFilters = currentPayload.channels.length >= 2;
+      const hasSeasonSelect = seasons.length > 1;
+
+      if (hasChannelFilters || hasSeasonSelect) {
+        controlsEl.classList.remove('hidden');
+        const channelPills = hasChannelFilters
+          ? [
+              `<button type="button" data-wm-channel="all" class="rounded px-2.5 py-1 text-[0.72rem] transition-colors ${activeChannel === 'all' ? 'bg-white font-bold text-[#141414]' : 'border border-white/15 bg-white/[0.04] font-semibold text-white/75 hover:border-white/35 hover:text-white'}">${escapeHtml(wLabels.allChannels)} (${currentPayload.episodes.length})</button>`,
+              ...currentPayload.channels.map(
+                (ch) => `<button type="button" data-wm-channel="${escapeHtml(ch.channel)}" class="rounded px-2.5 py-1 text-[0.72rem] transition-colors ${activeChannel === ch.channel ? 'bg-primary font-bold text-white' : 'border border-white/15 bg-white/[0.04] font-semibold text-white/75 hover:border-white/35 hover:text-white'}">${escapeHtml(ch.channel)} <span class="opacity-70">(${ch.count})</span></button>`,
+              ),
+            ].join('')
+          : '';
+
+        const seasonDropdown = hasSeasonSelect
+          ? `<select data-wm-season class="ml-auto h-8 rounded border border-white/20 bg-[#242424] px-2.5 text-[0.76rem] font-semibold text-white focus:border-white focus:outline-none">
+              <option value="all"${activeSeason === 'all' ? ' selected' : ''}>${escapeHtml(wLabels.allSeasons)}</option>
+              ${seasons.map((s) => `<option value="${s}"${activeSeason === String(s) ? ' selected' : ''}>${escapeHtml(wLabels.seasonNumber.replace('{season}', String(s)))}</option>`).join('')}
+            </select>`
+          : '';
+
+        controlsEl.innerHTML = `<div class="flex flex-wrap items-center gap-1.5">${channelPills}${seasonDropdown}</div>`;
+      } else {
+        controlsEl.classList.add('hidden');
+        controlsEl.innerHTML = '';
+      }
+
+      bodyEl.innerHTML = renderSeriesBody(currentPayload.episodes);
+    } else {
+      controlsEl.classList.add('hidden');
+      controlsEl.innerHTML = '';
+      bodyEl.innerHTML = renderMovieLinks(currentPayload.links);
+    }
+
+    updateCountdowns(watchDialog);
+  };
+
+  controlsEl?.addEventListener('click', (event) => {
+    const btn = (event.target as HTMLElement | null)?.closest<HTMLButtonElement>('[data-wm-channel]');
+    if (!btn) return;
+    activeChannel = btn.dataset.wmChannel ?? 'all';
+    renderWatchModal();
+  });
+
+  controlsEl?.addEventListener('change', (event) => {
+    const sel = (event.target as HTMLElement | null)?.closest<HTMLSelectElement>('[data-wm-season]');
+    if (!sel) return;
+    activeSeason = sel.value || 'all';
+    renderWatchModal();
+  });
+
+  openWatchModal = (payload: WatchPayload) => {
+    hidePortalNow();
+    currentPayload = payload;
+    activeChannel = 'all';
+    activeSeason = 'all';
+    renderWatchModal();
+    if (typeof watchDialog.showModal === 'function') {
+      if (!watchDialog.open) watchDialog.showModal();
+    } else {
+      watchDialog.setAttribute('open', '');
+    }
+  };
+
+  document.addEventListener('click', (event) => {
+    const target = event.target as HTMLElement | null;
+    const trigger = target?.closest<HTMLElement>('[data-watch-open]');
+    if (!trigger) return;
+    const raw = trigger.dataset.watchPayload;
+    if (!raw) return;
+    try {
+      const payload: WatchPayload = JSON.parse(raw);
+      event.preventDefault();
+      openWatchModal(payload);
+    } catch {
+      // Let native href fallback navigate normally.
+    }
+  });
+
+  closeBtn?.addEventListener('click', closeWatch);
+  watchDialog.addEventListener('click', (event) => {
+    if (event.target === watchDialog) closeWatch();
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Floating desktop hover preview card (Netflix lift-and-expand)
+// ---------------------------------------------------------------------------
+interface PreviewTableLink {
+  channel: string;
+  episodeLabel: string | null;
+  endsAt: string | null;
+  timeLeft: string;
+  urgent: boolean;
+}
+
+interface PreviewSeriesCoverage {
+  channel: string;
+  episodeCount: number;
+  episodeRange: string | null;
+  endsAt: string | null;
+  timeLeft: string;
+  urgent: boolean;
+}
+
+interface CardPreviewData {
+  workId: string;
+  title: string;
+  seriesTitle: string | null;
+  episodeShort: string | null;
+  href: string;
+  image: string | null;
+  year: number | null;
+  runtime: string | null;
+  themes: string[];
+  description: string;
+  primaryUrl: string | null;
+  primaryChannel: string | null;
+  primaryWatchLabel: string | null;
+  watchPayload: WatchPayload | null;
+  trailer: { provider: string; key: string } | null;
+  badge: { channel: string; endsAt: string; timeLeft: string; urgent: boolean } | null;
+  seriesCoverage: PreviewSeriesCoverage[] | null;
+  extraSeriesChannels: number;
+  tableLinks: PreviewTableLink[] | null;
+  extraTableLinks: number;
+}
+
+interface PreviewLabels {
+  details: string;
+  watchShort: string;
+  trailer: string;
+  tableChannel: string;
+  tableEpisodes: string;
+  tableTime: string;
+  tableUnknown: string;
+  channelsCount: string;
+  episodesShort: string;
+  episodeShortCount: string;
+}
+
+const portal = document.getElementById('card-preview-portal');
+const previewLabelsEl = document.getElementById('card-preview-labels');
+
+if (portal && previewLabelsEl) {
+  const labels: PreviewLabels = JSON.parse(previewLabelsEl.textContent || '{}');
+  let hoverTimer: number | undefined;
+  let closeTimer: number | undefined;
+  let activeCard: HTMLElement | null = null;
+  let activeWatchPayload: WatchPayload | null = null;
+
+  const clearTimers = () => {
+    if (hoverTimer !== undefined) {
+      window.clearTimeout(hoverTimer);
+      hoverTimer = undefined;
+    }
+    if (closeTimer !== undefined) {
+      window.clearTimeout(closeTimer);
+      closeTimer = undefined;
+    }
+  };
+
+  const hidePortal = () => {
+    clearTimers();
+    activeCard = null;
+    portal.dataset.open = 'false';
+  };
+  hidePortalNow = hidePortal;
+
+  const scheduleClose = () => {
+    if (closeTimer !== undefined) window.clearTimeout(closeTimer);
+    closeTimer = window.setTimeout(hidePortal, 110);
+  };
+
+  const renderPortal = (data: CardPreviewData) => {
+    activeWatchPayload = data.watchPayload;
+
+    const metaBits = [
+      data.year ? String(data.year) : null,
+      data.runtime,
+      ...data.themes.slice(0, 2),
+    ].filter(Boolean) as string[];
+
+    const imageHtml = data.image
+      ? `<img src="${escapeHtml(data.image)}" alt="" class="h-full w-full object-cover object-center" />`
+      : `<div class="media-card-art flex h-full w-full items-center justify-center"><span class="text-xs font-semibold uppercase tracking-widest text-white/35">${escapeHtml(data.title)}</span></div>`;
+
+    const primaryBtn = data.watchPayload
+      ? `<button type="button" data-portal-watch-modal
+            class="btn-nf-play inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-[0.76rem] font-bold">
+            <svg viewBox="0 0 24 24" class="h-3.5 w-3.5" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5L8 5.5Z"/></svg>
+            <span>${escapeHtml(labels.watchShort)}</span>
+            <svg viewBox="0 0 24 24" class="h-3.5 w-3.5 opacity-65" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5.5 9.5 6.5 6.5 6.5-6.5"/></svg>
+          </button>`
+      : data.primaryUrl
+        ? `<a href="${escapeHtml(data.primaryUrl)}" target="_blank" rel="noopener noreferrer"
+              data-stat-watch-type="work"
+              data-stat-watch-id="${escapeHtml(data.workId)}"
+              data-stat-channel="${escapeHtml(data.primaryChannel ?? '')}"
+              class="btn-nf-play inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-[0.76rem] font-bold"
+              title="${escapeHtml(data.primaryWatchLabel ?? labels.watchShort)}">
+              <svg viewBox="0 0 24 24" class="h-3.5 w-3.5" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5L8 5.5Z"/></svg>
+              <span>${escapeHtml(labels.watchShort)}</span>
+              <svg viewBox="0 0 24 24" class="h-3 w-3 opacity-60" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6"/><path d="M20 4 11 13"/><path d="M18 13v5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h5"/></svg>
+            </a>`
+        : '';
+
+    const trailerBtn = data.trailer && data.trailer.provider === 'youtube'
+      ? `<button type="button"
+            class="inline-flex h-9 items-center gap-1.5 rounded-full border border-white/25 bg-white/[0.06] px-3 text-[0.74rem] font-semibold text-white transition-colors hover:border-white/70 hover:bg-white/15"
+            data-trailer-open
+            data-trailer-provider="${escapeHtml(data.trailer.provider)}"
+            data-trailer-key="${escapeHtml(data.trailer.key)}"
+            data-trailer-title="${escapeHtml(data.title)}">
+            <svg viewBox="0 0 24 24" class="h-3 w-3" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5L8 5.5Z"/></svg>
+            <span>${escapeHtml(labels.trailer)}</span>
+          </button>`
+      : '';
+
+    const detailsBtn = `<a href="${escapeHtml(data.href)}"
+          class="ml-auto grid h-9 w-9 shrink-0 place-items-center rounded-full border border-white/30 bg-white/[0.06] text-white transition-colors hover:border-white hover:bg-white/15"
+          title="${escapeHtml(labels.details)}"
+          aria-label="${escapeHtml(`${data.title} — ${labels.details}`)}">
+          <svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5.5 9.5 6.5 6.5 6.5-6.5"/></svg>
+        </a>`;
+
+    let bodyHtml = '';
+    if (data.seriesCoverage && data.seriesCoverage.length > 0) {
+      const rows = data.seriesCoverage
+        .map((row) => {
+          const timeColor = !row.endsAt ? 'text-white/40' : row.urgent ? 'text-warning font-bold' : 'text-white/75';
+          const timeAttr = row.endsAt ? ` data-ends-at="${escapeHtml(row.endsAt)}"` : '';
+          const epCountText = row.episodeCount === 1
+            ? labels.episodeShortCount.replace('{count}', '1')
+            : labels.episodesShort.replace('{count}', String(row.episodeCount));
+          return `
+            <tr class="border-t border-white/[0.07]">
+              <td class="truncate px-2.5 py-1.5 text-left font-semibold text-white/95">${escapeHtml(row.channel)}</td>
+              <td class="truncate px-2 py-1.5 text-left text-white/60">${escapeHtml(epCountText)}</td>
+              <td class="truncate px-2.5 py-1.5 text-right tabular-nums ${timeColor}"><span${timeAttr}>${escapeHtml(row.timeLeft)}</span></td>
+            </tr>`;
+        })
+        .join('');
+
+      const extraBadge = data.extraSeriesChannels > 0
+        ? `<span class="rounded bg-white/10 px-1.5 py-0.5 text-[0.6rem] font-semibold text-white/70">+${data.extraSeriesChannels}</span>`
+        : '';
+
+      bodyHtml = `
+        <div class="mt-2.5 overflow-hidden rounded-md border border-white/10 bg-[#121212]">
+          <table class="w-full table-fixed border-collapse text-[0.69rem] leading-tight">
+            <colgroup><col class="w-[38%]" /><col class="w-[28%]" /><col class="w-[34%]" /></colgroup>
+            <thead>
+              <tr class="text-[0.55rem] uppercase tracking-[0.12em] text-white/45">
+                <th class="px-2.5 pb-1 pt-1.5 text-left font-bold">${escapeHtml(labels.tableChannel)} ${extraBadge}</th>
+                <th class="px-2 pb-1 pt-1.5 text-left font-bold">${escapeHtml(labels.tableEpisodes)}</th>
+                <th class="px-2.5 pb-1 pt-1.5 text-right font-bold">${escapeHtml(labels.tableTime)}</th>
+              </tr>
+            </thead>
+            <tbody>${rows}</tbody>
+          </table>
+        </div>`;
+    } else if (data.tableLinks && data.tableLinks.length >= 2) {
+      const rows = data.tableLinks
+        .map((row) => {
+          const timeColor = !row.endsAt ? 'text-white/40' : row.urgent ? 'text-warning font-bold' : 'text-white/75';
+          const timeAttr = row.endsAt ? ` data-ends-at="${escapeHtml(row.endsAt)}"` : '';
+          const epTag = row.episodeLabel
+            ? `<span class="ml-1.5 font-mono text-[0.6rem] text-white/45">${escapeHtml(row.episodeLabel)}</span>`
+            : '';
+          return `
+            <tr class="border-t border-white/[0.07]">
+              <td class="truncate px-2.5 py-1.5 text-left font-semibold text-white/95">${escapeHtml(row.channel)}${epTag}</td>
+              <td class="truncate px-2.5 py-1.5 text-right tabular-nums ${timeColor}"><span${timeAttr}>${escapeHtml(row.timeLeft)}</span></td>
+            </tr>`;
+        })
+        .join('');
+
+      const extraBadge = data.extraTableLinks > 0
+        ? `<span class="rounded bg-white/10 px-1.5 py-0.5 text-[0.6rem] font-semibold text-white/70">+${data.extraTableLinks}</span>`
+        : '';
+
+      bodyHtml = `
+        <div class="mt-2.5 overflow-hidden rounded-md border border-white/10 bg-[#121212]">
+          <table class="w-full table-fixed border-collapse text-[0.7rem] leading-tight">
+            <colgroup><col class="w-[58%]" /><col class="w-[42%]" /></colgroup>
+            <thead>
+              <tr class="text-[0.56rem] uppercase tracking-[0.12em] text-white/45">
+                <th class="px-2.5 pb-1 pt-1.5 text-left font-bold">${escapeHtml(labels.tableChannel)} ${extraBadge}</th>
+                <th class="px-2.5 pb-1 pt-1.5 text-right font-bold">${escapeHtml(labels.tableTime)}</th>
+              </tr>
+            </thead>
+            <tbody>${rows}</tbody>
+          </table>
+        </div>`;
+    } else {
+      const singleBadge = data.badge
+        ? `<div class="mt-2 inline-flex items-center gap-1.5 rounded bg-warning/15 px-2 py-0.5 text-[0.68rem] font-bold text-warning ring-1 ring-warning/35">
+             <span>${escapeHtml(data.badge.channel)}</span>
+             <span>·</span>
+             <span data-ends-at="${escapeHtml(data.badge.endsAt)}">${escapeHtml(data.badge.timeLeft)}</span>
+           </div>`
+        : data.primaryChannel
+          ? `<div class="mt-2 inline-flex items-center rounded bg-white/10 px-2 py-0.5 text-[0.66rem] font-semibold text-white/85">${escapeHtml(data.primaryChannel)}</div>`
+          : '';
+
+      const desc = data.description
+        ? `<p class="mt-2 line-clamp-2 text-[0.76rem] leading-relaxed text-white/70">${escapeHtml(data.description)}</p>`
+        : '';
+
+      bodyHtml = `${singleBadge}${desc}`;
+    }
+
+    portal.innerHTML = `
+      <a href="${escapeHtml(data.href)}" class="relative block aspect-video w-full overflow-hidden bg-[#0b0b0b]">
+        ${imageHtml}
+        <div class="card-scrim pointer-events-none absolute inset-0"></div>
+        <div class="pointer-events-none absolute inset-x-3 bottom-2.5">
+          ${data.seriesTitle ? `<p class="truncate text-[0.6rem] font-bold uppercase tracking-[0.12em] text-white/70">${escapeHtml(data.seriesTitle)}${data.episodeShort ? ` · ${escapeHtml(data.episodeShort)}` : ''}</p>` : ''}
+          <p class="line-clamp-1 font-display text-[1.05rem] font-extrabold leading-tight tracking-[-0.015em] text-white drop-shadow">${escapeHtml(data.title)}</p>
+        </div>
+      </a>
+      <div class="p-3.5">
+        <div class="flex items-center gap-2">
+          ${primaryBtn}
+          ${trailerBtn}
+          ${detailsBtn}
+        </div>
+        ${metaBits.length > 0 ? `<p class="mt-2.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[0.72rem] font-medium text-white/65">${metaBits.map((bit, i) => `${i > 0 ? '<span class="text-white/30">•</span>' : ''}<span>${escapeHtml(bit)}</span>`).join('')}</p>` : ''}
+        ${bodyHtml}
+      </div>
+    `;
+    updateCountdowns(portal);
+  };
+
+  portal.addEventListener('click', (event) => {
+    const btn = (event.target as HTMLElement | null)?.closest<HTMLButtonElement>('[data-portal-watch-modal]');
+    if (!btn || !activeWatchPayload) return;
+    event.preventDefault();
+    openWatchModal(activeWatchPayload);
+  });
+
+  const openForCard = (card: HTMLElement) => {
+    if (!fineHoverQuery.matches || window.innerWidth < 768) return;
+    const raw = card.dataset.preview;
+    if (!raw) return;
+
+    let data: CardPreviewData;
+    try {
+      data = JSON.parse(raw);
+    } catch {
+      return;
+    }
+
+    const anchor = card.querySelector<HTMLElement>('a') ?? card;
+    const rect = anchor.getBoundingClientRect();
+    if (rect.width === 0 || rect.height === 0) return;
+
+    renderPortal(data);
+
+    const portalWidth = Math.min(352, window.innerWidth - 32);
+    portal.style.width = `${portalWidth}px`;
+
+    const margin = 16;
+    let left = rect.left + rect.width / 2 - portalWidth / 2;
+    left = Math.max(margin, Math.min(left, window.innerWidth - portalWidth - margin));
+
+    const portalHeight = portal.offsetHeight || 340;
+    const minTop = 72;
+    let top = rect.top - 22;
+    if (top + portalHeight > window.innerHeight - margin) {
+      top = window.innerHeight - portalHeight - margin;
+    }
+    top = Math.max(minTop, top);
+
+    portal.style.left = `${Math.round(left)}px`;
+    portal.style.top = `${Math.round(top)}px`;
+    activeCard = card;
+    portal.dataset.open = 'true';
+  };
+
+  document.querySelectorAll<HTMLElement>('[data-media-card]').forEach((card) => {
+    card.addEventListener('pointerenter', (event) => {
+      if (event.pointerType !== 'mouse' || !fineHoverQuery.matches || window.innerWidth < 768) return;
+      clearTimers();
+      if (activeCard === card && portal.dataset.open === 'true') return;
+      hoverTimer = window.setTimeout(() => openForCard(card), 260);
+    });
+
+    card.addEventListener('pointerleave', () => {
+      if (hoverTimer !== undefined) {
+        window.clearTimeout(hoverTimer);
+        hoverTimer = undefined;
+      }
+      if (activeCard === card) scheduleClose();
+    });
+  });
+
+  portal.addEventListener('pointerenter', () => {
+    if (closeTimer !== undefined) {
+      window.clearTimeout(closeTimer);
+      closeTimer = undefined;
+    }
+  });
+  portal.addEventListener('pointerleave', scheduleClose);
+
+  window.addEventListener('scroll', hidePortal, { passive: true });
+  window.addEventListener('resize', hidePortal, { passive: true });
+  document.querySelectorAll<HTMLElement>('[data-row-scroller]').forEach((scroller) => {
+    scroller.addEventListener('scroll', hidePortal, { passive: true });
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && portal.dataset.open === 'true') hidePortal();
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Series season + broadcaster filters on TitlePage
+// ---------------------------------------------------------------------------
+const episodesSection = document.querySelector<HTMLElement>('[data-episodes-section]');
+if (episodesSection) {
+  const seasonSelect = episodesSection.querySelector<HTMLSelectElement>('[data-season-select]');
+  const channelButtons = Array.from(episodesSection.querySelectorAll<HTMLButtonElement>('[data-episode-channel-filter]'));
+  const episodes = Array.from(episodesSection.querySelectorAll<HTMLElement>('[data-episode-season]'));
+
+  let activeSeason = seasonSelect?.value ?? 'all';
+  let activeChannel = 'all';
+
+  const applyEpisodeFilters = () => {
+    episodes.forEach((ep) => {
+      const seasonMatch = activeSeason === 'all' || ep.dataset.episodeSeason === activeSeason;
+      let channels: string[] = [];
+      try {
+        channels = JSON.parse(ep.dataset.episodeChannels || '[]');
+      } catch {
+        channels = [];
+      }
+      const channelMatch = activeChannel === 'all' || channels.includes(activeChannel);
+      ep.hidden = !(seasonMatch && channelMatch);
+
+      ep.querySelectorAll<HTMLElement>('[data-episode-link-channel]').forEach((row) => {
+        row.hidden = activeChannel !== 'all' && row.dataset.episodeLinkChannel !== activeChannel;
+      });
+    });
+
+    channelButtons.forEach((btn) => {
+      const isActive = (btn.dataset.episodeChannelFilter ?? 'all') === activeChannel;
+      btn.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+      if (isActive) {
+        btn.className = activeChannel === 'all'
+          ? 'rounded bg-white px-2.5 py-1 text-[0.72rem] font-bold text-[#141414] transition-colors'
+          : 'rounded bg-primary px-2.5 py-1 text-[0.72rem] font-bold text-white transition-colors';
+      } else {
+        btn.className = 'rounded border border-white/15 bg-white/[0.04] px-2.5 py-1 text-[0.72rem] font-semibold text-white/75 transition-colors hover:border-white/35 hover:text-white';
+      }
+    });
+  };
+
+  seasonSelect?.addEventListener('change', () => {
+    activeSeason = seasonSelect.value || 'all';
+    applyEpisodeFilters();
+  });
+
+  channelButtons.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      activeChannel = btn.dataset.episodeChannelFilter ?? 'all';
+      applyEpisodeFilters();
+    });
+  });
+
+  applyEpisodeFilters();
+}
 
 // ---------------------------------------------------------------------------
 // Trailer dialog — click-to-load, no third-party request before a click
@@ -69,6 +786,7 @@ if (dialog) {
     const key = trigger.dataset.trailerKey;
     const title = trigger.dataset.trailerTitle ?? '';
     if (!frame || !key || provider !== 'youtube') return;
+    hidePortalNow();
     frame.src = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(key)}?autoplay=1&rel=0&modestbranding=1`;
     frame.title = title ? `Trailer: ${title}` : 'Trailer';
     if (titleElement) titleElement.textContent = title;
@@ -103,3 +821,71 @@ if (dialog) {
     }
   });
 }
+
+// ---------------------------------------------------------------------------
+// Anonymous, cookie-less aggregate view & watch-click counter (POST /api/hit)
+// Zero cookies (credentials: 'omit'), zero localStorage, zero personal data.
+// ---------------------------------------------------------------------------
+function sendStatHit(payload: Record<string, string>): void {
+  try {
+    void fetch('/api/hit', {
+      method: 'POST',
+      credentials: 'omit',
+      keepalive: true,
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(payload),
+    }).catch(() => {});
+  } catch {
+    // Never affect user navigation if analytics beacon fails.
+  }
+}
+
+const mainEl = document.getElementById('main');
+const statType = mainEl?.dataset.statType;
+const statId = mainEl?.dataset.statId;
+if (statType && statId) {
+  let sentView = false;
+  const fireView = () => {
+    if (sentView) return;
+    if ((document.visibilityState as string) === 'prerender') return;
+    sentView = true;
+    const hit: Record<string, string> = {
+      event: 'view',
+      targetType: statType,
+      targetId: statId,
+      lang,
+    };
+    if (document.referrer) {
+      try {
+        const refHost = new URL(document.referrer).hostname;
+        if (refHost && refHost !== window.location.hostname) hit.referrer = refHost;
+      } catch {
+        // Ignore malformed referrer.
+      }
+    }
+    sendStatHit(hit);
+  };
+
+  if ((document.visibilityState as string) === 'prerender') {
+    document.addEventListener('prerenderingchange', fireView, { once: true });
+  } else {
+    fireView();
+  }
+}
+
+document.addEventListener('click', (event) => {
+  const target = event.target as HTMLElement | null;
+  const link = target?.closest<HTMLElement>('[data-stat-watch-id]');
+  if (!link) return;
+  const targetId = link.dataset.statWatchId;
+  const channel = link.dataset.statChannel;
+  const targetType = link.dataset.statWatchType || 'work';
+  if (!targetId || !channel) return;
+  sendStatHit({
+    event: 'watch',
+    targetType,
+    targetId,
+    channel,
+    lang,
+  });
+});

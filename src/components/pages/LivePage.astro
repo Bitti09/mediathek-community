@@ -39,21 +39,22 @@ const topicLabel = (topic: string) => TOPICS[topic]?.[lang] ?? topic;
   active="live"
   country={viewer.country}
   countrySource={viewer.countrySource}
+  statTarget={{ type: 'live', id: 'live:directory' }}
 >
-  <header class="relative overflow-hidden border-b border-white/[0.06]">
-    <div class="pointer-events-none absolute inset-0 bg-[radial-gradient(65%_130%_at_22%_0%,color-mix(in_oklab,var(--color-error)_12%,transparent),transparent_58%),radial-gradient(50%_100%_at_85%_0%,color-mix(in_oklab,var(--color-primary)_10%,transparent),transparent_60%)]"></div>
-    <div class="relative mx-auto max-w-[1680px] px-4 pb-9 pt-10 sm:px-6 sm:pb-11 sm:pt-12 lg:px-10">
+  <header class="relative overflow-hidden border-b border-white/[0.08] bg-[#141414]">
+    <div class="pointer-events-none absolute inset-0 bg-[radial-gradient(65%_130%_at_22%_0%,rgba(229,9,20,0.16),transparent_58%)]"></div>
+    <div class="relative mx-auto max-w-[1760px] px-4 pb-8 pt-9 sm:px-6 sm:pb-10 sm:pt-11 lg:px-12">
       <p class="eyebrow flex items-center gap-2 text-primary">
         <span class="relative flex h-2 w-2" aria-hidden="true">
-          <span class="absolute inline-flex h-full w-full animate-ping rounded-full bg-error opacity-60"></span>
-          <span class="relative inline-flex h-2 w-2 rounded-full bg-error"></span>
+          <span class="absolute inline-flex h-full w-full animate-ping rounded-full bg-primary opacity-75"></span>
+          <span class="relative inline-flex h-2 w-2 rounded-full bg-primary"></span>
         </span>
         {t(lang, 'liveTitle')}
       </p>
-      <h1 class="mt-3 font-display text-[2.6rem] font-semibold leading-none tracking-[-0.025em] text-cream sm:text-6xl">
+      <h1 class="mt-2.5 font-display text-[2.3rem] font-extrabold leading-none tracking-[-0.03em] text-white sm:text-5xl">
         {t(lang, 'liveTitle')}
       </h1>
-      <p class="mt-4 max-w-2xl text-[0.95rem] leading-relaxed text-base-content/65 sm:text-base">
+      <p class="mt-3.5 max-w-2xl text-[0.95rem] leading-relaxed text-white/65 sm:text-base">
         {t(lang, 'liveIntro')}
       </p>
     </div>
@@ -61,23 +62,23 @@ const topicLabel = (topic: string) => TOPICS[topic]?.[lang] ?? topic;
 
   <RegionBar lang={lang} viewer={viewer} />
 
-  <section class="mx-auto max-w-[1680px] px-4 pb-14 pt-6 sm:px-6 lg:px-10">
+  <section class="mx-auto max-w-[1760px] px-4 pb-14 pt-6 sm:px-6 lg:px-12">
     {entries.length === 0 ? (
-      <EmptyState icon="live" title={t(lang, 'liveNoEntries')} accent="#f08a78" accent2="#f0c15a" />
+      <EmptyState icon="live" title={t(lang, 'liveNoEntries')} accent="#e50914" accent2="#f5b544" />
     ) : (
       <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {entries.map((entry) => (
-          <article class="glass-panel flex flex-col rounded-2xl p-5">
+          <article class="glass-panel flex flex-col rounded-lg p-5 transition-colors hover:border-white/25">
             <div class="flex items-start justify-between gap-4">
               <div class="min-w-0">
-                <p class="eyebrow flex items-center gap-2 text-error/90">
-                  <span class="h-1.5 w-1.5 rounded-full bg-error"></span>
+                <p class="eyebrow flex items-center gap-2 text-primary">
+                  <span class="h-1.5 w-1.5 rounded-full bg-primary"></span>
                   Live
                 </p>
-                <h2 class="mt-2 font-display text-2xl font-semibold tracking-[-0.015em] text-cream">
+                <h2 class="mt-1.5 font-display text-2xl font-bold tracking-[-0.02em] text-white">
                   {entry.channel}
                 </h2>
-                <p class="mt-1 flex flex-wrap items-center gap-2 text-[0.72rem] text-base-content/50">
+                <p class="mt-1 flex flex-wrap items-center gap-2 text-[0.72rem] text-white/50">
                   <span>{entry.broadcaster.toUpperCase()}</span>
                   {entry.originCountry && (
                     <span class="inline-flex items-center gap-1.5">
@@ -87,7 +88,7 @@ const topicLabel = (topic: string) => TOPICS[topic]?.[lang] ?? topic;
                   )}
                 </p>
               </div>
-              <span class="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-white/10 bg-white/[0.04] text-primary">
+              <span class="grid h-10 w-10 shrink-0 place-items-center rounded-md border border-white/10 bg-white/[0.04] text-primary">
                 <Icon name="live" class="h-5 w-5" />
               </span>
             </div>
@@ -95,7 +96,7 @@ const topicLabel = (topic: string) => TOPICS[topic]?.[lang] ?? topic;
             {entry.topics && entry.topics.length > 0 && (
               <div class="mt-4 flex flex-wrap gap-1.5">
                 {entry.topics.map((topic) => (
-                  <span class="rounded-full border border-white/10 bg-white/[0.035] px-2.5 py-1 text-[0.64rem] font-semibold text-base-content/60">
+                  <span class="rounded border border-white/10 bg-white/[0.04] px-2 py-0.5 text-[0.65rem] font-semibold text-white/65">
                     {topicLabel(topic)}
                   </span>
                 ))}
@@ -107,22 +108,23 @@ const topicLabel = (topic: string) => TOPICS[topic]?.[lang] ?? topic;
                 href={entry.officialUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                class="btn btn-primary h-10 min-h-0 w-full gap-2 rounded-full text-[0.82rem] font-bold"
+                data-stat-watch-type="live"
+                data-stat-watch-id={entry.id}
+                data-stat-channel={entry.channel}
+                title={t(lang, 'liveCaption', { channel: entry.channel })}
+                class="btn-nf-play inline-flex h-10 w-full items-center justify-center gap-2 rounded-md text-[0.84rem] font-bold"
               >
                 <Icon name="play" class="h-3.5 w-3.5" />
                 {t(lang, 'liveOpen')}
-                <Icon name="external" class="h-3.5 w-3.5 opacity-70" />
+                <Icon name="external" class="h-3.5 w-3.5 opacity-65" />
               </a>
-              <p class="mt-2.5 text-center text-[0.66rem] leading-relaxed text-base-content/40">
-                {t(lang, 'liveCaption', { channel: entry.channel })}
-              </p>
             </div>
           </article>
         ))}
       </div>
     )}
 
-    <p class="mt-6 flex max-w-3xl items-start gap-2 text-[0.74rem] leading-relaxed text-base-content/45">
+    <p class="mt-6 flex max-w-3xl items-start gap-2 text-[0.74rem] leading-relaxed text-white/45">
       <Icon name="info" class="mt-0.5 h-3.5 w-3.5 shrink-0" />
       <span>{t(lang, 'liveNote')}</span>
     </p>

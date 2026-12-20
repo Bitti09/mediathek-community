@@ -1,0 +1,11 @@
+---
+import YearReviewPage from '../../../components/pages/YearReviewPage.astro';
+import NotFoundPage from '../../../components/pages/NotFoundPage.astro';
+import { isLang } from '../../../lib/i18n';
+
+const { lang, year } = Astro.params;
+const valid = isLang(lang) && lang === 'en' && typeof year === 'string';
+if (!valid) Astro.response.status = 404;
+---
+
+{valid ? <YearReviewPage lang="en" yearParam={year} /> : <NotFoundPage lang={isLang(lang) ? lang : 'en'} />}

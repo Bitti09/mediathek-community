@@ -11,10 +11,10 @@ const { lang } = Astro.props;
 ---
 
 <dialog id="trailer-dialog" class="modal modal-bottom sm:modal-middle" aria-labelledby="trailer-dialog-title">
-  <div class="modal-box w-[min(94vw,64rem)] max-w-none overflow-hidden rounded-2xl border border-white/10 bg-ink-950 p-0 shadow-2xl">
+  <div class="modal-box w-[min(94vw,64rem)] max-w-none overflow-hidden rounded-lg border border-white/12 bg-[#141414] p-0 shadow-2xl">
     <div class="flex items-center justify-between gap-4 px-4 py-3 sm:px-5">
-      <p id="trailer-dialog-title" data-trailer-title class="truncate font-display text-lg text-cream sm:text-xl"></p>
-      <button type="button" data-trailer-close class="btn btn-ghost btn-sm btn-circle text-base-content/70 hover:bg-white/10 hover:text-cream" aria-label={t(lang, 'close')}>
+      <p id="trailer-dialog-title" data-trailer-title class="truncate font-display text-lg font-bold text-white sm:text-xl"></p>
+      <button type="button" data-trailer-close class="btn btn-ghost btn-sm btn-circle text-white/75 hover:bg-white/10 hover:text-white" aria-label={t(lang, 'close')}>
         <Icon name="close" class="h-5 w-5" />
       </button>
     </div>

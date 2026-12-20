@@ -2,26 +2,28 @@
 import type { Lang, Theme, Work } from '../../lib/types';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import AvailabilityBox from '../AvailabilityBox.astro';
-import CountryFlag from '../CountryFlag.astro';
 import Icon from '../Icon.astro';
-import LinkCard from '../LinkCard.astro';
+import MediaRow from '../MediaRow.astro';
 import NotFoundPage from './NotFoundPage.astro';
 import {
   episodeSlug,
   getCatalog,
   getEligibleLinkViews,
+  getRelatedCards,
   getSeriesEpisodes,
   getWorkBySlug,
   getWorkCard,
   themeLabel,
+  type RowView,
 } from '../../lib/catalog';
 import { imageSource } from '../../lib/images';
-import { countryName } from '../../lib/countries';
-import { localized, otherLang, t } from '../../lib/i18n';
+import { audioSummary, countryName, qualityLabel, subtitlesLabel } from '../../lib/countries';
+import { localized, otherLang, t, watchButtonLabel } from '../../lib/i18n';
 import { alternateLangPath, searchPath, sectionPath } from '../../lib/routes';
 import { SECTION_META, type SectionKey } from '../../lib/sections';
-import { formatAddedDate } from '../../lib/time';
+import { formatAddedDate, formatTimeLeft } from '../../lib/time';
 import { viewerFromRequest } from '../../lib/viewer';
+import { buildWatchPayload } from '../../lib/watch-modal';
 
 interface Props {
   lang: Lang;
@@ -40,6 +42,10 @@ if (!work) {
 const altHref = alternateLangPath(Astro.url.pathname, otherLang(lang));
 const workCard = work ? getWorkCard(catalog, viewer, work) : null;
 const eligibleLinks = workCard?.eligibleLinks ?? [];
+const primaryLink = workCard?.primaryLink;
+const channelCoverage = workCard?.channelCoverage ?? [];
+const needsWatchModal = eligibleLinks.length >= 2 && workCard !== null;
+const watchPayload = needsWatchModal && workCard ? buildWatchPayload(workCard, lang) : null;
 const title = work ? localized(work.title, lang, work.id) : '';
 const description = work ? localized(work.description, lang) : '';
 const backdrop = work ? imageSource(work.images?.backdropPath, 'backdrop', '100vw') : null;
@@ -48,13 +54,31 @@ const trailer = work?.trailer?.provider === 'youtube' ? work.trailer : undefined
 const primarySection: SectionKey = (work?.themes?.[0] as Theme | undefined) ?? (work?.kind === 'series' ? 'series' : 'movies');
 
 const episodes = work?.kind === 'series'
-  ? getSeriesEpisodes(catalog, work.id).map((episode) => ({
-      episode,
-      slug: episodeSlug(episode),
-      image: imageSource(episode.images?.stillPath ?? work.images?.backdropPath, 'still', '(min-width: 640px) 12rem, 100vw'),
-      links: getEligibleLinkViews(catalog, catalog.linksByTarget.get(episode.id) ?? [], viewer),
-    }))
+  ? getSeriesEpisodes(catalog, work.id).map((episode) => {
+      const links = getEligibleLinkViews(catalog, catalog.linksByTarget.get(episode.id) ?? [], viewer);
+      return {
+        episode,
+        slug: episodeSlug(episode),
+        image: imageSource(episode.images?.stillPath ?? work.images?.backdropPath, 'still', '(min-width: 640px) 13rem, 100vw'),
+        links,
+        channels: Array.from(new Set(links.map((l) => l.link.channel))),
+      };
+    })
   : [];
+
+const seasons = Array.from(new Set(episodes.map((entry) => entry.episode.season))).sort((a, b) => a - b);
+const availableEpisodeCount = episodes.filter((entry) => entry.links.length > 0).length;
+
+const relatedCards = work ? getRelatedCards(catalog, viewer, work, 8) : [];
+const relatedRow: RowView | null = relatedCards.length > 0
+  ? {
+      id: 'more-like-this',
+      title: t(lang, 'moreLikeThis'),
+      kind: 'system',
+      layout: 'landscape',
+      cards: relatedCards,
+    }
+  : null;
 
 function metaYear(w: Work): string {
   if (w.kind === 'series' && w.firstAirYear) return t(lang, 'firstAirYear', { year: w.firstAirYear });
@@ -65,8 +89,6 @@ function metaYear(w: Work): string {
 const yearLabel = work ? metaYear(work) : '';
 const runtimeLabel = work?.runtimeMinutes ? t(lang, 'runtimeMinutes', { minutes: work.runtimeMinutes }) : '';
 
-// Cast and crew come from the TMDB snapshot in the work file. Each person links
-// to the search page filtered by that TMDB person id (and prefilled with the name).
 const cast = (work?.credits?.cast ?? []).filter((person) => person && person.id && person.name).slice(0, 12);
 const crew = (work?.credits?.crew ?? []).filter((person) => person && person.id && person.name).slice(0, 12);
 
@@ -91,7 +113,7 @@ const JOB_LABELS: Record<string, { de: string; en: string }> = {
 
 function jobLabel(job: string | undefined, department: string | undefined): string {
   if (job && JOB_LABELS[job]) return JOB_LABELS[job][lang];
-  return job || department || (lang === 'de' ? 'Crew' : 'Crew');
+  return job || department || 'Crew';
 }
 
 function personHref(id: number, name: string): string {
@@ -119,39 +141,40 @@ const hasPeople = cast.length > 0 || crew.length > 0;
       altHref={altHref}
       country={viewer.country}
       countrySource={viewer.countrySource}
+      overlayHeader={true}
+      statTarget={{ type: 'work', id: work.id }}
     >
       <article>
-        <header class="relative isolate overflow-hidden">
-          <div class="absolute inset-0 -z-10 bg-ink-950">
+        <header class="relative isolate overflow-hidden bg-[#0b0b0b]">
+          <div class="absolute inset-0 -z-10">
             {backdrop ? (
               <img
                 src={backdrop.src}
                 srcset={backdrop.srcSet}
                 sizes={backdrop.srcSet ? '100vw' : undefined}
                 alt=""
-                class="h-full w-full object-cover object-center opacity-55"
+                class="h-full w-full object-cover object-center opacity-60"
                 loading="eager"
                 fetchpriority="high"
                 decoding="async"
               />
             ) : (
-              <div class="media-card-art h-full w-full opacity-70"></div>
+              <div class="media-card-art h-full w-full opacity-75"></div>
             )}
-            <div class="absolute inset-0 bg-gradient-to-t from-base-100 via-base-100/80 to-base-100/30"></div>
-            <div class="absolute inset-0 bg-[linear-gradient(90deg,var(--color-base-100)_0%,transparent_55%,color-mix(in_oklab,var(--color-base-100)_40%,transparent)_100%)]"></div>
-            <div class="ambient-noise pointer-events-none absolute inset-0 opacity-[0.14] mix-blend-soft-light"></div>
+            <div class="hero-scrim absolute inset-0"></div>
+            <div class="ambient-noise pointer-events-none absolute inset-0 opacity-[0.1] mix-blend-soft-light"></div>
           </div>
 
-          <div class="mx-auto max-w-[1680px] px-4 pb-8 pt-7 sm:px-6 sm:pb-10 sm:pt-9 lg:px-10">
+          <div class="mx-auto max-w-[1760px] px-4 pb-10 pt-24 sm:px-6 sm:pb-12 sm:pt-28 lg:px-12 lg:pt-32">
             <a
               href={sectionPath(lang, primarySection)}
-              class="inline-flex items-center gap-1.5 text-[0.72rem] font-semibold uppercase tracking-[0.13em] text-base-content/55 transition-colors hover:text-primary"
+              class="inline-flex items-center gap-1.5 text-[0.72rem] font-bold uppercase tracking-[0.14em] text-white/65 transition-colors hover:text-white"
             >
               <Icon name="chevron-left" class="h-3.5 w-3.5" />
               {t(lang, 'back')}: {SECTION_META[primarySection].title[lang]}
             </a>
 
-            <div class="mt-6 flex flex-col gap-6 sm:flex-row sm:items-end sm:gap-7">
+            <div class="mt-6 flex flex-col gap-6 sm:flex-row sm:items-end sm:gap-8">
               {poster && (
                 <img
                   src={poster.src}
@@ -160,7 +183,7 @@ const hasPeople = cast.length > 0 || crew.length > 0;
                   alt={`${title} — Poster`}
                   width="352"
                   height="528"
-                  class="hidden aspect-[2/3] w-36 shrink-0 rounded-xl border border-white/10 object-cover shadow-[0_24px_60px_-22px_rgba(0,0,0,0.9)] md:block lg:w-44"
+                  class="hidden aspect-[2/3] w-36 shrink-0 rounded-md border border-white/12 object-cover shadow-[0_24px_60px_-20px_rgba(0,0,0,0.95)] md:block lg:w-44"
                   loading="eager"
                   decoding="async"
                 />
@@ -168,39 +191,112 @@ const hasPeople = cast.length > 0 || crew.length > 0;
 
               <div class="min-w-0 max-w-4xl">
                 <div class="flex flex-wrap items-center gap-2">
-                  <span class="eyebrow text-primary">{work.themes.map((theme) => themeLabel(theme, lang)).join(' · ')}</span>
-                  <span class="h-1 w-1 rounded-full bg-primary/50" aria-hidden="true"></span>
-                  <span class="rounded-full border border-white/10 bg-white/[0.05] px-2.5 py-1 text-[0.62rem] font-semibold uppercase tracking-[0.13em] text-base-content/60">
-                    {work.kind === 'series' ? (lang === 'de' ? 'Serie' : 'Series') : (lang === 'de' ? 'Film' : 'Movie')}
+                  <span class="rounded-sm bg-primary px-2 py-0.5 text-[0.62rem] font-extrabold uppercase tracking-[0.14em] text-white">
+                    {work.kind === 'series' ? t(lang, 'kindSeries') : t(lang, 'kindMovie')}
                   </span>
+                  {work.themes.length > 0 && (
+                    <span class="eyebrow text-white/75">
+                      {work.themes.map((theme) => themeLabel(theme, lang)).join(' · ')}
+                    </span>
+                  )}
                 </div>
 
-                <h1 class="mt-3 text-balance font-display text-[2.5rem] font-semibold leading-[0.98] tracking-[-0.025em] text-cream drop-shadow-[0_2px_24px_rgba(0,0,0,0.4)] sm:text-6xl lg:text-[4.25rem]">
+                <h1 class="mt-3 text-balance font-display text-[2.35rem] font-extrabold leading-[1.02] tracking-[-0.03em] text-white drop-shadow-[0_4px_24px_rgba(0,0,0,0.65)] sm:text-5xl lg:text-[3.85rem]">
                   {title}
                 </h1>
 
-                <div class="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 text-[0.82rem] text-base-content/70">
+                <div class="mt-4 flex flex-wrap items-center gap-x-2.5 gap-y-2 text-[0.84rem] font-medium text-white/78">
                   {yearLabel && <span>{yearLabel}</span>}
                   {runtimeLabel && (
                     <>
-                      <span class="h-1 w-1 rounded-full bg-base-content/30" aria-hidden="true"></span>
+                      <span class="h-1 w-1 rounded-full bg-white/35" aria-hidden="true"></span>
                       <span>{runtimeLabel}</span>
                     </>
                   )}
-                  {work.originCountries?.map((code) => (
-                    <span class="inline-flex items-center gap-1.5">
-                      <span class="h-1 w-1 rounded-full bg-base-content/30" aria-hidden="true"></span>
-                      <CountryFlag code={code} lang={lang} class="h-3 w-auto" decorative />
-                      <span>{countryName(code, lang)}</span>
+                  {work.kind === 'series' && availableEpisodeCount > 0 && (
+                    <>
+                      <span class="h-1 w-1 rounded-full bg-white/35" aria-hidden="true"></span>
+                      <span>{t(lang, 'episodesAvailableCount', { count: availableEpisodeCount })}</span>
+                    </>
+                  )}
+                  {workCard && workCard.channelLabels.length > 0 && (
+                    <>
+                      <span class="h-1 w-1 rounded-full bg-white/35" aria-hidden="true"></span>
+                      <span class="inline-flex flex-wrap items-center gap-1">
+                        {workCard.channelLabels.slice(0, 3).map((ch) => (
+                          <span class="rounded border border-white/25 bg-black/45 px-1.5 py-0.5 text-[0.7rem] font-bold text-white">
+                            {ch}
+                          </span>
+                        ))}
+                        {workCard.channelLabels.length > 3 && (
+                          <span class="rounded border border-white/15 bg-black/45 px-1.5 py-0.5 text-[0.68rem] font-bold text-white/75">
+                            +{workCard.channelLabels.length - 3}
+                          </span>
+                        )}
+                      </span>
+                    </>
+                  )}
+                  {work.originCountries && work.originCountries.length > 0 && (
+                    <span class="inline-flex items-center gap-1.5 text-white/60">
+                      <span class="h-1 w-1 rounded-full bg-white/35" aria-hidden="true"></span>
+                      <span>
+                        {t(lang, 'origin')}: {work.originCountries.map((code) => countryName(code, lang)).join(', ')}
+                      </span>
                     </span>
-                  ))}
+                  )}
                 </div>
 
-                {trailer && (
-                  <div class="mt-5">
+                <div class="mt-6 flex flex-wrap items-center gap-2.5 sm:gap-3">
+                  {needsWatchModal && watchPayload ? (
+                    <a
+                      href={work.kind === 'series' ? '#episodes-heading' : '#availability-box'}
+                      data-watch-open
+                      data-watch-payload={JSON.stringify(watchPayload)}
+                      class="btn-nf-play inline-flex h-11 items-center gap-2 rounded-md px-5 text-[0.9rem] font-bold shadow-[0_8px_28px_rgba(0,0,0,0.45)] sm:h-12 sm:px-6"
+                    >
+                      <Icon name="play" class="h-4 w-4" />
+                      {work.kind === 'series'
+                        ? t(lang, 'watchChooseEpisode')
+                        : t(lang, 'watchOnChannels', { count: workCard?.channelLabels.length ?? eligibleLinks.length })}
+                      <Icon name="chevron-down" class="h-4 w-4 opacity-70" />
+                    </a>
+                  ) : primaryLink ? (
+                    <a
+                      href={primaryLink.link.officialUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      data-stat-watch-type="work"
+                      data-stat-watch-id={work.id}
+                      data-stat-channel={primaryLink.link.channel}
+                      title={t(lang, 'watchButtonCaption', {
+                        channel: primaryLink.link.channel,
+                        broadcaster: primaryLink.link.broadcaster.toUpperCase(),
+                      })}
+                      class="btn-nf-play inline-flex h-11 items-center gap-2 rounded-md px-5 text-[0.9rem] font-bold shadow-[0_8px_28px_rgba(0,0,0,0.45)] sm:h-12 sm:px-6"
+                    >
+                      <Icon name="play" class="h-4 w-4" />
+                      {watchButtonLabel(lang, primaryLink.link.channel)}
+                      {primaryLink.episodeLabel && (
+                        <span class="rounded bg-black/15 px-1.5 py-0.5 font-mono text-[0.68rem] font-bold">
+                          {primaryLink.episodeLabel}
+                        </span>
+                      )}
+                      <Icon name="external" class="h-3.5 w-3.5 opacity-65" />
+                    </a>
+                  ) : null}
+                  {work.kind === 'series' && episodes.length > 0 && (
+                    <a
+                      href="#episodes-heading"
+                      class="btn-nf-info inline-flex h-11 items-center gap-2 rounded-md px-5 text-[0.88rem] font-semibold sm:h-12"
+                    >
+                      <Icon name="tv" class="h-4 w-4" />
+                      {t(lang, 'jumpToEpisodes')}
+                    </a>
+                  )}
+                  {trailer && (
                     <button
                       type="button"
-                      class="btn h-10 min-h-0 gap-2 rounded-full border border-white/15 bg-white/[0.06] px-4 text-[0.8rem] font-semibold text-cream hover:border-white/25 hover:bg-white/[0.11]"
+                      class="inline-flex h-11 items-center gap-2 rounded-md border border-white/20 bg-black/45 px-4 text-[0.86rem] font-semibold text-white/90 backdrop-blur-sm transition-colors hover:border-white/45 hover:bg-black/65 hover:text-white sm:h-12"
                       data-trailer-open
                       data-trailer-provider={trailer.provider}
                       data-trailer-key={trailer.key}
@@ -209,51 +305,54 @@ const hasPeople = cast.length > 0 || crew.length > 0;
                       <Icon name="play" class="h-3.5 w-3.5" />
                       {t(lang, 'trailer')}
                     </button>
-                  </div>
-                )}
+                  )}
+                </div>
               </div>
             </div>
           </div>
         </header>
 
-        <div class="mx-auto grid max-w-[1680px] gap-8 px-4 pb-12 pt-5 sm:px-6 lg:grid-cols-[minmax(0,1fr)_minmax(21rem,25rem)] lg:gap-10 lg:px-10">
+        <div class="mx-auto grid max-w-[1760px] gap-8 px-4 pb-10 pt-4 sm:px-6 lg:grid-cols-[minmax(0,1fr)_minmax(20rem,24rem)] lg:gap-10 lg:px-12">
           <div class="min-w-0">
             {description && (
               <section aria-label={lang === 'de' ? 'Beschreibung' : 'Description'}>
-                <p class="max-w-3xl text-pretty text-[1rem] leading-[1.8] text-base-content/78 sm:text-[1.05rem]">
+                <p class="max-w-3xl text-pretty text-[1rem] leading-[1.75] text-white/85 sm:text-[1.06rem]">
                   {description}
                 </p>
               </section>
             )}
 
+            {/* Compact Netflix-style Cast & Crew chips */}
             {hasPeople && (
-              <div class:list={['mt-8 grid gap-4', cast.length > 0 && crew.length > 0 ? 'sm:grid-cols-2' : 'grid-cols-1']}>
+              <div class="mt-7 grid gap-4 border-t border-white/[0.08] pt-6 sm:grid-cols-2">
                 {cast.length > 0 && (
-                  <section class="glass-panel rounded-2xl p-4 sm:p-5" aria-labelledby="cast-heading">
-                    <div class="flex items-center justify-between gap-3">
-                      <h2 id="cast-heading" class="flex items-center gap-2 font-display text-[1.22rem] font-semibold tracking-[-0.01em] text-cream">
-                        <span class="text-primary"><Icon name="film-reel" class="h-[1.15rem] w-[1.15rem]" /></span>
+                  <section aria-labelledby="cast-heading">
+                    <div class="flex items-center justify-between gap-2">
+                      <h2 id="cast-heading" class="eyebrow text-white/55">
                         {lang === 'de' ? 'Besetzung' : 'Cast'}
                       </h2>
-                      <span class="rounded-full border border-white/10 bg-white/[0.04] px-2 py-0.5 text-[0.62rem] font-semibold tabular-nums text-base-content/50">{cast.length}</span>
+                      <span class="text-[0.68rem] font-semibold tabular-nums text-white/35">{cast.length}</span>
                     </div>
-                    <div class="mt-2.5 flex flex-col">
+                    <div class="mt-2.5 flex flex-wrap gap-1.5">
                       {cast.map((person) => (
                         <a
                           href={personHref(person.id, person.name)}
-                          class="group -mx-2 flex items-center gap-3 rounded-xl px-2 py-2 transition-colors hover:bg-white/[0.055]"
+                          class="group inline-flex max-w-full items-center gap-2 rounded-md border border-white/[0.09] bg-[#181818] px-2.5 py-1.5 transition-colors hover:border-white/30 hover:bg-[#222222]"
                           aria-label={lang === 'de' ? `${person.name}: Titel mit dieser Person suchen` : `${person.name}: search titles with this person`}
                         >
-                          <span class="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-white/10 bg-white/[0.055] text-[0.64rem] font-bold tracking-wide text-base-content/70 transition-colors group-hover:border-primary/40 group-hover:text-primary">
+                          <span class="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-white/[0.08] text-[0.58rem] font-bold text-white/75 group-hover:bg-primary group-hover:text-white">
                             {initials(person.name)}
                           </span>
-                          <span class="min-w-0 flex-1">
-                            <span class="block truncate text-[0.85rem] font-semibold text-cream transition-colors group-hover:text-primary">{person.name}</span>
+                          <span class="min-w-0">
+                            <span class="block truncate text-[0.78rem] font-semibold leading-tight text-white">
+                              {person.name}
+                            </span>
                             {person.character && (
-                              <span class="mt-0.5 block truncate text-[0.68rem] text-base-content/45">{person.character}</span>
+                              <span class="block truncate text-[0.65rem] leading-tight text-white/45">
+                                {person.character}
+                              </span>
                             )}
                           </span>
-                          <Icon name="arrow-right" class="h-3.5 w-3.5 shrink-0 text-base-content/25 transition-colors group-hover:text-primary" />
                         </a>
                       ))}
                     </div>
@@ -261,29 +360,31 @@ const hasPeople = cast.length > 0 || crew.length > 0;
                 )}
 
                 {crew.length > 0 && (
-                  <section class="glass-panel rounded-2xl p-4 sm:p-5" aria-labelledby="crew-heading">
-                    <div class="flex items-center justify-between gap-3">
-                      <h2 id="crew-heading" class="flex items-center gap-2 font-display text-[1.22rem] font-semibold tracking-[-0.01em] text-cream">
-                        <span class="text-primary"><Icon name="clapperboard" class="h-[1.15rem] w-[1.15rem]" /></span>
+                  <section aria-labelledby="crew-heading">
+                    <div class="flex items-center justify-between gap-2">
+                      <h2 id="crew-heading" class="eyebrow text-white/55">
                         {lang === 'de' ? 'Stab' : 'Crew'}
                       </h2>
-                      <span class="rounded-full border border-white/10 bg-white/[0.04] px-2 py-0.5 text-[0.62rem] font-semibold tabular-nums text-base-content/50">{crew.length}</span>
+                      <span class="text-[0.68rem] font-semibold tabular-nums text-white/35">{crew.length}</span>
                     </div>
-                    <div class="mt-2.5 flex flex-col">
+                    <div class="mt-2.5 flex flex-wrap gap-1.5">
                       {crew.map((person) => (
                         <a
                           href={personHref(person.id, person.name)}
-                          class="group -mx-2 flex items-center gap-3 rounded-xl px-2 py-2 transition-colors hover:bg-white/[0.055]"
+                          class="group inline-flex max-w-full items-center gap-2 rounded-md border border-white/[0.09] bg-[#181818] px-2.5 py-1.5 transition-colors hover:border-white/30 hover:bg-[#222222]"
                           aria-label={lang === 'de' ? `${person.name}: Titel mit dieser Person suchen` : `${person.name}: search titles with this person`}
                         >
-                          <span class="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-white/10 bg-white/[0.055] text-[0.64rem] font-bold tracking-wide text-base-content/70 transition-colors group-hover:border-primary/40 group-hover:text-primary">
+                          <span class="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-white/[0.08] text-[0.58rem] font-bold text-white/75 group-hover:bg-primary group-hover:text-white">
                             {initials(person.name)}
                           </span>
-                          <span class="min-w-0 flex-1">
-                            <span class="block truncate text-[0.85rem] font-semibold text-cream transition-colors group-hover:text-primary">{person.name}</span>
-                            <span class="mt-0.5 block truncate text-[0.68rem] text-base-content/45">{jobLabel(person.job, person.department)}</span>
+                          <span class="min-w-0">
+                            <span class="block truncate text-[0.78rem] font-semibold leading-tight text-white">
+                              {person.name}
+                            </span>
+                            <span class="block truncate text-[0.65rem] leading-tight text-white/45">
+                              {jobLabel(person.job, person.department)}
+                            </span>
                           </span>
-                          <Icon name="arrow-right" class="h-3.5 w-3.5 shrink-0 text-base-content/25 transition-colors group-hover:text-primary" />
                         </a>
                       ))}
                     </div>
@@ -292,28 +393,83 @@ const hasPeople = cast.length > 0 || crew.length > 0;
               </div>
             )}
 
+            {/* Netflix-style Episodes list with Season picker + Broadcaster filter + Compact channel rows */}
             {episodes.length > 0 && (
-              <section class="mt-12" aria-labelledby="episodes-heading">
-                <div class="flex flex-wrap items-end justify-between gap-x-4 gap-y-1 border-b border-white/[0.08] pb-3.5">
-                  <h2 id="episodes-heading" class="font-display text-2xl font-semibold tracking-[-0.015em] text-cream sm:text-[1.75rem]">
-                    {t(lang, 'episodes')}
-                  </h2>
-                  <p class="text-[0.7rem] text-base-content/45">{t(lang, 'episodesHint')}</p>
+              <section class="mt-10" aria-labelledby="episodes-heading" data-episodes-section>
+                <div class="flex flex-wrap items-end justify-between gap-3 border-b border-white/[0.1] pb-3.5">
+                  <div>
+                    <h2 id="episodes-heading" class="font-display text-2xl font-bold tracking-[-0.02em] text-white">
+                      {t(lang, 'episodes')}
+                    </h2>
+                    <p class="mt-0.5 text-[0.74rem] text-white/50">{t(lang, 'episodesHint')}</p>
+                  </div>
+
+                  <div class="flex flex-wrap items-center gap-2">
+                    {channelCoverage.length >= 2 && (
+                      <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label={t(lang, 'tableChannel')}>
+                        <button
+                          type="button"
+                          data-episode-channel-filter="all"
+                          aria-pressed="true"
+                          class="rounded bg-white px-2.5 py-1 text-[0.72rem] font-bold text-[#141414] transition-colors"
+                        >
+                          {t(lang, 'allChannels')}
+                        </button>
+                        {channelCoverage.map((cov) => (
+                          <button
+                            type="button"
+                            data-episode-channel-filter={cov.channel}
+                            aria-pressed="false"
+                            class="rounded border border-white/15 bg-white/[0.04] px-2.5 py-1 text-[0.72rem] font-semibold text-white/75 transition-colors hover:border-white/35 hover:text-white"
+                          >
+                            {cov.channel} <span class="ml-0.5 text-white/50">({cov.episodeCount})</span>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+
+                    {seasons.length > 1 && (
+                      <div class="relative">
+                        <label for="season-select" class="sr-only">
+                          {lang === 'de' ? 'Staffel wählen' : 'Select season'}
+                        </label>
+                        <select
+                          id="season-select"
+                          data-season-select
+                          class="h-9 appearance-none rounded-md border border-white/20 bg-[#242424] pl-3 pr-8 text-[0.78rem] font-semibold text-white transition-colors hover:border-white/40 focus:border-white focus:outline-none"
+                        >
+                          <option value="all">{t(lang, 'allSeasons')}</option>
+                          {seasons.map((season) => (
+                            <option value={String(season)}>{t(lang, 'seasonNumber', { season })}</option>
+                          ))}
+                        </select>
+                        <span class="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-white/70">
+                          <Icon name="chevron-down" class="h-3.5 w-3.5" />
+                        </span>
+                      </div>
+                    )}
+                  </div>
                 </div>
 
-                <div class="mt-5 grid gap-5">
-                  {episodes.map(({ episode, slug: epSlug, image, links }) => (
+                <div class="mt-2 divide-y divide-white/[0.08]">
+                  {episodes.map(({ episode, slug: epSlug, image, links, channels }) => (
                     <article
                       id={`episode-${epSlug}`}
-                      class="scroll-mt-28 rounded-2xl border border-white/[0.075] bg-white/[0.025] p-4 sm:p-5"
+                      data-episode-season={String(episode.season)}
+                      data-episode-channels={JSON.stringify(channels)}
+                      class="scroll-mt-24 py-5 first:pt-4"
                     >
-                      <div class="grid gap-4 sm:grid-cols-[11.5rem_minmax(0,1fr)] sm:gap-5">
-                        <div class="media-card-art aspect-video overflow-hidden rounded-xl ring-1 ring-white/[0.08]">
+                      <div class="grid items-start gap-4 sm:grid-cols-[2.2rem_12.5rem_minmax(0,1fr)] sm:gap-5">
+                        <div class="hidden pt-2 text-center font-display text-2xl font-bold tabular-nums text-white/40 sm:block">
+                          {episode.episode}
+                        </div>
+
+                        <div class="media-card-art relative aspect-video overflow-hidden rounded-md ring-1 ring-white/[0.08]">
                           {image ? (
                             <img
                               src={image.src}
                               srcset={image.srcSet}
-                              sizes={image.srcSet ? '(min-width: 640px) 11.5rem, 100vw' : undefined}
+                              sizes={image.srcSet ? '(min-width: 640px) 12.5rem, 100vw' : undefined}
                               alt=""
                               width="640"
                               height="360"
@@ -326,31 +482,97 @@ const hasPeople = cast.length > 0 || crew.length > 0;
                               <Icon name="tv" class="h-8 w-8 text-white/15" />
                             </div>
                           )}
+                          <span class="absolute left-2 top-2 rounded bg-black/80 px-1.5 py-0.5 font-mono text-[0.62rem] font-bold text-white/85">
+                            S{String(episode.season).padStart(2, '0')}E{String(episode.episode).padStart(2, '0')}
+                          </span>
                         </div>
 
                         <div class="min-w-0">
-                          <p class="eyebrow text-primary">
-                            {t(lang, 'seasonEpisode', { season: episode.season, episode: episode.episode })}
-                          </p>
-                          <h3 class="mt-1.5 font-display text-[1.35rem] font-semibold leading-tight tracking-[-0.01em] text-cream">
-                            {localized(episode.title, lang, episode.id)}
-                          </h3>
-                          {episode.airDate && (
-                            <p class="mt-1 text-[0.68rem] text-base-content/40">
-                              {t(lang, 'firstAiredOn', { date: formatAddedDate(episode.airDate, lang) })}
-                            </p>
-                          )}
+                          <div class="flex flex-wrap items-baseline justify-between gap-2">
+                            <h3 class="font-display text-[1.1rem] font-bold leading-snug tracking-[-0.01em] text-white sm:text-[1.18rem]">
+                              {localized(episode.title, lang, episode.id)}
+                            </h3>
+                            {episode.airDate && (
+                              <span class="text-[0.72rem] font-medium text-white/45">
+                                {formatAddedDate(episode.airDate, lang)}
+                              </span>
+                            )}
+                          </div>
+
                           {localized(episode.description, lang) && (
-                            <p class="mt-2.5 text-[0.85rem] leading-relaxed text-base-content/65">
+                            <p class="mt-1.5 text-[0.84rem] leading-relaxed text-white/65">
                               {localized(episode.description, lang)}
                             </p>
                           )}
 
-                          <div class="mt-4 grid gap-2.5">
+                          {/* Compact broadcaster rows: scales cleanly from 1 to 5+ channels per episode */}
+                          <div class="mt-3.5 overflow-hidden rounded-md border border-white/[0.09] bg-[#121212] divide-y divide-white/[0.07]">
                             {links.length > 0 ? (
-                              links.map((link) => <LinkCard link={link} lang={lang} buttonSize="sm" />)
+                              links.map((link) => {
+                                const model = link.link;
+                                const quality = qualityLabel(model.technical?.quality);
+                                const audio = audioSummary(model.technical, lang);
+                                const subs = subtitlesLabel(model.technical?.subtitles, lang);
+                                const urgent = link.remainingMs !== null && link.remainingMs > 0 && link.remainingMs < 2 * 86_400_000;
+                                const techBits = [
+                                  quality,
+                                  audio.length > 0 ? audio.join(', ') : null,
+                                  subs ? `${t(lang, 'subtitles')}: ${subs}` : null,
+                                ].filter(Boolean);
+                                return (
+                                  <div
+                                    data-episode-link-channel={model.channel}
+                                    class="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-3 py-2.5 transition-colors hover:bg-white/[0.03]"
+                                  >
+                                    <div class="min-w-0 flex-1">
+                                      <div class="flex flex-wrap items-center gap-2">
+                                        <span class="text-[0.84rem] font-bold text-white">{model.channel}</span>
+                                        {link.unverified && (
+                                          <span class="rounded bg-white/[0.08] px-1.5 py-0.5 text-[0.58rem] font-semibold uppercase tracking-wider text-white/55">
+                                            {t(lang, 'unverifiedNote')}
+                                          </span>
+                                        )}
+                                        <span
+                                          class:list={[
+                                            'rounded px-1.5 py-0.5 text-[0.66rem] font-bold tabular-nums',
+                                            urgent || link.timeLeft?.kind === 'underHour'
+                                              ? 'bg-warning/15 text-warning ring-1 ring-warning/40'
+                                              : 'bg-white/[0.06] text-white/70',
+                                          ]}
+                                          data-ends-at={model.availability.endsAt}
+                                        >
+                                          {model.availability.endsAt ? formatTimeLeft(link.timeLeft, lang) : t(lang, 'endsUnknown')}
+                                        </span>
+                                      </div>
+                                      {techBits.length > 0 && (
+                                        <p class="mt-1 truncate text-[0.7rem] text-white/50" title={techBits.join(' · ')}>
+                                          {techBits.join(' · ')}
+                                        </p>
+                                      )}
+                                    </div>
+
+                                    <a
+                                      href={model.officialUrl}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      data-stat-watch-type="work"
+                                      data-stat-watch-id={work.id}
+                                      data-stat-channel={model.channel}
+                                      title={t(lang, 'watchButtonCaption', {
+                                        channel: model.channel,
+                                        broadcaster: model.broadcaster.toUpperCase(),
+                                      })}
+                                      class="btn-nf-play inline-flex h-8 shrink-0 items-center gap-1.5 rounded px-3 text-[0.76rem] font-bold"
+                                    >
+                                      <Icon name="play" class="h-3 w-3" />
+                                      <span>{t(lang, 'watchShort')}</span>
+                                      <Icon name="external" class="h-3 w-3 opacity-65" />
+                                    </a>
+                                  </div>
+                                );
+                              })
                             ) : (
-                              <p class="rounded-xl border border-dashed border-white/10 bg-white/[0.02] px-3.5 py-3 text-[0.78rem] leading-relaxed text-base-content/50">
+                              <p class="px-3.5 py-3 text-[0.78rem] text-white/50">
                                 {viewer.country ? t(lang, 'noLinksForRegion') : t(lang, 'noLinksGeneric')}
                               </p>
                             )}
@@ -364,10 +586,24 @@ const hasPeople = cast.length > 0 || crew.length > 0;
             )}
           </div>
 
-          <aside class="lg:sticky lg:top-24 lg:self-start">
-            <AvailabilityBox links={eligibleLinks} lang={lang} viewer={viewer} />
+          <aside id="availability-box" class="scroll-mt-24 lg:sticky lg:top-24 lg:self-start">
+            <AvailabilityBox
+              links={eligibleLinks}
+              lang={lang}
+              viewer={viewer}
+              workId={work.id}
+              mode={work.kind === 'series' ? 'series-summary' : 'full'}
+              availableEpisodeCount={availableEpisodeCount}
+              channelCoverage={channelCoverage}
+            />
           </aside>
         </div>
+
+        {relatedRow && (
+          <div class="border-t border-white/[0.08] pt-6">
+            <MediaRow row={relatedRow} lang={lang} />
+          </div>
+        )}
       </article>
     </BaseLayout>
   )

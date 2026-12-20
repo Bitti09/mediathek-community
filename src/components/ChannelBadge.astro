@@ -14,10 +14,10 @@ const logo = channelLogo(broadcaster);
 const label = channel || broadcaster.toUpperCase();
 
 const sizeClass = {
-  xs: 'gap-1 rounded px-1.5 py-0.5 text-[0.6rem]',
-  sm: 'gap-1.5 rounded-md px-2 py-1 text-[0.68rem]',
-  md: 'gap-2 rounded-lg px-2.5 py-1.5 text-xs',
-  lg: 'gap-2 rounded-lg px-3 py-2 text-sm',
+  xs: 'gap-1 rounded-sm px-1.5 py-0.5 text-[0.58rem]',
+  sm: 'gap-1.5 rounded px-2 py-1 text-[0.68rem]',
+  md: 'gap-2 rounded px-2.5 py-1.5 text-xs',
+  lg: 'gap-2 rounded px-3 py-2 text-sm',
 }[size];
 
 const imageClass = {
@@ -30,10 +30,10 @@ const imageClass = {
 
 <span
   class:list={[
-    'inline-flex max-w-full shrink-0 items-center font-semibold leading-none tracking-[0.08em]',
+    'inline-flex max-w-full shrink-0 items-center font-bold leading-none tracking-[0.04em]',
     solid
-      ? 'bg-base-content text-base-100'
-      : 'border border-white/10 bg-base-100/60 text-base-content/90 backdrop-blur-sm',
+      ? 'bg-white text-[#141414]'
+      : 'border border-white/15 bg-black/70 text-white/90 backdrop-blur-sm',
     sizeClass,
     className,
   ]}

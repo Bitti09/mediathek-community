@@ -1,0 +1,351 @@
+---
+import type { Lang } from '../../lib/types';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import EmptyState from '../EmptyState.astro';
+import NotFoundPage from './NotFoundPage.astro';
+import { getCatalog, workSlug } from '../../lib/catalog';
+import { countryName } from '../../lib/countries';
+import { localized, otherLang, t } from '../../lib/i18n';
+import { alternateLangPath, titlePath, yearReviewPath } from '../../lib/routes';
+import { SECTION_META, type SectionKey } from '../../lib/sections';
+import { emptyYearStats, getStatsDb, getYearInReviewStats, isYearReviewActive } from '../../lib/stats';
+import { viewerFromRequest } from '../../lib/viewer';
+
+interface Props {
+  lang: Lang;
+  yearParam: string;
+}
+
+const { lang, yearParam } = Astro.props;
+const now = new Date();
+const currentYear = now.getUTCFullYear();
+const active = isYearReviewActive(now);
+const parsedYear = /^\d{4}$/.test(yearParam) ? Number(yearParam) : NaN;
+const validYear = active && Number.isFinite(parsedYear) && parsedYear >= 2024 && parsedYear <= currentYear;
+
+if (!validYear) {
+  Astro.response.status = 404;
+} else {
+  Astro.response.headers.set('cache-control', 'public, max-age=300');
+}
+
+const viewer = viewerFromRequest(lang, Astro.request);
+const altHref = alternateLangPath(Astro.url.pathname, otherLang(lang));
+const catalog = validYear ? getCatalog() : null;
+const db = validYear ? getStatsDb() : null;
+const stats = validYear
+  ? db
+    ? await getYearInReviewStats(db, parsedYear).catch(() => emptyYearStats(parsedYear))
+    : emptyYearStats(parsedYear)
+  : null;
+
+const numberFmt = new Intl.NumberFormat(lang === 'de' ? 'de-DE' : 'en-GB');
+const fmt = (value: number) => numberFmt.format(value);
+const monthNames = lang === 'de'
+  ? ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez']
+  : ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+const deviceLabels: Record<string, Record<Lang, string>> = {
+  desktop: { de: 'Desktop', en: 'Desktop' },
+  mobile: { de: 'Mobil', en: 'Mobile' },
+  tablet: { de: 'Tablet', en: 'Tablet' },
+};
+
+const maxMonthTotal = stats
+  ? Math.max(1, ...stats.monthly.map((m) => m.views + m.watches))
+  : 1;
+const maxChannelWatches = stats && stats.topChannels.length > 0
+  ? Math.max(1, stats.topChannels[0].watches)
+  : 1;
+const maxReferrerCount = stats && stats.topReferrers.length > 0
+  ? Math.max(1, stats.topReferrers[0].count)
+  : 1;
+const maxCountryCount = stats && stats.topCountries.length > 0
+  ? Math.max(1, stats.topCountries[0].count)
+  : 1;
+const totalDevices = stats ? stats.devices.reduce((sum, d) => sum + d.count, 0) : 0;
+const hasData = stats ? stats.totalViews > 0 || stats.totalWatches > 0 : false;
+const isDevPreview = import.meta.env.DEV && now.getUTCMonth() !== 11;
+---
+
+{
+  !validYear || !stats || !catalog ? (
+    <NotFoundPage lang={lang} />
+  ) : (
+    <BaseLayout
+      lang={lang}
+      title={t(lang, 'yearReviewTitle', { year: parsedYear })}
+      description={t(lang, 'yearReviewIntro', { year: parsedYear })}
+      altHref={altHref}
+      country={viewer.country}
+      countrySource={viewer.countrySource}
+      statTarget={{ type: 'page', id: 'page:year' }}
+    >
+      <header class="relative overflow-hidden border-b border-white/[0.08] bg-[#141414]">
+        <div class="pointer-events-none absolute inset-0 bg-[radial-gradient(65%_125%_at_18%_0%,rgba(229,9,20,0.18),transparent_60%)]"></div>
+        <div class="relative mx-auto max-w-[1760px] px-4 pb-9 pt-10 sm:px-6 sm:pb-12 sm:pt-12 lg:px-12">
+          <div class="flex flex-wrap items-center gap-2.5">
+            <span class="rounded-sm bg-primary px-2 py-0.5 text-[0.64rem] font-extrabold uppercase tracking-[0.14em] text-white">
+              {t(lang, 'yearReviewEyebrow')}
+            </span>
+            {isDevPreview && (
+              <span class="rounded bg-warning/20 px-2 py-0.5 text-[0.62rem] font-bold uppercase tracking-[0.1em] text-warning">
+                Dev Preview (Dec-only in prod)
+              </span>
+            )}
+          </div>
+
+          <h1 class="mt-3 font-display text-[2.6rem] font-extrabold leading-none tracking-[-0.03em] text-white sm:text-6xl">
+            {t(lang, 'yearReviewTitle', { year: parsedYear })}
+          </h1>
+          <p class="mt-4 max-w-2xl text-[0.96rem] leading-relaxed text-white/70 sm:text-base">
+            {t(lang, 'yearReviewIntro', { year: parsedYear })}
+          </p>
+
+          {stats.availableYears.length > 1 && (
+            <div class="mt-5 flex flex-wrap items-center gap-1.5">
+              {stats.availableYears.map((y) => (
+                <a
+                  href={yearReviewPath(lang, y)}
+                  class:list={[
+                    'rounded px-3 py-1 text-[0.76rem] font-bold transition-colors',
+                    y === parsedYear
+                      ? 'bg-white text-[#141414]'
+                      : 'border border-white/15 bg-white/[0.04] text-white/75 hover:border-white/40 hover:text-white',
+                  ]}
+                >
+                  {y}
+                </a>
+              ))}
+            </div>
+          )}
+        </div>
+      </header>
+
+      <div class="mx-auto max-w-[1760px] px-4 pb-16 pt-8 sm:px-6 lg:px-12">
+        {!hasData ? (
+          <EmptyState
+            icon="sparkle"
+            title={t(lang, 'yearReviewEmpty', { year: parsedYear })}
+            body={t(lang, 'yearReviewIntro', { year: parsedYear })}
+            accent="#e50914"
+            accent2="#f5b544"
+          />
+        ) : (
+          <div class="space-y-10">
+            {/* Headline KPI Cards */}
+            <section class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <div class="glass-panel rounded-lg p-5">
+                <p class="eyebrow text-white/50">{t(lang, 'yearReviewViews')}</p>
+                <p class="mt-2 font-display text-3xl font-extrabold tabular-nums text-white sm:text-4xl">
+                  {fmt(stats.totalViews)}
+                </p>
+              </div>
+              <div class="glass-panel rounded-lg p-5">
+                <p class="eyebrow text-white/50">{t(lang, 'yearReviewWatches')}</p>
+                <p class="mt-2 font-display text-3xl font-extrabold tabular-nums text-primary sm:text-4xl">
+                  {fmt(stats.totalWatches)}
+                </p>
+              </div>
+              <div class="glass-panel rounded-lg p-5">
+                <p class="eyebrow text-white/50">{t(lang, 'yearReviewTitles')}</p>
+                <p class="mt-2 font-display text-3xl font-extrabold tabular-nums text-white sm:text-4xl">
+                  {fmt(stats.distinctWorksViewed)}
+                </p>
+              </div>
+              <div class="glass-panel rounded-lg p-5">
+                <p class="eyebrow text-white/50">{t(lang, 'yearReviewTopChannel')}</p>
+                <p class="mt-2 truncate font-display text-2xl font-extrabold text-white sm:text-3xl">
+                  {stats.topChannels[0]?.channel ?? '—'}
+                </p>
+              </div>
+            </section>
+
+            {/* 12-Month Activity Bars */}
+            <section class="glass-panel rounded-lg p-5 sm:p-6">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <h2 class="font-display text-xl font-bold text-white">{t(lang, 'yearReviewMonthly')}</h2>
+                <div class="flex items-center gap-4 text-[0.72rem] font-semibold text-white/60">
+                  <span class="inline-flex items-center gap-1.5">
+                    <span class="h-2.5 w-2.5 rounded-sm bg-white/80"></span>
+                    {t(lang, 'yearReviewViews')}
+                  </span>
+                  <span class="inline-flex items-center gap-1.5">
+                    <span class="h-2.5 w-2.5 rounded-sm bg-primary"></span>
+                    {t(lang, 'yearReviewWatches')}
+                  </span>
+                </div>
+              </div>
+
+              <div class="mt-6 grid grid-cols-12 items-end gap-2 sm:gap-3" style="height: 12rem;">
+                {stats.monthly.map((bucket) => {
+                  const total = bucket.views + bucket.watches;
+                  const heightPct = total > 0 ? Math.max(4, Math.round((total / maxMonthTotal) * 100)) : 0;
+                  const watchPct = total > 0 ? Math.round((bucket.watches / total) * 100) : 0;
+                  return (
+                    <div
+                      class="flex h-full flex-col items-center justify-end gap-2"
+                      title={`${monthNames[bucket.month - 1]}: ${fmt(bucket.views)} / ${fmt(bucket.watches)}`}
+                    >
+                      <div class="flex w-full flex-1 items-end">
+                        <div
+                          class="flex w-full flex-col justify-end overflow-hidden rounded-t bg-white/80 transition-all"
+                          style={`height: ${heightPct}%;`}
+                        >
+                          {watchPct > 0 && (
+                            <div class="w-full bg-primary" style={`height: ${watchPct}%;`}></div>
+                          )}
+                        </div>
+                      </div>
+                      <span class="text-[0.65rem] font-semibold text-white/50">{monthNames[bucket.month - 1]}</span>
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+
+            {/* Top Titles */}
+            {stats.topWorks.length > 0 && (
+              <section class="glass-panel rounded-lg p-5 sm:p-6">
+                <h2 class="font-display text-xl font-bold text-white">
+                  {t(lang, 'yearReviewTopTitles', { year: parsedYear })}
+                </h2>
+                <div class="mt-4 divide-y divide-white/[0.07]">
+                  {stats.topWorks.map((entry, idx) => {
+                    const work = catalog.worksById.get(entry.targetId);
+                    const label = work ? localized(work.title, lang, entry.targetId) : entry.targetId.replace(/^(movie|series):/, '');
+                    const href = work ? titlePath(lang, workSlug(work)) : null;
+                    return (
+                      <div class="flex flex-wrap items-center justify-between gap-3 py-3">
+                        <div class="flex min-w-0 items-center gap-3.5">
+                          <span class="w-7 shrink-0 font-display text-xl font-extrabold tabular-nums text-primary">
+                            {idx + 1}
+                          </span>
+                          {href ? (
+                            <a href={href} class="truncate font-display text-[1rem] font-bold text-white transition-colors hover:text-primary">
+                              {label}
+                            </a>
+                          ) : (
+                            <span class="truncate font-display text-[1rem] font-bold text-white/75">{label}</span>
+                          )}
+                        </div>
+                        <div class="flex shrink-0 items-center gap-4 text-[0.76rem] tabular-nums">
+                          <span class="text-white/65">{fmt(entry.views)} {t(lang, 'yearReviewViews')}</span>
+                          <span class="font-bold text-white">{fmt(entry.watches)} {t(lang, 'watchShort')}</span>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </section>
+            )}
+
+            {/* Breakdowns: Broadcasters, Referrers, Countries, Devices & Sections */}
+            <div class="grid gap-4 lg:grid-cols-2">
+              {stats.topChannels.length > 0 && (
+                <section class="glass-panel rounded-lg p-5">
+                  <h2 class="font-display text-lg font-bold text-white">{t(lang, 'yearReviewBroadcasters')}</h2>
+                  <div class="mt-4 space-y-3">
+                    {stats.topChannels.map((row) => (
+                      <div>
+                        <div class="flex items-center justify-between text-[0.8rem]">
+                          <span class="font-bold text-white">{row.channel}</span>
+                          <span class="tabular-nums text-white/65">{fmt(row.watches)}</span>
+                        </div>
+                        <div class="mt-1.5 h-1.5 overflow-hidden rounded-full bg-white/10">
+                          <div class="h-full rounded-full bg-primary" style={`width: ${Math.max(4, Math.round((row.watches / maxChannelWatches) * 100))}%;`}></div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </section>
+              )}
+
+              {stats.topReferrers.length > 0 && (
+                <section class="glass-panel rounded-lg p-5">
+                  <h2 class="font-display text-lg font-bold text-white">{t(lang, 'yearReviewReferrers')}</h2>
+                  <div class="mt-4 space-y-3">
+                    {stats.topReferrers.map((row) => (
+                      <div>
+                        <div class="flex items-center justify-between text-[0.8rem]">
+                          <span class="font-semibold text-white">{row.host === 'direct' ? (lang === 'de' ? 'Direktaufruf' : 'Direct') : row.host}</span>
+                          <span class="tabular-nums text-white/65">{fmt(row.count)}</span>
+                        </div>
+                        <div class="mt-1.5 h-1.5 overflow-hidden rounded-full bg-white/10">
+                          <div class="h-full rounded-full bg-white/75" style={`width: ${Math.max(4, Math.round((row.count / maxReferrerCount) * 100))}%;`}></div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </section>
+              )}
+
+              {stats.topCountries.length > 0 && (
+                <section class="glass-panel rounded-lg p-5">
+                  <h2 class="font-display text-lg font-bold text-white">{t(lang, 'yearReviewCountries')}</h2>
+                  <div class="mt-4 space-y-3">
+                    {stats.topCountries.map((row) => (
+                      <div>
+                        <div class="flex items-center justify-between text-[0.8rem]">
+                          <span class="font-semibold text-white">
+                            {row.country === 'XX' ? (lang === 'de' ? 'Unbekannt' : 'Unknown') : countryName(row.country, lang)}
+                          </span>
+                          <span class="tabular-nums text-white/65">{fmt(row.count)}</span>
+                        </div>
+                        <div class="mt-1.5 h-1.5 overflow-hidden rounded-full bg-white/10">
+                          <div class="h-full rounded-full bg-white/75" style={`width: ${Math.max(4, Math.round((row.count / maxCountryCount) * 100))}%;`}></div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </section>
+              )}
+
+              {(stats.devices.length > 0 || stats.topSections.length > 0) && (
+                <section class="glass-panel rounded-lg p-5 space-y-6">
+                  {stats.devices.length > 0 && (
+                    <div>
+                      <h2 class="font-display text-lg font-bold text-white">{t(lang, 'yearReviewDevices')}</h2>
+                      <div class="mt-3 grid grid-cols-3 gap-2.5">
+                        {stats.devices.map((row) => {
+                          const pct = totalDevices > 0 ? Math.round((row.count / totalDevices) * 100) : 0;
+                          return (
+                            <div class="rounded-md border border-white/[0.08] bg-[#121212] p-3 text-center">
+                              <p class="text-[0.7rem] font-semibold uppercase tracking-wider text-white/50">
+                                {deviceLabels[row.device]?.[lang] ?? row.device}
+                              </p>
+                              <p class="mt-1 font-display text-2xl font-extrabold tabular-nums text-white">{pct}%</p>
+                              <p class="text-[0.68rem] tabular-nums text-white/45">{fmt(row.count)}</p>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+
+                  {stats.topSections.length > 0 && (
+                    <div>
+                      <h2 class="font-display text-lg font-bold text-white">{t(lang, 'yearReviewSections')}</h2>
+                      <div class="mt-3 flex flex-wrap gap-2">
+                        {stats.topSections.map((row) => {
+                          const key = row.sectionId.replace(/^section:/, '') as SectionKey;
+                          const label = SECTION_META[key]?.title[lang] ?? row.sectionId;
+                          return (
+                            <span class="inline-flex items-center gap-2 rounded-md border border-white/10 bg-[#121212] px-3 py-1.5 text-[0.78rem]">
+                              <span class="font-semibold text-white">{label}</span>
+                              <span class="tabular-nums text-white/55">{fmt(row.views)}</span>
+                            </span>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+                </section>
+              )}
+            </div>
+          </div>
+        )}
+      </div>
+    </BaseLayout>
+  )
+}

@@ -1,225 +1,191 @@
 ---
 import type { Lang } from '../lib/types';
-import type { CardView, LinkView } from '../lib/catalog';
+import type { CardView, RowLayout } from '../lib/catalog';
 import { themeLabel } from '../lib/catalog';
 import { t, watchButtonLabel } from '../lib/i18n';
 import { formatTimeLeft } from '../lib/time';
+import { buildWatchPayload } from '../lib/watch-modal';
 import ChannelBadge from './ChannelBadge.astro';
-import CountryFlag from './CountryFlag.astro';
 import Icon from './Icon.astro';
 
 interface Props {
   card: CardView;
   lang: Lang;
   variant?: 'row' | 'grid';
+  layout?: RowLayout;
+  rank?: number;
 }
 
-const { card, lang, variant = 'row' } = Astro.props;
-const rootClass = variant === 'grid'
-  ? 'group relative w-full'
-  : 'group relative w-[78vw] max-w-[310px] flex-none snap-start sm:w-[300px] lg:w-[332px]';
+const { card, lang, variant = 'row', layout = 'landscape', rank } = Astro.props;
 const pad = (value: number) => String(value).padStart(2, '0');
 const primary = card.primaryLink;
 const trailer = card.trailer?.provider === 'youtube' ? card.trailer : undefined;
 const episodeShort = card.season && card.episode ? `S${pad(card.season)}E${pad(card.episode)}` : null;
-const flagCode = card.originCountries[0];
-const themeText = card.themes.map((theme) => themeLabel(theme, lang)).join(' · ');
+const themeLabels = card.themes.map((theme) => themeLabel(theme, lang));
 const badge = card.badgeLink;
 const tableLinks = card.tableLinks;
-const shownChannels = card.channelLabels.slice(0, 3);
+const shownChannels = card.channelLabels.slice(0, 2);
 const hiddenChannels = Math.max(0, card.channelLabels.length - shownChannels.length);
 const artIcon = card.targetKind === 'episode' ? 'tv' : card.workKind === 'series' ? 'tv' : 'film';
 
-function timeClass(view: LinkView): string {
-  if (view.remainingMs === null) return 'text-base-content/40';
-  if (view.remainingMs < 2 * 86_400_000) return 'text-warning';
-  return 'text-base-content/70';
-}
+const isPoster = variant === 'row' && layout === 'poster';
+const isRanked = variant === 'row' && layout === 'ranked' && typeof rank === 'number';
+const cardImage = isPoster ? (card.poster ?? card.image) : card.image;
+const aspectClass = isPoster ? 'aspect-[2/3]' : 'aspect-video';
+
+const rootClass = variant === 'grid'
+  ? 'group relative w-full'
+  : isPoster
+    ? 'group relative w-[44vw] max-w-[196px] flex-none snap-start sm:w-[184px] lg:w-[202px]'
+    : isRanked
+      ? 'group relative flex w-[76vw] max-w-[330px] flex-none snap-start items-end sm:w-[298px] lg:w-[324px]'
+      : 'group relative w-[68vw] max-w-[280px] flex-none snap-start sm:w-[244px] lg:w-[264px] xl:w-[276px]';
+
+const needsWatchModal = card.eligibleLinks.length >= 2;
+const watchPayload = needsWatchModal ? buildWatchPayload(card, lang) : null;
+const isSeriesWork = card.targetKind === 'series';
+
+const previewPayload = {
+  workId: card.workId,
+  title: card.title,
+  seriesTitle: card.seriesTitle ?? null,
+  episodeShort,
+  href: card.href,
+  image: card.image?.src ?? card.poster?.src ?? null,
+  year: card.year ?? null,
+  runtime: card.runtimeMinutes ? t(lang, 'runtimeMinutes', { minutes: card.runtimeMinutes }) : null,
+  themes: themeLabels,
+  description: card.note || card.description || '',
+  primaryUrl: primary?.link.officialUrl ?? null,
+  primaryChannel: primary?.link.channel ?? null,
+  primaryWatchLabel: primary ? watchButtonLabel(lang, primary.link.channel) : null,
+  watchPayload,
+  trailer: trailer ? { provider: trailer.provider, key: trailer.key } : null,
+  badge: badge && badge.link.availability.endsAt
+    ? {
+        channel: badge.link.channel,
+        endsAt: badge.link.availability.endsAt,
+        timeLeft: formatTimeLeft(badge.timeLeft, lang),
+        urgent: badge.remainingMs !== null && badge.remainingMs < 2 * 86_400_000,
+      }
+    : null,
+  seriesCoverage: isSeriesWork && card.channelCoverage && card.channelCoverage.length > 0
+    ? card.channelCoverage.slice(0, 4).map((cov) => ({
+        channel: cov.channel,
+        episodeCount: cov.episodeCount,
+        episodeRange: cov.episodeRange ?? null,
+        endsAt: cov.soonestEndsAt ?? null,
+        timeLeft: cov.soonestEndsAt ? formatTimeLeft(cov.soonestTimeLeft, lang) : t(lang, 'tableUnknown'),
+        urgent: cov.soonestRemainingMs !== null && cov.soonestRemainingMs < 2 * 86_400_000,
+      }))
+    : null,
+  extraSeriesChannels: isSeriesWork && card.channelCoverage ? Math.max(0, card.channelCoverage.length - 4) : 0,
+  tableLinks: !isSeriesWork && tableLinks
+    ? tableLinks.slice(0, 4).map((view) => ({
+        channel: view.link.channel,
+        episodeLabel: view.episodeLabel ?? null,
+        endsAt: view.link.availability.endsAt ?? null,
+        timeLeft: view.link.availability.endsAt ? formatTimeLeft(view.timeLeft, lang) : t(lang, 'tableUnknown'),
+        urgent: view.remainingMs !== null && view.remainingMs < 2 * 86_400_000,
+      }))
+    : null,
+  extraTableLinks: !isSeriesWork && tableLinks ? Math.max(0, tableLinks.length - 4) : 0,
+};
 ---
 
-<article class={rootClass}>
-  <div class="media-card-art relative aspect-video overflow-hidden rounded-2xl ring-1 ring-white/[0.08] shadow-[0_18px_45px_-28px_rgba(0,0,0,0.9)] transition duration-300 group-hover:ring-primary/35 group-focus-within:ring-primary/35">
-    <a
-      href={card.href}
-      class="absolute inset-0 z-0 block outline-none"
-      aria-label={`${card.title} — ${t(lang, 'details')}`}
+<article class={rootClass} data-media-card data-preview={JSON.stringify(previewPayload)}>
+  {isRanked && (
+    <span
+      class="rank-numeral pointer-events-none -mr-4 shrink-0 select-none text-[5.4rem] sm:-mr-5 sm:text-[6.2rem] lg:text-[6.8rem]"
+      aria-hidden="true"
     >
-      {card.image ? (
-        <img
-          src={card.image.src}
-          srcset={card.image.srcSet}
-          sizes={card.image.sizes ?? '(min-width: 1280px) 340px, (min-width: 768px) 320px, 78vw'}
-          alt=""
-          width="640"
-          height="360"
-          loading="lazy"
-          decoding="async"
-          class="h-full w-full object-cover object-center transition duration-700 ease-out group-hover:scale-[1.045]"
-        />
-      ) : (
-        <div class="flex h-full w-full items-center justify-center">
-          <Icon name={artIcon} class="h-14 w-14 text-white/15" />
-        </div>
-      )}
-      <div class="card-scrim pointer-events-none absolute inset-0"></div>
-    </a>
+      {rank}
+    </span>
+  )}
 
-    {themeText && (
-      <span class="glass-chip pointer-events-none absolute left-3 top-3 z-10 rounded-full px-2.5 py-1 text-[0.58rem] font-bold uppercase tracking-[0.16em] text-cream/90">
-        {themeText}
-      </span>
+  <a
+    href={card.href}
+    class:list={[
+      'media-card-art relative block w-full overflow-hidden rounded-md ring-1 ring-white/[0.08] shadow-[0_12px_30px_-16px_rgba(0,0,0,0.95)] transition duration-200 group-hover:ring-white/35 focus-visible:ring-2 focus-visible:ring-white',
+      aspectClass,
+      isRanked && 'min-w-0 flex-1',
+    ]}
+    aria-label={`${card.title} — ${t(lang, 'details')}`}
+  >
+    {cardImage ? (
+      <img
+        src={cardImage.src}
+        srcset={cardImage.srcSet}
+        sizes={cardImage.sizes ?? (isPoster ? '202px' : '(min-width: 1280px) 280px, (min-width: 768px) 260px, 68vw')}
+        alt=""
+        width={isPoster ? '342' : '640'}
+        height={isPoster ? '513' : '360'}
+        loading="lazy"
+        decoding="async"
+        class="h-full w-full object-cover object-center transition duration-500 ease-out group-hover:scale-[1.04]"
+      />
+    ) : (
+      <div class="flex h-full w-full items-center justify-center">
+        <Icon name={artIcon} class="h-12 w-12 text-white/15" />
+      </div>
     )}
 
-    {badge && badge.link.availability.endsAt && (
-      <div class="pointer-events-none absolute inset-x-3 bottom-3 z-10 flex items-center">
-        <span class="inline-flex max-w-full items-center gap-1.5 rounded-full border border-warning/45 bg-ink-950/85 py-1 pl-1 pr-2.5 text-[0.68rem] font-bold text-warning shadow-lg backdrop-blur-md">
-          <ChannelBadge broadcaster={badge.link.broadcaster} channel={badge.link.channel} size="xs" />
-          <span class="whitespace-nowrap" data-ends-at={badge.link.availability.endsAt}>
+    <div class="card-scrim pointer-events-none absolute inset-0"></div>
+
+    {/* Top bar: urgency pill (single link <= 14d) or multi-channel count */}
+    <div class="pointer-events-none absolute inset-x-2 top-2 z-10 flex items-start justify-between gap-1.5">
+      {badge && badge.link.availability.endsAt ? (
+        <span class="inline-flex max-w-full items-center gap-1 rounded bg-black/85 px-1.5 py-0.5 text-[0.62rem] font-bold text-warning ring-1 ring-warning/45 backdrop-blur-sm">
+          <span class="h-1.5 w-1.5 shrink-0 rounded-full bg-warning" aria-hidden="true"></span>
+          <span class="truncate" data-ends-at={badge.link.availability.endsAt}>
             {formatTimeLeft(badge.timeLeft, lang)}
           </span>
         </span>
-      </div>
-    )}
+      ) : card.leavingSoon && card.latestEndsAt ? (
+        <span class="inline-flex items-center gap-1 rounded bg-primary/95 px-1.5 py-0.5 text-[0.6rem] font-bold uppercase tracking-wider text-white shadow">
+          <span data-ends-at={card.latestEndsAt}>{formatTimeLeft(card.latestTimeLeft, lang)}</span>
+        </span>
+      ) : themeLabels[0] ? (
+        <span class="rounded bg-black/65 px-1.5 py-0.5 text-[0.55rem] font-bold uppercase tracking-[0.12em] text-white/80 backdrop-blur-sm">
+          {themeLabels[0]}
+        </span>
+      ) : (
+        <span></span>
+      )}
 
-    {/* Desktop hover / keyboard focus extension. Hidden on touch devices via CSS. */}
-    <div class="card-overlay pointer-events-none absolute inset-0 z-20 flex-col justify-end overflow-hidden rounded-2xl border border-white/10 bg-ink-950/95 p-2.5 opacity-0 shadow-2xl backdrop-blur-xl transition-opacity duration-200 group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100">
-      <div class="pointer-events-none absolute inset-0 bg-[radial-gradient(120%_90%_at_85%_0%,color-mix(in_oklab,var(--color-primary)_16%,transparent),transparent_55%)]"></div>
-      <div class="relative flex h-full min-h-0 flex-col">
-        {tableLinks ? (
-          <>
-            <div class="flex items-center justify-between gap-2">
-              <h3 class="line-clamp-1 font-display text-[1.02rem] font-semibold leading-none tracking-[-0.01em] text-cream">
-                {card.title}
-              </h3>
-              <div class="flex shrink-0 items-center gap-1">
-                {tableLinks.length > 4 && (
-                  <span class="rounded bg-white/[0.06] px-1.5 py-0.5 text-[0.56rem] font-semibold text-base-content/55">
-                    +{tableLinks.length - 4}
-                  </span>
-                )}
-                {episodeShort && (
-                  <span class="rounded border border-white/10 bg-white/[0.05] px-1.5 py-0.5 font-mono text-[0.56rem] leading-none tracking-wide text-base-content/65">
-                    {episodeShort}
-                  </span>
-                )}
-              </div>
-            </div>
-
-            <div class="mt-1.5 overflow-hidden rounded-lg border border-white/[0.09] bg-white/[0.035]">
-              <table class="w-full table-fixed border-collapse text-[0.65rem] leading-none">
-                <colgroup>
-                  <col class="w-[58%]" />
-                  <col class="w-[42%]" />
-                </colgroup>
-                <thead>
-                  <tr class="text-[0.5rem] uppercase tracking-[0.13em] text-base-content/40">
-                    <th class="px-2 pt-1 pb-0.5 text-left font-semibold">{t(lang, 'tableChannel')}</th>
-                    <th class="px-2 pt-1 pb-0.5 text-right font-semibold">{t(lang, 'tableTime')}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {tableLinks.slice(0, 4).map((view) => (
-                    <tr class="border-t border-white/[0.055]">
-                      <td class="truncate px-2 py-[0.2rem] text-left">
-                        <span class="font-semibold text-cream/90">{view.link.channel}</span>
-                        {view.episodeLabel && <span class="ml-1.5 font-mono text-[0.55rem] text-base-content/40">{view.episodeLabel}</span>}
-                      </td>
-                      <td class:list={['truncate px-2 py-[0.2rem] text-right font-medium tabular-nums', timeClass(view)]}>
-                        {view.link.availability.endsAt ? (
-                          <span data-ends-at={view.link.availability.endsAt}>{formatTimeLeft(view.timeLeft, lang)}</span>
-                        ) : (
-                          t(lang, 'tableUnknown')
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </>
-        ) : (
-          <>
-            <div class="flex items-start justify-between gap-2">
-              <span class="eyebrow truncate text-primary">{themeText}</span>
-              {episodeShort && (
-                <span class="shrink-0 rounded border border-white/10 bg-white/[0.05] px-1.5 py-0.5 font-mono text-[0.56rem] leading-none tracking-wide text-base-content/65">
-                  {episodeShort}
-                </span>
-              )}
-            </div>
-            <h3 class="mt-1 line-clamp-1 font-display text-[1.08rem] font-semibold leading-tight tracking-[-0.01em] text-cream">
-              {card.title}
-            </h3>
-            {card.seriesTitle && (
-              <p class="mt-0.5 truncate text-[0.66rem] text-base-content/50">{card.seriesTitle}</p>
-            )}
-            <p class="mt-1 line-clamp-2 text-[0.73rem] leading-relaxed text-base-content/65">
-              {card.note || card.description}
-            </p>
-          </>
-        )}
-
-        <div class="mt-auto flex flex-wrap items-center gap-1.5 pt-1.5">
-          <a
-            href={card.href}
-            class="btn btn-primary btn-xs h-6 min-h-0 rounded-full px-2.5 text-[0.64rem] font-bold"
-          >
-            {t(lang, 'details')}
-          </a>
-          {primary && (
-            <a
-              href={primary.link.officialUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              class="btn btn-xs h-6 min-h-0 gap-1 rounded-full border-white/15 bg-white/[0.08] px-2 text-[0.64rem] font-semibold text-cream hover:border-white/25 hover:bg-white/[0.14]"
-              title={watchButtonLabel(lang, primary.link.channel)}
-            >
-              <Icon name="play" class="h-2.5 w-2.5" />
-              {t(lang, 'watchShort')}
-              <Icon name="external" class="h-2.5 w-2.5 opacity-60" />
-            </a>
-          )}
-          {trailer && (
-            <button
-              type="button"
-              class="btn btn-ghost btn-xs h-6 min-h-0 gap-1 rounded-full px-1.5 text-[0.64rem] font-semibold text-base-content/75 hover:bg-white/[0.08] hover:text-cream"
-              data-trailer-open
-              data-trailer-provider={trailer.provider}
-              data-trailer-key={trailer.key}
-              data-trailer-title={card.title}
-            >
-              <Icon name="play" class="h-2.5 w-2.5" />
-              {t(lang, 'trailer')}
-            </button>
-          )}
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <div class="px-0.5 pt-3">
-    {card.seriesTitle ? (
-      <p class="mb-1 truncate text-[0.64rem] font-semibold uppercase tracking-[0.14em] text-base-content/45">
-        {card.seriesTitle}{episodeShort ? ` · ${episodeShort}` : ''}
-      </p>
-    ) : null}
-    <h3 class="line-clamp-2 min-h-[2.55em] font-display text-[1.06rem] font-semibold leading-[1.22] tracking-[-0.01em] text-cream">
-      {card.title}
-    </h3>
-    <div class="mt-2.5 flex min-h-6 flex-wrap items-center gap-1.5">
-      {shownChannels.map((channel) => {
-        const broadcaster = card.eligibleLinks.find((view) => view.link.channel === channel)?.link.broadcaster ?? primary?.link.broadcaster ?? '';
-        return <ChannelBadge broadcaster={broadcaster} channel={channel} size="xs" />;
-      })}
-      {hiddenChannels > 0 && (
-        <span class="rounded bg-white/[0.06] px-1.5 py-0.5 text-[0.6rem] font-semibold text-base-content/50">
-          +{hiddenChannels}
+      {episodeShort && (
+        <span class="shrink-0 rounded bg-black/75 px-1.5 py-0.5 font-mono text-[0.58rem] font-semibold text-white/85 ring-1 ring-white/15">
+          {episodeShort}
         </span>
       )}
-      <span class="ml-auto inline-flex items-center gap-1.5 text-[0.68rem] font-medium text-base-content/50">
-        {flagCode ? <CountryFlag code={flagCode} lang={lang} class="h-3 w-auto" decorative /> : null}
-        {card.year ? <span class="tabular-nums">{card.year}</span> : null}
-      </span>
     </div>
-  </div>
+
+    {/* Bottom artwork overlay: Title + compact channel badges + year */}
+    <div class="pointer-events-none absolute inset-x-0 bottom-0 z-10 flex flex-col justify-end p-2.5 sm:p-3">
+      {card.seriesTitle && (
+        <p class="mb-0.5 truncate text-[0.58rem] font-bold uppercase tracking-[0.12em] text-white/65">
+          {card.seriesTitle}
+        </p>
+      )}
+      <h3 class="line-clamp-2 font-display text-[0.94rem] font-bold leading-[1.18] tracking-[-0.015em] text-white drop-shadow-[0_2px_8px_rgba(0,0,0,0.85)] sm:text-[1rem]">
+        {card.title}
+      </h3>
+      <div class="mt-1.5 flex items-center gap-1">
+        {shownChannels.map((channel) => {
+          const broadcaster = card.eligibleLinks.find((view) => view.link.channel === channel)?.link.broadcaster ?? primary?.link.broadcaster ?? '';
+          return <ChannelBadge broadcaster={broadcaster} channel={channel} size="xs" />;
+        })}
+        {hiddenChannels > 0 && (
+          <span class="rounded bg-black/70 px-1 py-0.5 text-[0.56rem] font-bold text-white/75 ring-1 ring-white/15">
+            +{hiddenChannels}
+          </span>
+        )}
+        {card.year && (
+          <span class="ml-auto text-[0.65rem] font-semibold tabular-nums text-white/65">
+            {card.year}
+          </span>
+        )}
+      </div>
+    </div>
+  </a>
 </article>

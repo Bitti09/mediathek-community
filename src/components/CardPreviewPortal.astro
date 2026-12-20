@@ -1,0 +1,34 @@
+---
+import type { Lang } from '../lib/types';
+import { t } from '../lib/i18n';
+
+interface Props {
+  lang: Lang;
+}
+
+const { lang } = Astro.props;
+
+const labels = {
+  details: t(lang, 'details'),
+  watchShort: t(lang, 'watchShort'),
+  trailer: t(lang, 'trailer'),
+  tableChannel: t(lang, 'tableChannel'),
+  tableEpisodes: t(lang, 'tableEpisodes'),
+  tableTime: t(lang, 'tableTime'),
+  tableUnknown: t(lang, 'tableUnknown'),
+  channelsCount: t(lang, 'channelsCount', { count: '{count}' }),
+  episodesShort: t(lang, 'episodesShort', { count: '{count}' }),
+  episodeShortCount: t(lang, 'episodeShortCount', { count: '{count}' }),
+};
+const json = (value: unknown) => JSON.stringify(value).replace(/</g, '\\u003c');
+---
+
+<div
+  id="card-preview-portal"
+  class="card-preview-portal w-[348px] overflow-hidden rounded-lg bg-[#181818] text-base-content shadow-[0_24px_65px_rgba(0,0,0,0.88)] ring-1 ring-white/12"
+  data-open="false"
+  role="region"
+  aria-label={lang === 'de' ? 'Titelvorschau' : 'Title preview'}
+>
+</div>
+<script type="application/json" id="card-preview-labels" set:html={json(labels)} />

@@ -1,9 +1,10 @@
 ---
 import type { Lang } from '../lib/types';
 import type { Viewer } from '../lib/viewer';
-import type { LinkView } from '../lib/catalog';
+import type { ChannelCoverage, LinkView } from '../lib/catalog';
 import { countryName } from '../lib/countries';
 import { t } from '../lib/i18n';
+import { formatTimeLeft } from '../lib/time';
 import CountryFlag from './CountryFlag.astro';
 import Icon from './Icon.astro';
 import LinkCard from './LinkCard.astro';
@@ -13,51 +14,117 @@ interface Props {
   lang: Lang;
   viewer: Viewer;
   headingLevel?: 'h2' | 'h3';
+  workId?: string;
+  mode?: 'full' | 'series-summary';
+  availableEpisodeCount?: number;
+  channelCoverage?: ChannelCoverage[];
 }
 
-const { links, lang, viewer, headingLevel = 'h2' } = Astro.props;
+const {
+  links,
+  lang,
+  viewer,
+  headingLevel = 'h2',
+  workId,
+  mode = 'full',
+  availableEpisodeCount = 0,
+  channelCoverage = [],
+} = Astro.props;
 const Heading = headingLevel;
 ---
 
-<section class="glass-panel rounded-2xl p-4 sm:p-5" aria-label={t(lang, 'availableLinks')}>
+<section class="glass-panel rounded-lg p-4 sm:p-5" aria-label={t(lang, 'availableLinks')}>
   <div class="flex items-start justify-between gap-3">
     <div>
-      <p class="eyebrow flex items-center gap-2 text-primary">
+      <p class="eyebrow flex items-center gap-1.5 text-primary">
         <Icon name="shield" class="h-3.5 w-3.5" />
         {t(lang, 'playbackAtBroadcaster')}
       </p>
-      <Heading class="mt-1.5 font-display text-xl font-semibold tracking-[-0.01em] text-cream">
+      <Heading class="mt-1.5 font-display text-lg font-bold tracking-[-0.015em] text-white sm:text-xl">
         {viewer.country
           ? t(lang, 'availabilityFor', { country: countryName(viewer.country, lang) })
           : t(lang, 'genericView')}
       </Heading>
       {viewer.country ? (
-        <p class="mt-1 inline-flex items-center gap-1.5 text-[0.7rem] text-base-content/50">
+        <p class="mt-1 inline-flex items-center gap-1.5 text-[0.72rem] text-white/55">
           <CountryFlag code={viewer.country} lang={lang} class="h-3 w-auto" decorative />
           {countryName(viewer.country, lang)}
           {viewer.countrySource !== 'cloudflare' && (
-            <span class="ml-1 rounded bg-warning/15 px-1.5 py-0.5 text-[0.56rem] font-bold uppercase tracking-[0.12em] text-warning">
+            <span class="ml-1 rounded bg-warning/15 px-1.5 py-0.5 text-[0.56rem] font-bold uppercase tracking-[0.1em] text-warning">
               {t(lang, 'regionDemo')}
             </span>
           )}
         </p>
       ) : (
-        <p class="mt-1.5 text-[0.72rem] leading-relaxed text-base-content/50">{t(lang, 'regionUnknownBody')}</p>
+        <p class="mt-1.5 text-[0.74rem] leading-relaxed text-white/55">{t(lang, 'regionUnknownBody')}</p>
       )}
     </div>
   </div>
 
   {links.length === 0 ? (
-    <p class="mt-4 rounded-xl border border-dashed border-white/10 bg-white/[0.025] px-3.5 py-4 text-[0.8rem] leading-relaxed text-base-content/55">
+    <p class="mt-4 rounded-md border border-dashed border-white/12 bg-white/[0.02] px-3.5 py-4 text-[0.8rem] leading-relaxed text-white/55">
       {viewer.country ? t(lang, 'noLinksForRegion') : t(lang, 'noLinksGeneric')}
     </p>
+  ) : mode === 'series-summary' ? (
+    <div class="mt-4 space-y-3.5">
+      <div class="overflow-hidden rounded-md border border-white/[0.08] bg-[#121212]">
+        <div class="flex items-center justify-between gap-2 border-b border-white/[0.07] px-3.5 py-2.5 text-[0.76rem]">
+          <span class="font-semibold text-white/60">{t(lang, 'episodes')}</span>
+          <span class="font-bold text-white">{t(lang, 'episodesAvailableCount', { count: availableEpisodeCount })}</span>
+        </div>
+
+        {channelCoverage.length > 0 && (
+          <div class="divide-y divide-white/[0.06]">
+            {channelCoverage.map((cov) => {
+              const urgent = cov.soonestRemainingMs !== null && cov.soonestRemainingMs < 2 * 86_400_000;
+              return (
+                <div class="flex items-center justify-between gap-3 px-3.5 py-2.5 text-[0.76rem]">
+                  <div class="min-w-0">
+                    <p class="truncate font-bold text-white">{cov.channel}</p>
+                    <p class="mt-0.5 text-[0.68rem] text-white/50">
+                      {cov.episodeCount === 1
+                        ? t(lang, 'episodeShortCount', { count: 1 })
+                        : t(lang, 'episodesShort', { count: cov.episodeCount })}
+                      {cov.episodeRange && (
+                        <span class="ml-1.5 font-mono text-[0.62rem] text-white/40">{cov.episodeRange}</span>
+                      )}
+                    </p>
+                  </div>
+                  {cov.soonestEndsAt && (
+                    <span
+                      class:list={[
+                        'shrink-0 rounded px-2 py-0.5 text-[0.66rem] font-bold tabular-nums',
+                        urgent
+                          ? 'bg-warning/15 text-warning ring-1 ring-warning/40'
+                          : 'bg-white/[0.06] text-white/75',
+                      ]}
+                      data-ends-at={cov.soonestEndsAt}
+                    >
+                      {formatTimeLeft(cov.soonestTimeLeft, lang)}
+                    </span>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      <a
+        href="#episodes-heading"
+        class="btn-nf-play inline-flex h-10 w-full items-center justify-center gap-2 rounded-md px-4 text-[0.84rem] font-bold"
+      >
+        <Icon name="tv" class="h-4 w-4" />
+        {t(lang, 'jumpToEpisodes')}
+      </a>
+    </div>
   ) : (
     <div class="mt-4 grid gap-2.5">
-      {links.map((link) => <LinkCard link={link} lang={lang} />)}
+      {links.map((link) => <LinkCard link={link} lang={lang} workId={workId} />)}
     </div>
   )}
 
-  <p class="mt-4 flex items-start gap-2 border-t border-white/[0.07] pt-3 text-[0.68rem] leading-relaxed text-base-content/40">
+  <p class="mt-4 flex items-start gap-2 border-t border-white/[0.08] pt-3 text-[0.68rem] leading-relaxed text-white/45">
     <Icon name="info" class="mt-0.5 h-3.5 w-3.5 shrink-0" />
     <span>{t(lang, 'officialPageNote')}</span>
   </p>

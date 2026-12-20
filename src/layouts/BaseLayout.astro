@@ -2,10 +2,13 @@
 import '../styles/global.css';
 import type { Lang } from '../lib/types';
 import type { SectionKey } from '../lib/sections';
+import type { StatTargetType } from '../lib/stats';
 import { t } from '../lib/i18n';
 import Header from '../components/Header.astro';
 import Footer from '../components/Footer.astro';
 import TrailerDialog from '../components/TrailerDialog.astro';
+import WatchDialog from '../components/WatchDialog.astro';
+import CardPreviewPortal from '../components/CardPreviewPortal.astro';
 
 type ActiveNav = 'home' | SectionKey | 'live' | 'search' | 'about' | 'imprint' | 'privacy' | null;
 
@@ -17,6 +20,8 @@ interface Props {
   active?: ActiveNav;
   country?: string;
   countrySource?: 'cloudflare' | 'fallback' | 'none';
+  overlayHeader?: boolean;
+  statTarget?: { type: StatTargetType; id: string };
   noindex?: boolean;
 }
 
@@ -28,6 +33,8 @@ const {
   active = null,
   country,
   countrySource = 'none',
+  overlayHeader = false,
+  statTarget,
   noindex = false,
 } = Astro.props;
 
@@ -46,7 +53,7 @@ const alternateEn = new URL(lang === 'en' ? Astro.url.pathname : altHref, site).
     <title>{fullTitle}</title>
     <meta name="description" content={description} />
     <meta name="generator" content={Astro.generator} />
-    <meta name="theme-color" content="#081317" />
+    <meta name="theme-color" content="#141414" />
     <meta name="color-scheme" content="dark" />
     {noindex && <meta name="robots" content="noindex, nofollow" />}
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
@@ -66,7 +73,7 @@ const alternateEn = new URL(lang === 'en' ? Astro.url.pathname : altHref, site).
   <body class="min-h-screen bg-base-100 font-sans text-base-content antialiased">
     <a
       href="#main"
-      class="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:rounded-lg focus:bg-primary focus:px-4 focus:py-2 focus:text-primary-content"
+      class="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:rounded focus:bg-primary focus:px-4 focus:py-2 focus:text-primary-content"
     >
       {t(lang, 'skipToContent')}
     </a>
@@ -78,13 +85,21 @@ const alternateEn = new URL(lang === 'en' ? Astro.url.pathname : altHref, site).
         active={active}
         country={country}
         countrySource={countrySource}
+        overlay={overlayHeader}
       />
-      <main id="main" class="relative flex-1">
+      <main
+        id="main"
+        class="relative flex-1"
+        data-stat-type={statTarget?.type}
+        data-stat-id={statTarget?.id}
+      >
         <slot />
       </main>
       <Footer lang={lang} />
     </div>
 
+    <CardPreviewPortal lang={lang} />
+    <WatchDialog lang={lang} />
     <TrailerDialog lang={lang} />
 
     <script>

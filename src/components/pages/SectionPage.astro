@@ -25,27 +25,28 @@ const altHref = alternateLangPath(Astro.url.pathname, otherLang(lang));
 const title = SECTION_META[section].title[lang];
 const description = pageBlurb(lang, section);
 const hasContent = hero.length > 0 || rows.length > 0;
+const hasHero = hero.length > 0;
 const hasSectionContent = catalog.works.some((work) => sectionMatches(section, work));
 
 const EMPTY_THEME = {
   movies: {
-    icon: 'film-reel', accent: '#f0c15a', accent2: '#df8a4b',
+    icon: 'film-reel', accent: '#e50914', accent2: '#f5b544',
     title: 'emptyMoviesTitle', regionTitle: 'emptyMoviesRegionTitle', body: 'emptyMoviesBody',
   },
   series: {
-    icon: 'tv', accent: '#8ab7f0', accent2: '#7a8df0',
+    icon: 'tv', accent: '#e50914', accent2: '#8ab7f0',
     title: 'emptySeriesTitle', regionTitle: 'emptySeriesRegionTitle', body: 'emptySeriesBody',
   },
   music: {
-    icon: 'music', accent: '#f0a6dc', accent2: '#b38af0',
+    icon: 'music', accent: '#e50914', accent2: '#d87093',
     title: 'emptyMusicTitle', regionTitle: 'emptyMusicRegionTitle', body: 'emptyMusicBody',
   },
   documentary: {
-    icon: 'compass', accent: '#8fe0c8', accent2: '#5bb7c9',
+    icon: 'compass', accent: '#e50914', accent2: '#64b5f6',
     title: 'emptyDocumentaryTitle', regionTitle: 'emptyDocumentaryRegionTitle', body: 'emptyDocumentaryBody',
   },
   culture: {
-    icon: 'book', accent: '#f3b58a', accent2: '#e08a78',
+    icon: 'book', accent: '#e50914', accent2: '#f5b544',
     title: 'emptyCultureTitle', regionTitle: 'emptyCultureRegionTitle', body: 'emptyCultureBody',
   },
 } as const;
@@ -60,17 +61,19 @@ const emptyTheme = EMPTY_THEME[section];
   active={section}
   country={viewer.country}
   countrySource={viewer.countrySource}
+  overlayHeader={hasHero}
+  statTarget={{ type: 'section', id: `section:${section}` }}
 >
-  {hero.length > 0 && <HeroSlider slides={hero} lang={lang} />}
-  <RegionBar lang={lang} viewer={viewer} />
+  {hasHero && <HeroSlider slides={hero} lang={lang} />}
+  {!hasHero && <RegionBar lang={lang} viewer={viewer} />}
 
   {
     hasContent ? (
-      <div class="relative z-10 pb-6 pt-2">
+      <div class:list={['relative z-20 pb-8', hasHero ? '-mt-12 sm:-mt-20 lg:-mt-28' : 'pt-2']}>
         {rows.map((row) => <MediaRow row={row} lang={lang} />)}
       </div>
     ) : (
-      <div class="mx-auto max-w-[1680px] px-4 pb-12 pt-4 sm:px-6 lg:px-10">
+      <div class="mx-auto max-w-[1760px] px-4 pb-12 pt-4 sm:px-6 lg:px-12">
         <EmptyState
           icon={emptyTheme.icon}
           title={t(lang, hasSectionContent ? emptyTheme.regionTitle : emptyTheme.title)}

@@ -1,77 +1,84 @@
 ---
 import type { Lang } from '../lib/types';
 import { t } from '../lib/i18n';
-import { aboutPath, homePath, imprintPath, livePath, privacyPath, searchPath } from '../lib/routes';
+import { aboutPath, homePath, imprintPath, livePath, privacyPath, searchPath, yearReviewPath } from '../lib/routes';
+import { isYearReviewActive } from '../lib/stats';
 
 interface Props {
   lang: Lang;
 }
 
 const { lang } = Astro.props;
-const year = new Date().getFullYear();
+const now = new Date();
+const year = now.getUTCFullYear();
+const showYearReview = isYearReviewActive(now);
 const showDemoNote = import.meta.env.PUBLIC_HIDE_DEMO_NOTE !== 'true';
 ---
 
-<footer class="relative mt-16 border-t border-white/[0.07] bg-ink-950/60">
-  <div class="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-primary/35 to-transparent"></div>
-  <div class="mx-auto grid max-w-[1680px] gap-10 px-4 py-12 sm:px-6 lg:grid-cols-[1.45fr_0.7fr_0.7fr_1.2fr] lg:gap-8 lg:px-10 lg:py-16">
+<footer class="relative mt-16 border-t border-white/[0.08] bg-[#0b0b0b]">
+  <div class="mx-auto grid max-w-[1760px] gap-10 px-4 py-12 sm:px-6 lg:grid-cols-[1.45fr_0.7fr_0.7fr_1.2fr] lg:gap-8 lg:px-12 lg:py-16">
     <div>
-      <a href={homePath(lang)} class="inline-flex items-center gap-2.5">
-        <span class="grid h-8 w-8 place-items-center rounded-lg bg-primary text-primary-content">
-          <svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
-            <rect x="3" y="5" width="18" height="14" rx="3.2"></rect>
+      <a href={homePath(lang)} class="inline-flex items-center gap-2">
+        <span class="grid h-7 w-7 place-items-center rounded bg-primary text-white">
+          <svg viewBox="0 0 24 24" class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <rect x="3" y="5" width="18" height="14" rx="2.8"></rect>
             <path d="M10 9.2v5.6l5-2.8-5-2.8Z" fill="currentColor" stroke="none"></path>
           </svg>
         </span>
-        <span class="font-display text-lg text-cream">Mediathek<span class="text-primary">.community</span></span>
+        <span class="font-display text-base font-extrabold uppercase tracking-[-0.02em] text-primary">
+          Mediathek<span class="font-semibold lowercase tracking-[-0.01em] text-white">.community</span>
+        </span>
       </a>
-      <p class="mt-4 max-w-xl text-[0.82rem] leading-relaxed text-base-content/65">
+      <p class="mt-4 max-w-xl text-[0.82rem] leading-relaxed text-white/55">
         {t(lang, 'footerDisclaimer')}
       </p>
-      <p class="mt-3 flex max-w-xl items-start gap-2 text-[0.78rem] leading-relaxed text-base-content/50">
+      <p class="mt-3 flex max-w-xl items-start gap-2 text-[0.78rem] leading-relaxed text-white/45">
         <span class="mt-0.5 text-primary"><svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 3.5 19 6v6c0 4.2-2.8 7-7 8.5-4.2-1.5-7-4.3-7-8.5V6l7-2.5Z"></path><path d="m9 12 2.2 2.2L15.5 10"></path></svg></span>
         {t(lang, 'footerWatchNote')}
       </p>
     </div>
 
     <div>
-      <h2 class="eyebrow text-base-content/45">{t(lang, 'footerNavTitle')}</h2>
-      <ul class="mt-4 space-y-2.5 text-sm text-base-content/70">
-        <li><a class="transition-colors hover:text-primary" href={homePath(lang)}>{t(lang, 'navHome')}</a></li>
-        <li><a class="transition-colors hover:text-primary" href={livePath(lang)}>{t(lang, 'navLive')}</a></li>
-        <li><a class="transition-colors hover:text-primary" href={searchPath(lang)}>{t(lang, 'navSearch')}</a></li>
-        <li><a class="transition-colors hover:text-primary" href={aboutPath(lang)}>{t(lang, 'navAbout')}</a></li>
+      <h2 class="eyebrow text-white/40">{t(lang, 'footerNavTitle')}</h2>
+      <ul class="mt-4 space-y-2.5 text-sm text-white/60">
+        <li><a class="transition-colors hover:text-white hover:underline" href={homePath(lang)}>{t(lang, 'navHome')}</a></li>
+        <li><a class="transition-colors hover:text-white hover:underline" href={livePath(lang)}>{t(lang, 'navLive')}</a></li>
+        <li><a class="transition-colors hover:text-white hover:underline" href={searchPath(lang)}>{t(lang, 'navSearch')}</a></li>
+        {showYearReview && (
+          <li><a class="transition-colors hover:text-white hover:underline" href={yearReviewPath(lang, year)}>{t(lang, 'navYearReview', { year })}</a></li>
+        )}
+        <li><a class="transition-colors hover:text-white hover:underline" href={aboutPath(lang)}>{t(lang, 'navAbout')}</a></li>
       </ul>
     </div>
 
     <div>
-      <h2 class="eyebrow text-base-content/45">{t(lang, 'footerLegalTitle')}</h2>
-      <ul class="mt-4 space-y-2.5 text-sm text-base-content/70">
-        <li><a class="transition-colors hover:text-primary" href={imprintPath(lang)}>{t(lang, 'navImprint')}</a></li>
-        <li><a class="transition-colors hover:text-primary" href={privacyPath(lang)}>{t(lang, 'navPrivacy')}</a></li>
-        <li><a class="transition-colors hover:text-primary" href={aboutPath(lang)}>{t(lang, 'navAbout')}</a></li>
+      <h2 class="eyebrow text-white/40">{t(lang, 'footerLegalTitle')}</h2>
+      <ul class="mt-4 space-y-2.5 text-sm text-white/60">
+        <li><a class="transition-colors hover:text-white hover:underline" href={imprintPath(lang)}>{t(lang, 'navImprint')}</a></li>
+        <li><a class="transition-colors hover:text-white hover:underline" href={privacyPath(lang)}>{t(lang, 'navPrivacy')}</a></li>
+        <li><a class="transition-colors hover:text-white hover:underline" href={aboutPath(lang)}>{t(lang, 'navAbout')}</a></li>
       </ul>
     </div>
 
     <div>
-      <h2 class="eyebrow text-base-content/45">{t(lang, 'footerDataTitle')}</h2>
-      <p class="mt-4 text-[0.82rem] leading-relaxed text-base-content/65">{t(lang, 'footerSources')}</p>
-      <p class="mt-4 rounded-xl border border-white/[0.08] bg-white/[0.035] px-3.5 py-3 text-[0.76rem] leading-relaxed text-base-content/75">
+      <h2 class="eyebrow text-white/40">{t(lang, 'footerDataTitle')}</h2>
+      <p class="mt-4 text-[0.82rem] leading-relaxed text-white/55">{t(lang, 'footerSources')}</p>
+      <p class="mt-4 rounded-md border border-white/[0.08] bg-white/[0.03] px-3.5 py-2.5 text-[0.75rem] leading-relaxed text-white/65">
         {t(lang, 'tmdbNotice')}
       </p>
       {
         showDemoNote && (
-          <p class="mt-3 text-[0.72rem] leading-relaxed text-base-content/45">{t(lang, 'footerDemo')}</p>
+          <p class="mt-3 text-[0.72rem] leading-relaxed text-white/40">{t(lang, 'footerDemo')}</p>
         )
       }
     </div>
   </div>
 
   <div class="border-t border-white/[0.06]">
-    <div class="mx-auto flex max-w-[1680px] flex-col gap-2 px-4 py-5 text-[0.7rem] text-base-content/40 sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-10">
+    <div class="mx-auto flex max-w-[1760px] flex-col gap-2 px-4 py-5 text-[0.7rem] text-white/40 sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-12">
       <p>{t(lang, 'footerRights', { year })}</p>
       <p class="flex items-center gap-2">
-        <span class="inline-block h-1.5 w-1.5 rounded-full bg-primary/70"></span>
+        <span class="inline-block h-1.5 w-1.5 rounded-full bg-primary"></span>
         {lang === 'de' ? 'Unabhängig · nicht-kommerziell · ohne Werbung und Tracking' : 'Independent · non-commercial · no ads or tracking'}
       </p>
     </div>

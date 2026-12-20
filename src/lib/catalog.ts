@@ -267,6 +267,26 @@ function pickPrimaryLink(views: LinkView[]): LinkView | undefined {
 // Cards and rows
 // ---------------------------------------------------------------------------
 
+export interface ChannelCoverage {
+  channel: string;
+  broadcaster: string;
+  episodeCount: number;
+  episodeRange?: string;
+  soonestEndsAt?: string;
+  soonestTimeLeft: TimeLeft | null;
+  soonestRemainingMs: number | null;
+}
+
+export interface EpisodeModalView {
+  id: string;
+  season: number;
+  episode: number;
+  code: string;
+  title: string;
+  airDate?: string;
+  links: LinkView[];
+}
+
 export interface CardView {
   key: string;
   targetKind: 'movie' | 'series' | 'episode';
@@ -293,6 +313,9 @@ export interface CardView {
   primaryLink?: LinkView;
   badgeLink?: LinkView;
   tableLinks?: LinkView[];
+  channelCoverage?: ChannelCoverage[];
+  availableEpisodeCount?: number;
+  episodeViews?: EpisodeModalView[];
   leavingSoon: boolean;
   latestEndsAt?: string;
   latestTimeLeft: TimeLeft | null;
@@ -370,6 +393,86 @@ export function buildCardView(
     ? episodePath(viewer.lang, workSlug(work), episode.id)
     : titlePath(viewer.lang, workSlug(work));
 
+  // For series cards, compute per-episode eligible links and per-channel coverage
+  // so partial overlap (e.g. Ep 1-4 on ARD, Ep 3-4 on ZDF) is clear in modals,
+  // hover previews, and the series availability summary.
+  let episodeViews: EpisodeModalView[] | undefined;
+  let channelCoverage: ChannelCoverage[] | undefined;
+  let availableEpisodeCount: number | undefined;
+
+  if (!isEpisode && work.kind === 'series') {
+    const seriesEps = catalog.episodesBySeries.get(work.id) ?? [];
+    const views: EpisodeModalView[] = [];
+    const covMap = new Map<
+      string,
+      {
+        channel: string;
+        broadcaster: string;
+        codes: string[];
+        soonestView?: LinkView;
+      }
+    >();
+
+    for (const ep of seriesEps) {
+      const epLinks = sortLinkViewsByEnd(
+        (catalog.linksByTarget.get(ep.id) ?? [])
+          .filter((link) => isLinkEligible(link, viewer))
+          .map((link) => toLinkView(link, catalog, viewer)),
+      );
+      if (epLinks.length === 0) continue;
+      const code = `S${String(ep.season).padStart(2, '0')}E${String(ep.episode).padStart(2, '0')}`;
+      views.push({
+        id: ep.id,
+        season: ep.season,
+        episode: ep.episode,
+        code,
+        title: localized(ep.title, viewer.lang, ep.id),
+        airDate: ep.airDate,
+        links: epLinks,
+      });
+
+      const seenChannelsForEp = new Set<string>();
+      for (const linkView of epLinks) {
+        const ch = linkView.link.channel;
+        let bucket = covMap.get(ch);
+        if (!bucket) {
+          bucket = { channel: ch, broadcaster: linkView.link.broadcaster, codes: [] };
+          covMap.set(ch, bucket);
+        }
+        if (!seenChannelsForEp.has(ch)) {
+          seenChannelsForEp.add(ch);
+          bucket.codes.push(code);
+        }
+        if (
+          linkView.remainingMs !== null &&
+          linkView.remainingMs > 0 &&
+          (!bucket.soonestView ||
+            bucket.soonestView.remainingMs === null ||
+            linkView.remainingMs < bucket.soonestView.remainingMs)
+        ) {
+          bucket.soonestView = linkView;
+        }
+      }
+    }
+
+    episodeViews = views;
+    availableEpisodeCount = views.length;
+    channelCoverage = Array.from(covMap.values())
+      .map((bucket) => ({
+        channel: bucket.channel,
+        broadcaster: bucket.broadcaster,
+        episodeCount: bucket.codes.length,
+        episodeRange:
+          bucket.codes.length === 1
+            ? bucket.codes[0]
+            : `${bucket.codes[0]}–${bucket.codes[bucket.codes.length - 1]}`,
+        soonestEndsAt: bucket.soonestView?.link.availability.endsAt,
+        soonestTimeLeft: bucket.soonestView?.timeLeft ?? null,
+        soonestRemainingMs: bucket.soonestView?.remainingMs ?? null,
+      }))
+      .sort((a, b) => b.episodeCount - a.episodeCount || a.channel.localeCompare(b.channel));
+  }
+
   return {
     key: target.kind === 'episode' ? target.id : work.id,
     targetKind: isEpisode ? 'episode' : work.kind,
@@ -404,6 +507,9 @@ export function buildCardView(
     primaryLink,
     badgeLink: singleCountdown ? eligible[0] : undefined,
     tableLinks: eligible.length >= 2 ? eligible : undefined,
+    channelCoverage,
+    availableEpisodeCount,
+    episodeViews,
     leavingSoon,
     latestEndsAt: latest?.link.availability.endsAt,
     latestTimeLeft: latest?.timeLeft ?? null,
@@ -461,11 +567,14 @@ function collectionCards(
   return cards;
 }
 
+export type RowLayout = 'landscape' | 'poster' | 'ranked';
+
 export interface RowView {
   id: string;
   title: string;
   href?: string;
   kind: 'system' | 'collection';
+  layout: RowLayout;
   cards: CardView[];
 }
 
@@ -492,10 +601,10 @@ export function getPageRows(catalog: Catalog, viewer: Viewer, page: PageKey): Ro
 
     if (spec === 'newest') {
       const cards = cardsForPage(catalog, viewer, scope ?? page);
-      if (cards.length > 0) rows.push({ id: `${rawSpec}:${rows.length}`, title: t(lang, 'rowNewest'), kind: 'system', cards });
+      if (cards.length > 0) rows.push({ id: `${rawSpec}:${rows.length}`, title: t(lang, 'rowNewest'), kind: 'system', layout: 'landscape', cards });
     } else if (spec === 'leaving-soon') {
       const cards = cardsForPage(catalog, viewer, scope ?? page, 'leaving');
-      if (cards.length > 0) rows.push({ id: `${rawSpec}:${rows.length}`, title: t(lang, 'rowLeaving'), kind: 'system', cards });
+      if (cards.length > 0) rows.push({ id: `${rawSpec}:${rows.length}`, title: t(lang, 'rowLeaving'), kind: 'system', layout: 'ranked', cards });
     } else if (spec.startsWith('section:')) {
       const section = spec.slice('section:'.length) as SectionKey;
       if (!SECTION_KEYS.includes(section)) continue;
@@ -506,6 +615,7 @@ export function getPageRows(catalog: Catalog, viewer: Viewer, page: PageKey): Ro
           title: SECTION_META[section].title[lang],
           href: sectionPath(lang, section),
           kind: 'system',
+          layout: 'landscape',
           cards,
         });
       }
@@ -520,6 +630,7 @@ export function getPageRows(catalog: Catalog, viewer: Viewer, page: PageKey): Ro
           title: localized(collection.title, lang, collectionId),
           href: collectionPath(lang, collectionId),
           kind: 'collection',
+          layout: collectionId === 'picks' ? 'poster' : 'landscape',
           cards,
         });
       }
@@ -597,6 +708,52 @@ export function getEpisodeCard(
   return buildCardView(catalog, { kind: 'episode', id: episode.id }, viewer);
 }
 
+export function getRelatedCards(
+  catalog: Catalog,
+  viewer: Viewer,
+  work: Work,
+  limit = 8,
+): CardView[] {
+  const workThemes = new Set(work.themes);
+  const workCountries = new Set(work.originCountries ?? []);
+  const workPeople = new Set([
+    ...(work.credits?.cast ?? []).map((p) => p.id),
+    ...(work.credits?.crew ?? []).map((p) => p.id),
+  ]);
+
+  const scored: { card: CardView; score: number }[] = [];
+  for (const candidate of catalog.works) {
+    if (candidate.id === work.id) continue;
+    const card = buildCardView(catalog, { kind: 'work', id: candidate.id }, viewer);
+    if (!card || card.eligibleLinks.length === 0) continue;
+
+    let score = 0;
+    for (const theme of candidate.themes) {
+      if (workThemes.has(theme)) score += 4;
+    }
+    if (candidate.kind === work.kind) score += 2;
+    for (const country of candidate.originCountries ?? []) {
+      if (workCountries.has(country)) score += 1.5;
+    }
+    const candidatePeople = [
+      ...(candidate.credits?.cast ?? []).map((p) => p.id),
+      ...(candidate.credits?.crew ?? []).map((p) => p.id),
+    ];
+    for (const id of candidatePeople) {
+      if (workPeople.has(id)) score += 6;
+    }
+    scored.push({ card, score });
+  }
+
+  scored.sort(
+    (a, b) =>
+      b.score - a.score ||
+      Date.parse(b.card.addedAt ?? '') - Date.parse(a.card.addedAt ?? ''),
+  );
+
+  return scored.slice(0, limit).map((entry) => entry.card);
+}
+
 // ---------------------------------------------------------------------------
 // Live directory
 // ---------------------------------------------------------------------------
@@ -625,6 +782,9 @@ export interface SearchItem {
   themes: string[];
   channels: string[];
   image?: string;
+  leavingSoon: boolean;
+  latestEndsAt?: string;
+  latestTimeLeftText?: string;
   /** TMDB person ids, used for person-filtered searches from cast/crew boxes. */
   castIds: number[];
   crewIds: number[];
@@ -652,6 +812,9 @@ export function buildSearchItems(catalog: Catalog, viewer: Viewer): SearchItem[]
       themes: work.themes.map((theme) => THEME_LABELS[theme][viewer.lang]),
       channels: Array.from(new Set(card.eligibleLinks.map((view) => view.link.channel))),
       image: card.image?.src,
+      leavingSoon: card.leavingSoon,
+      latestEndsAt: card.latestEndsAt,
+      latestTimeLeftText: card.latestTimeLeft ? formatTimeLeft(card.latestTimeLeft, viewer.lang) : undefined,
       castIds: uniqueIds(cast),
       crewIds: uniqueIds(crew),
       peopleNames,
