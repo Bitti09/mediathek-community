@@ -180,15 +180,13 @@
     background: linear-gradient(180deg, transparent 28%, rgba(11, 11, 11, 0.55) 65%, rgba(11, 11, 11, 0.94) 100%);
   }
 
-  .hero-slide {
-    opacity: 0;
-    visibility: hidden;
-    pointer-events: none;
-    transition: opacity 650ms ease, visibility 650ms ease;
+  .hero-embla-viewport {
+    touch-action: pan-y pinch-zoom;
   }
-  .hero-slide[data-active="true"] {
-    opacity: 1;
-    visibility: visible;
+  .hero-embla-slide {
+    pointer-events: none;
+  }
+  .hero-embla-slide[data-active="true"] {
     pointer-events: auto;
   }
 

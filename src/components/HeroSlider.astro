@@ -31,249 +31,267 @@ const pad = (value: number) => String(value).padStart(2, '0');
       aria-roledescription="carousel"
       aria-label={slides.length > 1 ? (lang === 'de' ? 'Empfohlene Titel' : 'Featured titles') : undefined}
     >
-      <div class="relative min-h-[43rem] sm:min-h-[45rem] lg:h-[clamp(44rem,84vh,54rem)] lg:min-h-[44rem]">
-        {slides.map((card, index) => {
-          const primary = card.primaryLink;
-          const trailer = card.trailer?.provider === 'youtube' ? card.trailer : undefined;
-          const runtime = card.runtimeMinutes ? t(lang, 'runtimeMinutes', { minutes: card.runtimeMinutes }) : null;
-          const active = index === 0;
-          const isSeries = card.targetKind === 'series';
-          const needsWatchModal = card.eligibleLinks.length >= 2;
-          const watchPayload = needsWatchModal ? buildWatchPayload(card, lang) : null;
-          const shownChannels = card.channelLabels.slice(0, 3);
-          const extraChannels = Math.max(0, card.channelLabels.length - shownChannels.length);
+      <div class="hero-embla-viewport overflow-hidden" data-hero-viewport>
+        <div class="hero-embla-container flex">
+          {slides.map((card, index) => {
+            const primary = card.primaryLink;
+            const trailer = card.trailer?.provider === 'youtube' ? card.trailer : undefined;
+            const runtime = card.runtimeMinutes ? t(lang, 'runtimeMinutes', { minutes: card.runtimeMinutes }) : null;
+            const active = index === 0;
+            const isSeries = card.targetKind === 'series';
+            const needsWatchModal = card.eligibleLinks.length >= 2;
+            const watchPayload = needsWatchModal ? buildWatchPayload(card, lang) : null;
+            const shownChannels = card.channelLabels.slice(0, 3);
+            const extraChannels = Math.max(0, card.channelLabels.length - shownChannels.length);
 
-          type MetaPart =
-            | { kind: 'text'; text: string }
-            | { kind: 'channels'; channels: string[]; extra: number };
+            type MetaPart =
+              | { kind: 'text'; text: string }
+              | { kind: 'channels'; channels: string[]; extra: number };
 
-          const metaParts: MetaPart[] = [];
-          if (card.seriesTitle) {
-            metaParts.push({
-              kind: 'text',
-              text: `${card.seriesTitle}${card.season && card.episode ? ` · S${pad(card.season)}E${pad(card.episode)}` : ''}`,
-            });
-          }
-          if (card.year) metaParts.push({ kind: 'text', text: String(card.year) });
-          if (runtime) metaParts.push({ kind: 'text', text: runtime });
-          if (isSeries && card.availableEpisodeCount && card.availableEpisodeCount > 0) {
-            metaParts.push({
-              kind: 'text',
-              text: card.availableEpisodeCount === 1
-                ? t(lang, 'episodeShortCount', { count: 1 })
-                : t(lang, 'episodesShort', { count: card.availableEpisodeCount }),
-            });
-          }
-          if (shownChannels.length > 0) {
-            metaParts.push({ kind: 'channels', channels: shownChannels, extra: extraChannels });
-          }
+            const metaParts: MetaPart[] = [];
+            if (card.seriesTitle) {
+              metaParts.push({
+                kind: 'text',
+                text: `${card.seriesTitle}${card.season && card.episode ? ` · S${pad(card.season)}E${pad(card.episode)}` : ''}`,
+              });
+            }
+            if (card.year) metaParts.push({ kind: 'text', text: String(card.year) });
+            if (runtime) metaParts.push({ kind: 'text', text: runtime });
+            if (isSeries && card.availableEpisodeCount && card.availableEpisodeCount > 0) {
+              metaParts.push({
+                kind: 'text',
+                text: card.availableEpisodeCount === 1
+                  ? t(lang, 'episodeShortCount', { count: 1 })
+                  : t(lang, 'episodesShort', { count: card.availableEpisodeCount }),
+              });
+            }
+            if (shownChannels.length > 0) {
+              metaParts.push({ kind: 'channels', channels: shownChannels, extra: extraChannels });
+            }
 
-          return (
-            <article
-              class="hero-slide absolute inset-0"
-              data-hero-slide
-              data-active={active ? 'true' : 'false'}
-              aria-hidden={active ? 'false' : 'true'}
-              aria-roledescription="slide"
-              aria-label={`${index + 1} / ${slides.length}`}
-              inert={!active ? true : undefined}
-            >
-              <div class="absolute inset-0 overflow-hidden bg-[#0b0b0b]">
-                {card.image ? (
-                  <img
-                    src={card.image.src}
-                    srcset={card.image.srcSet}
-                    sizes={card.image.srcSet ? '100vw' : undefined}
-                    alt=""
-                    class="h-full w-full scale-[1.02] object-cover object-center"
-                    loading={active ? 'eager' : 'lazy'}
-                    fetchpriority={active ? 'high' : 'low'}
-                    decoding="async"
-                  />
-                ) : (
-                  <div class="media-card-art h-full w-full"></div>
-                )}
-                <div class="hero-scrim absolute inset-0"></div>
-                <div class="ambient-noise pointer-events-none absolute inset-0 opacity-[0.1] mix-blend-soft-light"></div>
-              </div>
-
-              <div class="relative mx-auto flex h-full min-h-[43rem] max-w-[1760px] flex-col justify-end px-4 pb-24 pt-40 sm:min-h-[45rem] sm:px-6 sm:pb-32 sm:pt-36 lg:min-h-0 lg:px-12 lg:pb-44">
-                <div class="max-w-[44rem]">
-                  <div class="flex flex-wrap items-center gap-2">
-                    <span class="inline-flex items-center gap-1.5 rounded-sm bg-primary px-2 py-0.5 text-[0.64rem] font-extrabold uppercase tracking-[0.14em] text-white">
-                      {t(lang, 'heroFeatured')}
-                    </span>
-                    {card.themes.length > 0 && (
-                      <span class="eyebrow text-white/80">
-                        {card.themes.map((theme) => themeLabel(theme, lang)).join(' · ')}
-                      </span>
-                    )}
-                  </div>
-
-                  <h1 class="mt-3 max-w-[42rem] text-balance font-display text-[2.45rem] font-extrabold leading-[1.02] tracking-[-0.03em] text-white drop-shadow-[0_4px_24px_rgba(0,0,0,0.72)] sm:text-5xl lg:text-[4rem] xl:text-[4.5rem]">
-                    {card.title}
-                  </h1>
-
-                  {metaParts.length > 0 && (
-                    <div class="mt-4 flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-[0.84rem] font-medium text-white/80">
-                      {metaParts.map((part, partIndex) => (
-                        <>
-                          {partIndex > 0 && (
-                            <span class="h-1 w-1 rounded-full bg-white/40" aria-hidden="true"></span>
-                          )}
-                          {part.kind === 'channels' ? (
-                            <span class="inline-flex flex-wrap items-center gap-1">
-                              {part.channels.map((ch) => (
-                                <span class="rounded border border-white/25 bg-black/45 px-1.5 py-0.5 text-[0.72rem] font-bold tracking-wide text-white">
-                                  {ch}
-                                </span>
-                              ))}
-                              {part.extra > 0 && (
-                                <span class="rounded border border-white/15 bg-black/45 px-1.5 py-0.5 text-[0.68rem] font-bold text-white/75">
-                                  +{part.extra}
-                                </span>
-                              )}
-                            </span>
-                          ) : (
-                            <span>{part.text}</span>
-                          )}
-                        </>
-                      ))}
-                    </div>
+            return (
+              <article
+                class="hero-embla-slide relative min-h-[43rem] min-w-0 flex-[0_0_100%] sm:min-h-[45rem] lg:h-[clamp(44rem,84vh,54rem)] lg:min-h-[44rem]"
+                data-hero-slide
+                data-active={active ? 'true' : 'false'}
+                aria-hidden={active ? 'false' : 'true'}
+                aria-roledescription="slide"
+                aria-label={`${index + 1} / ${slides.length}`}
+                inert={!active ? true : undefined}
+              >
+                <div class="absolute inset-0 overflow-hidden bg-[#0b0b0b]">
+                  {card.image ? (
+                    <img
+                      src={card.image.src}
+                      srcset={card.image.srcSet}
+                      sizes={card.image.srcSet ? '100vw' : undefined}
+                      alt=""
+                      class="h-full w-full scale-[1.02] object-cover object-center select-none"
+                      draggable="false"
+                      loading={active ? 'eager' : 'lazy'}
+                      fetchpriority={active ? 'high' : 'low'}
+                      decoding="async"
+                    />
+                  ) : (
+                    <div class="media-card-art h-full w-full"></div>
                   )}
+                  <div class="hero-scrim absolute inset-0"></div>
+                  <div class="ambient-noise pointer-events-none absolute inset-0 opacity-[0.1] mix-blend-soft-light"></div>
+                </div>
 
-                  <p class="mt-3.5 line-clamp-3 max-w-[36rem] text-[0.95rem] leading-relaxed text-white/82 drop-shadow-[0_2px_10px_rgba(0,0,0,0.65)] sm:text-[1.02rem]">
-                    {card.note || card.description}
-                  </p>
+                <div class="relative mx-auto flex h-full min-h-[43rem] max-w-[1760px] flex-col justify-end px-4 pb-24 pt-40 sm:min-h-[45rem] sm:px-6 sm:pb-32 sm:pt-36 lg:min-h-0 lg:px-12 lg:pb-44">
+                  <div class="max-w-[44rem]">
+                    <div class="flex flex-wrap items-center gap-2">
+                      <span class="inline-flex items-center gap-1.5 rounded-sm bg-primary px-2 py-0.5 text-[0.64rem] font-extrabold uppercase tracking-[0.14em] text-white">
+                        {t(lang, 'heroFeatured')}
+                      </span>
+                      {card.themes.length > 0 && (
+                        <span class="eyebrow text-white/80">
+                          {card.themes.map((theme) => themeLabel(theme, lang)).join(' · ')}
+                        </span>
+                      )}
+                    </div>
 
-                  <div class="mt-6 flex flex-wrap items-center gap-2.5 sm:gap-3">
-                    {needsWatchModal && watchPayload ? (
-                      <a
-                        href={isSeries ? `${card.href}#episodes-heading` : card.href}
-                        data-watch-open
-                        data-watch-payload={JSON.stringify(watchPayload)}
-                        class="btn-nf-play inline-flex h-11 items-center gap-2 rounded-md px-5 text-[0.9rem] font-bold shadow-[0_8px_28px_rgba(0,0,0,0.45)] sm:h-12 sm:px-6 sm:text-[0.96rem]"
-                      >
-                        <Icon name="play" class="h-4 w-4" />
-                        {isSeries
-                          ? t(lang, 'watchChooseEpisode')
-                          : t(lang, 'watchOnChannels', { count: card.channelLabels.length })}
-                        <Icon name="chevron-down" class="h-4 w-4 opacity-70" />
-                      </a>
-                    ) : primary ? (
-                      <a
-                        href={primary.link.officialUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        data-stat-watch-type="work"
-                        data-stat-watch-id={card.workId}
-                        data-stat-channel={primary.link.channel}
-                        title={t(lang, 'watchButtonCaption', {
-                          channel: primary.link.channel,
-                          broadcaster: primary.link.broadcaster.toUpperCase(),
-                        })}
-                        class="btn-nf-play inline-flex h-11 items-center gap-2 rounded-md px-5 text-[0.9rem] font-bold shadow-[0_8px_28px_rgba(0,0,0,0.45)] sm:h-12 sm:px-6 sm:text-[0.96rem]"
-                      >
-                        <Icon name="play" class="h-4 w-4" />
-                        {watchButtonLabel(lang, primary.link.channel)}
-                        <Icon name="external" class="h-3.5 w-3.5 opacity-65" />
-                      </a>
-                    ) : null}
-                    <a
-                      href={card.href}
-                      class="btn-nf-info inline-flex h-11 items-center gap-2 rounded-md px-5 text-[0.9rem] font-semibold sm:h-12 sm:px-6 sm:text-[0.96rem]"
-                    >
-                      <Icon name="info" class="h-4 w-4" />
-                      {t(lang, 'details')}
-                    </a>
-                    {trailer && (
-                      <button
-                        type="button"
-                        class="inline-flex h-11 items-center gap-2 rounded-md border border-white/20 bg-black/45 px-4 text-[0.86rem] font-semibold text-white/90 backdrop-blur-sm transition-colors hover:border-white/45 hover:bg-black/65 hover:text-white sm:h-12 sm:text-[0.92rem]"
-                        data-trailer-open
-                        data-trailer-provider={trailer.provider}
-                        data-trailer-key={trailer.key}
-                        data-trailer-title={card.title}
-                      >
-                        <Icon name="play" class="h-3.5 w-3.5" />
-                        {t(lang, 'trailer')}
-                      </button>
+                    <h1 class="mt-3 max-w-[42rem] text-balance font-display text-[2.45rem] font-extrabold leading-[1.02] tracking-[-0.03em] text-white drop-shadow-[0_4px_24px_rgba(0,0,0,0.72)] sm:text-5xl lg:text-[4rem] xl:text-[4.5rem]">
+                      {card.title}
+                    </h1>
+
+                    {metaParts.length > 0 && (
+                      <div class="mt-4 flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-[0.84rem] font-medium text-white/80">
+                        {metaParts.map((part, partIndex) => (
+                          <>
+                            {partIndex > 0 && (
+                              <span class="h-1 w-1 rounded-full bg-white/40" aria-hidden="true"></span>
+                            )}
+                            {part.kind === 'channels' ? (
+                              <span class="inline-flex flex-wrap items-center gap-1">
+                                {part.channels.map((ch) => (
+                                  <span class="rounded border border-white/25 bg-black/45 px-1.5 py-0.5 text-[0.72rem] font-bold tracking-wide text-white">
+                                    {ch}
+                                  </span>
+                                ))}
+                                {part.extra > 0 && (
+                                  <span class="rounded border border-white/15 bg-black/45 px-1.5 py-0.5 text-[0.68rem] font-bold text-white/75">
+                                    +{part.extra}
+                                  </span>
+                                )}
+                              </span>
+                            ) : (
+                              <span>{part.text}</span>
+                            )}
+                          </>
+                        ))}
+                      </div>
                     )}
+
+                    <p class="mt-3.5 line-clamp-3 max-w-[36rem] text-[0.95rem] leading-relaxed text-white/82 drop-shadow-[0_2px_10px_rgba(0,0,0,0.65)] sm:text-[1.02rem]">
+                      {card.note || card.description}
+                    </p>
+
+                    <div class="mt-6 flex flex-wrap items-center gap-2.5 sm:gap-3">
+                      {needsWatchModal && watchPayload ? (
+                        <a
+                          href={isSeries ? `${card.href}#episodes-heading` : card.href}
+                          data-watch-open
+                          data-watch-payload={JSON.stringify(watchPayload)}
+                          class="btn-nf-play inline-flex h-11 items-center gap-2 rounded-md px-5 text-[0.9rem] font-bold shadow-[0_8px_28px_rgba(0,0,0,0.45)] sm:h-12 sm:px-6 sm:text-[0.96rem]"
+                        >
+                          <Icon name="play" class="h-4 w-4" />
+                          {isSeries
+                            ? t(lang, 'watchChooseEpisode')
+                            : t(lang, 'watchOnChannels', { count: card.channelLabels.length })}
+                          <Icon name="chevron-down" class="h-4 w-4 opacity-70" />
+                        </a>
+                      ) : primary ? (
+                        <a
+                          href={primary.link.officialUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          data-stat-watch-type="work"
+                          data-stat-watch-id={card.workId}
+                          data-stat-channel={primary.link.channel}
+                          title={t(lang, 'watchButtonCaption', {
+                            channel: primary.link.channel,
+                            broadcaster: primary.link.broadcaster.toUpperCase(),
+                          })}
+                          class="btn-nf-play inline-flex h-11 items-center gap-2 rounded-md px-5 text-[0.9rem] font-bold shadow-[0_8px_28px_rgba(0,0,0,0.45)] sm:h-12 sm:px-6 sm:text-[0.96rem]"
+                        >
+                          <Icon name="play" class="h-4 w-4" />
+                          {watchButtonLabel(lang, primary.link.channel)}
+                          <Icon name="external" class="h-3.5 w-3.5 opacity-65" />
+                        </a>
+                      ) : null}
+                      <a
+                        href={card.href}
+                        class="btn-nf-info inline-flex h-11 items-center gap-2 rounded-md px-5 text-[0.9rem] font-semibold sm:h-12 sm:px-6 sm:text-[0.96rem]"
+                      >
+                        <Icon name="info" class="h-4 w-4" />
+                        {t(lang, 'details')}
+                      </a>
+                      {trailer && (
+                        <button
+                          type="button"
+                          class="inline-flex h-11 items-center gap-2 rounded-md border border-white/20 bg-black/45 px-4 text-[0.86rem] font-semibold text-white/90 backdrop-blur-sm transition-colors hover:border-white/45 hover:bg-black/65 hover:text-white sm:h-12 sm:text-[0.92rem]"
+                          data-trailer-open
+                          data-trailer-provider={trailer.provider}
+                          data-trailer-key={trailer.key}
+                          data-trailer-title={card.title}
+                        >
+                          <Icon name="play" class="h-3.5 w-3.5" />
+                          {t(lang, 'trailer')}
+                        </button>
+                      )}
+                    </div>
                   </div>
                 </div>
-              </div>
-            </article>
-          );
-        })}
-
-        {multiple && (
-          <div class="pointer-events-none absolute inset-x-0 bottom-16 z-20 sm:bottom-24 lg:bottom-36">
-            <div class="mx-auto flex max-w-[1760px] items-center justify-end gap-2 px-4 sm:px-6 lg:px-12">
-              <span class="pointer-events-auto mr-1 font-mono text-[0.68rem] tracking-[0.12em] text-white/60" data-hero-counter aria-hidden="true">
-                {pad(1)} / {pad(slides.length)}
-              </span>
-              <button
-                type="button"
-                class="pointer-events-auto grid h-8 w-8 place-items-center rounded-full border border-white/20 bg-black/55 text-white/85 backdrop-blur-md transition-colors hover:border-white/60 hover:text-white"
-                data-hero-prev
-                aria-label={lang === 'de' ? 'Vorheriger Titel' : 'Previous featured title'}
-              >
-                <Icon name="chevron-left" class="h-4 w-4" />
-              </button>
-              <div class="pointer-events-auto flex items-center gap-1.5 px-1" role="tablist" aria-label={lang === 'de' ? 'Empfohlene Titel' : 'Featured titles'}>
-                {slides.map((_, index) => (
-                  <button
-                    type="button"
-                    class:list={['hero-dot', index === 0 && 'is-active']}
-                    data-hero-dot={index}
-                    role="tab"
-                    aria-selected={index === 0 ? 'true' : 'false'}
-                    aria-label={lang === 'de' ? `Titel ${index + 1}` : `Featured title ${index + 1}`}
-                  />
-                ))}
-              </div>
-              <button
-                type="button"
-                class="pointer-events-auto grid h-8 w-8 place-items-center rounded-full border border-white/20 bg-black/55 text-white/85 backdrop-blur-md transition-colors hover:border-white/60 hover:text-white"
-                data-hero-next
-                aria-label={lang === 'de' ? 'Nächster Titel' : 'Next featured title'}
-              >
-                <Icon name="chevron-right" class="h-4 w-4" />
-              </button>
-            </div>
-          </div>
-        )}
+              </article>
+            );
+          })}
+        </div>
       </div>
+
+      {multiple && (
+        <div class="pointer-events-none absolute inset-x-0 bottom-16 z-20 sm:bottom-24 lg:bottom-36">
+          <div class="mx-auto flex max-w-[1760px] items-center justify-end gap-2 px-4 sm:px-6 lg:px-12">
+            <span class="pointer-events-auto mr-1 font-mono text-[0.68rem] tracking-[0.12em] text-white/60" data-hero-counter aria-hidden="true">
+              {pad(1)} / {pad(slides.length)}
+            </span>
+            <button
+              type="button"
+              class="pointer-events-auto grid h-8 w-8 place-items-center rounded-full border border-white/20 bg-black/55 text-white/85 backdrop-blur-md transition-colors hover:border-white/60 hover:text-white"
+              data-hero-prev
+              aria-label={lang === 'de' ? 'Vorheriger Titel' : 'Previous featured title'}
+            >
+              <Icon name="chevron-left" class="h-4 w-4" />
+            </button>
+            <div class="pointer-events-auto flex items-center gap-1.5 px-1" role="tablist" aria-label={lang === 'de' ? 'Empfohlene Titel' : 'Featured titles'}>
+              {slides.map((_, index) => (
+                <button
+                  type="button"
+                  class:list={['hero-dot', index === 0 && 'is-active']}
+                  data-hero-dot={index}
+                  role="tab"
+                  aria-selected={index === 0 ? 'true' : 'false'}
+                  aria-label={lang === 'de' ? `Titel ${index + 1}` : `Featured title ${index + 1}`}
+                />
+              ))}
+            </div>
+            <button
+              type="button"
+              class="pointer-events-auto grid h-8 w-8 place-items-center rounded-full border border-white/20 bg-black/55 text-white/85 backdrop-blur-md transition-colors hover:border-white/60 hover:text-white"
+              data-hero-next
+              aria-label={lang === 'de' ? 'Nächster Titel' : 'Next featured title'}
+            >
+              <Icon name="chevron-right" class="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+      )}
     </section>
   )
 }
 
 <script>
+  import EmblaCarousel from 'embla-carousel';
+  import Autoplay from 'embla-carousel-autoplay';
+  import Fade from 'embla-carousel-fade';
+
   const pad = (value: number) => String(value).padStart(2, '0');
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   document.querySelectorAll<HTMLElement>('[data-hero]').forEach((hero) => {
+    const viewport = hero.querySelector<HTMLElement>('[data-hero-viewport]');
     const slides = Array.from(hero.querySelectorAll<HTMLElement>('[data-hero-slide]'));
-    if (slides.length < 2) return;
+    if (!viewport || slides.length < 2) return;
 
     const dots = Array.from(hero.querySelectorAll<HTMLButtonElement>('[data-hero-dot]'));
     const counter = hero.querySelector<HTMLElement>('[data-hero-counter]');
     const prev = hero.querySelector<HTMLButtonElement>('[data-hero-prev]');
     const next = hero.querySelector<HTMLButtonElement>('[data-hero-next]');
     const interval = Number(hero.dataset.heroInterval ?? 8000);
-    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     hero.style.setProperty('--hero-duration', `${interval}ms`);
 
-    let current = 0;
-    let timer: number | undefined;
-    let paused = false;
+    const autoplay = Autoplay({
+      delay: interval,
+      playOnInit: !reduceMotion,
+      stopOnInteraction: false,
+      stopOnMouseEnter: true,
+      stopOnFocusIn: true,
+      rootNode: () => hero,
+    });
 
-    const setPaused = (value: boolean) => {
-      paused = value;
-      hero.dataset.paused = value || reduceMotion ? 'true' : 'false';
-    };
+    const embla = EmblaCarousel(
+      viewport,
+      {
+        loop: true,
+        duration: reduceMotion ? 1 : 28,
+        containScroll: false,
+      },
+      [Fade(), autoplay],
+    );
 
-    const setSlide = (index: number) => {
-      current = (index + slides.length) % slides.length;
+    const syncUi = () => {
+      const current = embla.selectedScrollSnap();
       slides.forEach((slide, i) => {
         const active = i === current;
         slide.dataset.active = active ? 'true' : 'false';
@@ -291,75 +309,50 @@ const pad = (value: number) => String(value).padStart(2, '0');
       if (counter) counter.textContent = `${pad(current + 1)} / ${pad(slides.length)}`;
     };
 
-    const stop = () => {
-      if (timer !== undefined) {
-        window.clearInterval(timer);
-        timer = undefined;
-      }
+    const setPaused = (paused: boolean) => {
+      hero.dataset.paused = paused || reduceMotion ? 'true' : 'false';
     };
 
-    const start = () => {
-      stop();
-      if (reduceMotion || paused || document.hidden) return;
-      timer = window.setInterval(() => setSlide(current + 1), interval);
-    };
+    embla.on('select', syncUi);
+    embla.on('reInit', syncUi);
+    embla.on('autoplay:timerset', () => setPaused(false));
+    embla.on('autoplay:timerstopped', () => setPaused(true));
+    embla.on('autoplay:stop', () => setPaused(true));
 
-    const go = (index: number) => {
-      setSlide(index);
-      start();
-    };
+    prev?.addEventListener('click', () => {
+      embla.scrollPrev();
+      if (!reduceMotion) autoplay.reset();
+    });
+    next?.addEventListener('click', () => {
+      embla.scrollNext();
+      if (!reduceMotion) autoplay.reset();
+    });
+    dots.forEach((dot, i) => {
+      dot.addEventListener('click', () => {
+        embla.scrollTo(i);
+        if (!reduceMotion) autoplay.reset();
+      });
+    });
 
-    prev?.addEventListener('click', () => go(current - 1));
-    next?.addEventListener('click', () => go(current + 1));
-    dots.forEach((dot, i) => dot.addEventListener('click', () => go(i)));
-
-    hero.addEventListener('mouseenter', () => {
-      setPaused(true);
-      stop();
-    });
-    hero.addEventListener('mouseleave', () => {
-      setPaused(false);
-      start();
-    });
-    hero.addEventListener('focusin', () => {
-      setPaused(true);
-      stop();
-    });
-    hero.addEventListener('focusout', (event) => {
-      if (hero.contains(event.relatedTarget as Node | null)) return;
-      setPaused(false);
-      start();
-    });
     hero.addEventListener('keydown', (event) => {
       if (event.key === 'ArrowLeft') {
         event.preventDefault();
-        go(current - 1);
+        embla.scrollPrev();
+        if (!reduceMotion) autoplay.reset();
       } else if (event.key === 'ArrowRight') {
         event.preventDefault();
-        go(current + 1);
+        embla.scrollNext();
+        if (!reduceMotion) autoplay.reset();
       }
     });
 
-    let touchStartX: number | null = null;
-    hero.addEventListener('touchstart', (event) => {
-      if (event.touches.length !== 1) return;
-      const target = event.target as HTMLElement | null;
-      touchStartX = target?.closest('a, button') ? null : event.touches[0].clientX;
-    }, { passive: true });
-    hero.addEventListener('touchend', (event) => {
-      if (touchStartX === null || event.changedTouches.length !== 1) return;
-      const delta = event.changedTouches[0].clientX - touchStartX;
-      touchStartX = null;
-      if (Math.abs(delta) > 48) go(delta < 0 ? current + 1 : current - 1);
-    }, { passive: true });
-
     document.addEventListener('visibilitychange', () => {
-      if (document.hidden) stop();
-      else start();
+      if (reduceMotion) return;
+      if (document.hidden) autoplay.stop();
+      else autoplay.play();
     });
 
-    setPaused(false);
-    setSlide(0);
-    start();
+    setPaused(reduceMotion);
+    syncUi();
   });
 </script>
