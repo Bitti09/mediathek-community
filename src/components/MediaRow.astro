@@ -16,75 +16,77 @@ const showArrows = row.cards.length > 2;
 const isRanked = row.layout === 'ranked';
 ---
 
-<section class="group/row relative py-3 sm:py-4" data-row aria-labelledby={headingId}>
-  <div class="mx-auto flex max-w-[1760px] items-baseline justify-between gap-4 px-4 sm:px-6 lg:px-12">
-    <div class="flex min-w-0 items-baseline gap-2.5">
-      {row.href ? (
-        <a href={row.href} class="group/title inline-flex min-w-0 items-baseline gap-2">
+<section class="group/row relative py-3.5 sm:py-4" data-row aria-labelledby={headingId}>
+  <div class="mx-auto max-w-[1760px]">
+    <div class="flex items-baseline justify-between gap-4 px-4 sm:px-6 lg:px-12">
+      <div class="flex min-w-0 items-baseline gap-2.5">
+        {row.href ? (
+          <a href={row.href} class="group/title inline-flex min-w-0 items-baseline gap-2">
+            <h2
+              id={headingId}
+              class="truncate font-display text-[1.15rem] font-bold tracking-[-0.015em] text-[#e5e5e5] transition-colors duration-200 group-hover/title:text-white sm:text-[1.35rem]"
+            >
+              {row.title}
+            </h2>
+            <span class="inline-flex shrink-0 items-center gap-0.5 text-[0.74rem] font-semibold text-primary opacity-80 transition-all duration-200 group-hover/title:translate-x-0.5 group-hover/title:opacity-100 sm:opacity-0 sm:group-hover/row:opacity-100 sm:group-hover/title:opacity-100">
+              <span>{t(lang, 'rowViewAll')}</span>
+              <Icon name="chevron-right" class="h-3.5 w-3.5" />
+            </span>
+          </a>
+        ) : (
           <h2
             id={headingId}
-            class="truncate font-display text-[1.15rem] font-bold tracking-[-0.015em] text-[#e5e5e5] transition-colors group-hover/title:text-white sm:text-[1.35rem]"
+            class="truncate font-display text-[1.15rem] font-bold tracking-[-0.015em] text-[#e5e5e5] sm:text-[1.35rem]"
           >
             {row.title}
           </h2>
-          <span class="inline-flex shrink-0 items-center gap-0.5 text-[0.74rem] font-semibold text-primary opacity-80 transition-all duration-200 group-hover/title:translate-x-0.5 group-hover/title:opacity-100 sm:opacity-0 sm:group-hover/row:opacity-100 sm:group-hover/title:opacity-100">
-            <span>{t(lang, 'rowViewAll')}</span>
-            <Icon name="chevron-right" class="h-3.5 w-3.5" />
-          </span>
-        </a>
-      ) : (
-        <h2
-          id={headingId}
-          class="truncate font-display text-[1.15rem] font-bold tracking-[-0.015em] text-[#e5e5e5] sm:text-[1.35rem]"
+        )}
+      </div>
+
+      {/* Netflix-style subtle row page indicators (updated by site.ts) */}
+      <div class="hidden items-center gap-1 md:flex" data-row-pages aria-hidden="true"></div>
+    </div>
+
+    <div class="relative mt-2.5">
+      {showArrows && (
+        <button
+          type="button"
+          data-row-prev
+          class="row-paddle absolute inset-y-0 left-0 z-20 hidden w-11 items-center justify-center bg-gradient-to-r from-[#141414]/92 via-[#141414]/65 to-transparent text-white hover:from-black/95 md:flex lg:w-12"
+          aria-label={lang === 'de' ? 'Weiter scrollen (zurück)' : 'Scroll back'}
         >
-          {row.title}
-        </h2>
+          <Icon name="chevron-left" class="h-7 w-7 drop-shadow-[0_2px_8px_rgba(0,0,0,0.85)]" />
+        </button>
+      )}
+
+      <div
+        class:list={[
+          'hide-scrollbar media-row-scroll flex overflow-x-auto px-4 py-1.5 sm:px-6 lg:px-12',
+          isRanked ? 'gap-4 sm:gap-5' : 'gap-2.5 sm:gap-3',
+        ]}
+        data-row-scroller
+      >
+        {row.cards.map((card, index) => (
+          <MediaCard
+            card={card}
+            lang={lang}
+            layout={row.layout}
+            rank={isRanked ? index + 1 : undefined}
+          />
+        ))}
+        <span class="w-4 shrink-0" aria-hidden="true"></span>
+      </div>
+
+      {showArrows && (
+        <button
+          type="button"
+          data-row-next
+          class="row-paddle absolute inset-y-0 right-0 z-20 hidden w-11 items-center justify-center bg-gradient-to-l from-[#141414]/92 via-[#141414]/65 to-transparent text-white hover:from-black/95 md:flex lg:w-12"
+          aria-label={lang === 'de' ? 'Weiter scrollen' : 'Scroll forward'}
+        >
+          <Icon name="chevron-right" class="h-7 w-7 drop-shadow-[0_2px_8px_rgba(0,0,0,0.85)]" />
+        </button>
       )}
     </div>
-
-    {/* Netflix-style subtle row page indicators (updated by site.ts) */}
-    <div class="hidden items-center gap-1 md:flex" data-row-pages aria-hidden="true"></div>
-  </div>
-
-  <div class="relative mt-2.5">
-    {showArrows && (
-      <button
-        type="button"
-        data-row-prev
-        class="row-paddle absolute inset-y-0 left-0 z-20 hidden w-11 items-center justify-center bg-gradient-to-r from-[#141414]/92 via-[#141414]/65 to-transparent text-white hover:from-black/95 md:flex lg:w-12"
-        aria-label={lang === 'de' ? 'Weiter scrollen (zurück)' : 'Scroll back'}
-      >
-        <Icon name="chevron-left" class="h-7 w-7 drop-shadow-[0_2px_8px_rgba(0,0,0,0.85)]" />
-      </button>
-    )}
-
-    <div
-      class:list={[
-        'hide-scrollbar media-row-scroll flex overflow-x-auto px-4 pb-1 sm:px-6 lg:px-12',
-        isRanked ? 'gap-4 sm:gap-5' : 'gap-2 sm:gap-2.5',
-      ]}
-      data-row-scroller
-    >
-      {row.cards.map((card, index) => (
-        <MediaCard
-          card={card}
-          lang={lang}
-          layout={row.layout}
-          rank={isRanked ? index + 1 : undefined}
-        />
-      ))}
-      <span class="w-4 shrink-0" aria-hidden="true"></span>
-    </div>
-
-    {showArrows && (
-      <button
-        type="button"
-        data-row-next
-        class="row-paddle absolute inset-y-0 right-0 z-20 hidden w-11 items-center justify-center bg-gradient-to-l from-[#141414]/92 via-[#141414]/65 to-transparent text-white hover:from-black/95 md:flex lg:w-12"
-        aria-label={lang === 'de' ? 'Weiter scrollen' : 'Scroll forward'}
-      >
-        <Icon name="chevron-right" class="h-7 w-7 drop-shadow-[0_2px_8px_rgba(0,0,0,0.85)]" />
-      </button>
-    )}
   </div>
 </section>

@@ -11,11 +11,16 @@ interface Props {
   eyebrow: string;
   description: string;
   active: 'about' | 'imprint' | 'privacy';
+  noindex?: boolean;
 }
 
-const { lang, title, eyebrow, description, active } = Astro.props;
+const { lang, title, eyebrow, description, active, noindex = false } = Astro.props;
 const viewer = viewerFromRequest(lang, Astro.request);
 const altHref = alternateLangPath(Astro.url.pathname, otherLang(lang));
+
+if (noindex) {
+  Astro.response.headers.set('X-Robots-Tag', 'noindex, nofollow, noarchive');
+}
 ---
 
 <BaseLayout
@@ -26,6 +31,7 @@ const altHref = alternateLangPath(Astro.url.pathname, otherLang(lang));
   active={active}
   country={viewer.country}
   countrySource={viewer.countrySource}
+  noindex={noindex}
 >
   <header class="relative overflow-hidden border-b border-white/[0.08] bg-[#141414]">
     <div class="pointer-events-none absolute inset-0 bg-[radial-gradient(65%_120%_at_18%_0%,rgba(229,9,20,0.12),transparent_60%)]"></div>

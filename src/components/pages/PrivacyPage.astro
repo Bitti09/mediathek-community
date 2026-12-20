@@ -1,19 +1,26 @@
 ---
+import { env as cfEnv } from 'cloudflare:workers';
 import type { Lang } from '../../lib/types';
 import InfoShell from '../InfoShell.astro';
+import ObfuscatedText from '../ObfuscatedText.astro';
 import { t } from '../../lib/i18n';
 
 interface Props {
   lang: Lang;
 }
 
+function readConfig(key: string): string {
+  const fromRuntime = (cfEnv as Record<string, unknown> | undefined)?.[key];
+  if (typeof fromRuntime === 'string' && fromRuntime.trim()) return fromRuntime.trim();
+  const fromBuild = (import.meta.env as Record<string, unknown>)[key];
+  return typeof fromBuild === 'string' ? fromBuild.trim() : '';
+}
+
 const { lang } = Astro.props;
 const de = lang === 'de';
-const operator = (import.meta.env.PUBLIC_OPERATOR_NAME as string | undefined)?.trim();
-const address = (import.meta.env.PUBLIC_OPERATOR_ADDRESS as string | undefined)?.trim();
-const email = (import.meta.env.PUBLIC_CONTACT_EMAIL as string | undefined)?.trim() || 'kontakt@mediathek.community';
-const missing = !operator || !address;
-const emailHref = `mailto:${email}`;
+const operator = readConfig('PUBLIC_OPERATOR_NAME') || (de ? '[Name folgt]' : '[Name pending]');
+const address = readConfig('PUBLIC_OPERATOR_ADDRESS') || (de ? '[Zustelladresse folgt]' : '[Delivery address pending]');
+const email = readConfig('PUBLIC_CONTACT_EMAIL') || 'kontakt@mediathek.community';
 ---
 
 <InfoShell
@@ -22,17 +29,8 @@ const emailHref = `mailto:${email}`;
   eyebrow={de ? 'Rechtliches' : 'Legal'}
   description={t(lang, 'privacyTitle')}
   active="privacy"
+  noindex={true}
 >
-  {
-    missing && (
-      <p class="mb-6 rounded-xl border border-warning/35 bg-warning/10 px-4 py-3 text-[0.8rem] leading-relaxed !text-warning">
-        {de
-          ? 'Hinweis: Diese Datenschutzerklärung ist noch eine Vorlage. Ergänze Verantwortlichen und Anschrift in der .env und prüfe den Text, bevor du die Seite veröffentlichst.'
-          : 'Note: this privacy notice is a template. Add the controller and address in your .env and review the text before publishing.'}
-      </p>
-    )
-  }
-
   {
     de ? (
       <>
@@ -44,11 +42,11 @@ const emailHref = `mailto:${email}`;
 
         <h2>Verantwortlicher</h2>
         <p>
-          {operator || '[Name ergänzen]'}
+          <ObfuscatedText value={operator} />
           <br />
-          <span class="whitespace-pre-line">{address || '[c/o Zustellservice, Straße, PLZ Ort ergänzen]'}</span>
+          <ObfuscatedText value={address} kind="multiline" />
           <br />
-          E-Mail: <a href={emailHref}>{email}</a>
+          E-Mail: <ObfuscatedText value={email} kind="email" />
         </p>
 
         <h2>Hosting und Auslieferung über Cloudflare</h2>
@@ -113,7 +111,7 @@ const emailHref = `mailto:${email}`;
         <p>
           Du hast das Recht auf Auskunft, Berichtigung, Löschung, Einschränkung der Verarbeitung, Datenübertragbarkeit
           und Widerspruch gegen die Verarbeitung deiner personenbezogenen Daten. Außerdem kannst du dich bei einer
-          Datenschutzaufsichtsbehörde beschweren. Für Anfragen schreib uns an <a href={emailHref}>{email}</a>.
+          Datenschutzaufsichtsbehörde beschweren. Für Anfragen schreib uns an <ObfuscatedText value={email} kind="email" />.
         </p>
 
         <h2>Stand und Hinweis</h2>
@@ -132,11 +130,11 @@ const emailHref = `mailto:${email}`;
 
         <h2>Controller</h2>
         <p>
-          {operator || '[Add name]'}
+          <ObfuscatedText value={operator} />
           <br />
-          <span class="whitespace-pre-line">{address || '[c/o mail forwarding service, street, postcode, city]'}</span>
+          <ObfuscatedText value={address} kind="multiline" />
           <br />
-          Email: <a href={emailHref}>{email}</a>
+          Email: <ObfuscatedText value={email} kind="email" />
         </p>
 
         <h2>Hosting and delivery via Cloudflare</h2>
@@ -197,7 +195,7 @@ const emailHref = `mailto:${email}`;
         <p>
           You have the right to information, rectification, erasure, restriction of processing, data portability and to
           object to the processing of your personal data. You may also lodge a complaint with a data protection
-          supervisory authority. For requests, contact <a href={emailHref}>{email}</a>.
+          supervisory authority. For requests, contact <ObfuscatedText value={email} kind="email" />.
         </p>
 
         <h2>Status and note</h2>

@@ -251,6 +251,28 @@
     pointer-events: auto;
   }
 
+  /* Smooth GPU-composited card hover motion */
+  .media-card-tile {
+    transform: translate3d(0, 0, 0) scale(1);
+    transition:
+      transform 320ms cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 320ms cubic-bezier(0.22, 1, 0.36, 1),
+      border-color 220ms ease;
+    will-change: transform;
+  }
+  .group:hover .media-card-tile {
+    transform: translate3d(0, -3px, 0) scale(1.022);
+    box-shadow: 0 20px 38px -18px rgba(0, 0, 0, 0.95);
+  }
+  .media-card-img {
+    transform: translate3d(0, 0, 0) scale(1);
+    transition: transform 520ms cubic-bezier(0.22, 1, 0.36, 1);
+    will-change: transform;
+  }
+  .group:hover .media-card-img {
+    transform: translate3d(0, 0, 0) scale(1.055);
+  }
+
   /* Ranked / Leaving Soon Netflix-style outlined numeral */
   .rank-numeral {
     font-family: var(--font-display);
@@ -261,9 +283,11 @@
     -webkit-text-stroke: 2.5px rgba(255, 255, 255, 0.36);
     text-shadow: 0 10px 28px rgba(0, 0, 0, 0.75);
     user-select: none;
+    transition: -webkit-text-stroke-color 260ms ease, transform 320ms cubic-bezier(0.22, 1, 0.36, 1);
   }
   .group:hover .rank-numeral {
-    -webkit-text-stroke-color: rgba(229, 9, 20, 0.75);
+    -webkit-text-stroke-color: rgba(229, 9, 20, 0.8);
+    transform: translate3d(-2px, -2px, 0);
   }
 
   /* Netflix-style primary white CTA & dark secondary CTA */
@@ -295,20 +319,27 @@
     z-index: 60;
     pointer-events: none;
     opacity: 0;
-    transform: scale(0.92);
+    transform: translate3d(0, 8px, 0) scale(0.88);
     transform-origin: center top;
-    transition: opacity 170ms cubic-bezier(0.22, 1, 0.36, 1), transform 190ms cubic-bezier(0.22, 1, 0.36, 1);
+    transition:
+      opacity 220ms cubic-bezier(0.22, 1, 0.36, 1),
+      transform 280ms cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 280ms cubic-bezier(0.22, 1, 0.36, 1);
     will-change: transform, opacity;
   }
   .card-preview-portal[data-open="true"] {
     pointer-events: auto;
     opacity: 1;
-    transform: scale(1);
+    transform: translate3d(0, 0, 0) scale(1);
   }
   @media (hover: none), (pointer: coarse), (max-width: 767px) {
     .card-preview-portal {
       display: none !important;
     }
+  }
+
+  .obf-d {
+    display: none !important;
   }
 
   .legal-prose h2 {

@@ -1,0 +1,65 @@
+---
+interface Props {
+  value: string;
+  kind?: 'text' | 'multiline' | 'email';
+  strong?: boolean;
+  class?: string;
+}
+
+const { value, kind = 'text', strong = false, class: className = '' } = Astro.props;
+
+// Encode UTF-8 bytes with a small per-value rotating XOR key -> Base64 so no
+// plaintext name, street address, or email appears in raw HTML attributes.
+const seed = (value.length * 31 + (value.charCodeAt(0) || 17) * 7) % 197 + 29;
+const bytes = new TextEncoder().encode(value);
+const encodedBytes = new Uint8Array(bytes.length);
+for (let i = 0; i < bytes.length; i += 1) {
+  encodedBytes[i] = bytes[i] ^ ((seed + i * 13) & 0xff);
+}
+let binary = '';
+for (const b of encodedBytes) binary += String.fromCharCode(b);
+const payload = btoa(binary);
+
+// No-JS fallback: convert characters to hex HTML entities interleaved with
+// CSS-hidden decoy spans (`display:none`) so raw HTML scrapers get gibberish
+// while browsers without JS still render the legally required text cleanly.
+const DECOYS = ['qz', '9x', 'm4', 'kv', '7p', 'w2', 'jr', '5n'];
+
+function toEntities(text: string): string {
+  let out = '';
+  for (const ch of text) {
+    const code = ch.codePointAt(0);
+    if (code !== undefined) out += `&#x${code.toString(16)};`;
+  }
+  return out;
+}
+
+function buildNoscriptHtml(text: string): string {
+  const lines = kind === 'multiline' ? text.split(/\r?\n/) : [text];
+  return lines
+    .map((line, lineIdx) => {
+      const chars = Array.from(line);
+      let html = '';
+      for (let i = 0; i < chars.length; i += 2) {
+        html += toEntities(chars.slice(i, i + 2).join(''));
+        if (i + 2 < chars.length) {
+          const decoy = DECOYS[(seed + lineIdx * 5 + i) % DECOYS.length];
+          html += `<span class="obf-d" aria-hidden="true">${decoy}</span>`;
+        }
+      }
+      return html;
+    })
+    .join('<br />');
+}
+
+const noscriptHtml = buildNoscriptHtml(value);
+---
+
+<span
+  class:list={[strong && 'font-semibold text-white', className]}
+  data-obf={payload}
+  data-obf-k={String(seed)}
+  data-obf-kind={kind}
+>
+  <noscript set:html={noscriptHtml} />
+</span>

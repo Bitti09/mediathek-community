@@ -443,6 +443,7 @@ if (portal && previewLabelsEl) {
   const labels: PreviewLabels = JSON.parse(previewLabelsEl.textContent || '{}');
   let hoverTimer: number | undefined;
   let closeTimer: number | undefined;
+  let openRaf = 0;
   let activeCard: HTMLElement | null = null;
   let activeWatchPayload: WatchPayload | null = null;
 
@@ -454,6 +455,10 @@ if (portal && previewLabelsEl) {
     if (closeTimer !== undefined) {
       window.clearTimeout(closeTimer);
       closeTimer = undefined;
+    }
+    if (openRaf) {
+      window.cancelAnimationFrame(openRaf);
+      openRaf = 0;
     }
   };
 
@@ -653,17 +658,28 @@ if (portal && previewLabelsEl) {
     const rect = anchor.getBoundingClientRect();
     if (rect.width === 0 || rect.height === 0) return;
 
+    if (openRaf) window.cancelAnimationFrame(openRaf);
+
+    // Position the closed state over the card first without transition so the
+    // bloom animation always starts smoothly from the exact hovered tile.
+    portal.style.transition = 'none';
+    portal.dataset.open = 'false';
+
     renderPortal(data);
 
     const portalWidth = Math.min(352, window.innerWidth - 32);
     portal.style.width = `${portalWidth}px`;
 
     const margin = 16;
-    let left = rect.left + rect.width / 2 - portalWidth / 2;
-    left = Math.max(margin, Math.min(left, window.innerWidth - portalWidth - margin));
+    const idealLeft = rect.left + rect.width / 2 - portalWidth / 2;
+    const left = Math.max(margin, Math.min(idealLeft, window.innerWidth - portalWidth - margin));
+
+    // Align transform-origin horizontally with the hovered card center so edge cards bloom smoothly inward
+    const originX = Math.max(12, Math.min(88, Math.round(((rect.left + rect.width / 2 - left) / portalWidth) * 100)));
+    portal.style.transformOrigin = `${originX}% 18%`;
 
     const portalHeight = portal.offsetHeight || 340;
-    const minTop = 72;
+    const minTop = 76;
     let top = rect.top - 22;
     if (top + portalHeight > window.innerHeight - margin) {
       top = window.innerHeight - portalHeight - margin;
@@ -672,8 +688,15 @@ if (portal && previewLabelsEl) {
 
     portal.style.left = `${Math.round(left)}px`;
     portal.style.top = `${Math.round(top)}px`;
+
+    // Force layout flush at the closed state, then re-enable CSS transitions and bloom open
+    void portal.offsetHeight;
+    portal.style.transition = '';
     activeCard = card;
-    portal.dataset.open = 'true';
+    openRaf = window.requestAnimationFrame(() => {
+      openRaf = 0;
+      if (activeCard === card) portal.dataset.open = 'true';
+    });
   };
 
   document.querySelectorAll<HTMLElement>('[data-media-card]').forEach((card) => {
@@ -888,4 +911,39 @@ document.addEventListener('click', (event) => {
     channel,
     lang,
   });
+});
+
+// ---------------------------------------------------------------------------
+// Bot-obfuscated legal contact details (<ObfuscatedText />)
+// ---------------------------------------------------------------------------
+document.querySelectorAll<HTMLElement>('[data-obf]').forEach((el) => {
+  const payload = el.dataset.obf;
+  const seed = Number(el.dataset.obfK ?? 0);
+  const kind = el.dataset.obfKind || 'text';
+  if (!payload || !Number.isFinite(seed)) return;
+  try {
+    const raw = atob(payload);
+    const bytes = new Uint8Array(raw.length);
+    for (let i = 0; i < raw.length; i += 1) {
+      bytes[i] = raw.charCodeAt(i) ^ ((seed + i * 13) & 0xff);
+    }
+    const text = new TextDecoder().decode(bytes);
+    el.textContent = '';
+    if (kind === 'email') {
+      const a = document.createElement('a');
+      a.href = `mailto:${text}`;
+      a.textContent = text;
+      el.appendChild(a);
+    } else if (kind === 'multiline') {
+      const lines = text.split(/\r?\n/);
+      lines.forEach((line, idx) => {
+        if (idx > 0) el.appendChild(document.createElement('br'));
+        el.appendChild(document.createTextNode(line));
+      });
+    } else {
+      el.textContent = text;
+    }
+  } catch {
+    // Keep noscript fallback untouched if decoding fails.
+  }
 });

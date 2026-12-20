@@ -106,7 +106,7 @@ const previewPayload = {
   <a
     href={card.href}
     class:list={[
-      'media-card-art relative block w-full overflow-hidden rounded-md ring-1 ring-white/[0.08] shadow-[0_12px_30px_-16px_rgba(0,0,0,0.95)] transition duration-200 group-hover:ring-white/35 focus-visible:ring-2 focus-visible:ring-white',
+      'media-card-tile media-card-art relative block w-full overflow-hidden rounded-md ring-1 ring-white/[0.08] shadow-[0_12px_30px_-16px_rgba(0,0,0,0.95)] group-hover:ring-white/35 focus-visible:ring-2 focus-visible:ring-white',
       aspectClass,
       isRanked && 'min-w-0 flex-1',
     ]}
@@ -122,7 +122,7 @@ const previewPayload = {
         height={isPoster ? '513' : '360'}
         loading="lazy"
         decoding="async"
-        class="h-full w-full object-cover object-center transition duration-500 ease-out group-hover:scale-[1.04]"
+        class="media-card-img h-full w-full object-cover object-center"
       />
     ) : (
       <div class="flex h-full w-full items-center justify-center">
