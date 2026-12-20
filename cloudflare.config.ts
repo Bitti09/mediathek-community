@@ -1,5 +1,8 @@
 import { bindings, defineConfig, triggers } from 'cf/config';
 
+const statsDbId = process.env.D1_STATS_ID?.trim();
+const backupDbId = process.env.D1_STATS_BACKUP_ID?.trim();
+
 export default defineConfig({
   worker: {
     name: 'mediathek-community',
@@ -10,10 +13,12 @@ export default defineConfig({
     env: {
       STATS_DB: bindings.d1({
         name: 'mediathek-stats',
+        ...(statsDbId ? { id: statsDbId } : {}),
         jurisdiction: 'eu',
       }),
       STATS_DB_BACKUP: bindings.d1({
         name: 'mediathek-stats-backup',
+        ...(backupDbId ? { id: backupDbId } : {}),
         jurisdiction: 'eu',
       }),
     },

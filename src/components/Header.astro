@@ -18,6 +18,7 @@ interface Props {
 
 const { lang, altHref, active = null, overlay = false } = Astro.props;
 const other = lang === 'de' ? 'EN' : 'DE';
+const showDemoBanner = import.meta.env.PUBLIC_HIDE_DEMO_NOTE !== 'true';
 
 const navItems: { key: ActiveNav; label: string; href: string }[] = [
   { key: 'home', label: t(lang, 'navHome'), href: homePath(lang) },
@@ -41,6 +42,19 @@ const navItems: { key: ActiveNav; label: string; href: string }[] = [
   data-overlay={overlay ? 'true' : 'false'}
   data-scrolled="false"
 >
+  {showDemoBanner && (
+    <div
+      role="status"
+      class="border-b border-warning/35 bg-[#241a06]/95 px-3.5 py-2 text-center text-[0.76rem] font-medium leading-snug text-[#fde68a] backdrop-blur-md sm:px-6 lg:px-12"
+    >
+      <div class="mx-auto flex max-w-[1760px] flex-wrap items-center justify-center gap-x-2 gap-y-1">
+        <span class="rounded bg-warning px-1.5 py-0.5 text-[0.62rem] font-extrabold uppercase tracking-[0.12em] text-[#141414]">
+          {t(lang, 'demoBannerTag')}
+        </span>
+        <span>{t(lang, 'footerDemo')}</span>
+      </div>
+    </div>
+  )}
   <div class="mx-auto flex h-14 max-w-[1760px] items-center gap-2 px-3.5 sm:h-16 sm:gap-4 sm:px-6 lg:px-12">
     <a href={homePath(lang)} class="group flex min-w-0 shrink-0 items-center gap-2 sm:gap-2.5" aria-label="Mediathek.community">
       <span class="grid h-7 w-7 shrink-0 place-items-center rounded bg-primary text-white shadow-[0_6px_20px_-6px_rgba(229,9,20,0.85)] transition-transform duration-200 group-hover:scale-105 sm:h-8 sm:w-8">
