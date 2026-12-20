@@ -17,8 +17,8 @@ export const SECTION_META: Record<SectionKey, SectionMeta> = {
     slug: { de: 'filme', en: 'movies' },
     title: { de: 'Filme', en: 'Movies' },
     blurb: {
-      de: 'Filme, Dokumentationen und Konzertmitschnitte aus den Mediatheken.',
-      en: 'Films, documentaries and concert recordings from the media libraries.',
+      de: 'Spielfilme und Klassiker aus den öffentlich-rechtlichen Mediatheken.',
+      en: 'Feature films and classics from Europe’s public-service media libraries.',
     },
   },
   series: {
@@ -64,15 +64,16 @@ export function sectionFromSlug(lang: Lang, slug: string): SectionKey | undefine
 }
 
 export function sectionMatches(key: SectionKey, work: Pick<Work, 'kind' | 'themes'>): boolean {
+  const themes = work.themes ?? [];
   switch (key) {
     case 'movies':
-      return work.kind === 'movie';
+      return work.kind === 'movie' && !themes.includes('documentary') && !themes.includes('music');
     case 'series':
-      return work.kind === 'series';
+      return work.kind === 'series' && !themes.includes('documentary') && !themes.includes('music');
     case 'music':
     case 'documentary':
     case 'culture':
-      return work.themes.includes(key);
+      return themes.includes(key);
   }
 }
 

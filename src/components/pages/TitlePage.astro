@@ -1,5 +1,5 @@
 ---
-import type { Lang, Theme, Work } from '../../lib/types';
+import type { Lang, Work } from '../../lib/types';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import AvailabilityBox from '../AvailabilityBox.astro';
 import Icon from '../Icon.astro';
@@ -51,7 +51,14 @@ const description = work ? localized(work.description, lang) : '';
 const backdrop = work ? imageSource(work.images?.backdropPath, 'backdrop', '100vw') : null;
 const poster = work ? imageSource(work.images?.posterPath, 'poster', '320px') : null;
 const trailer = work?.trailer?.provider === 'youtube' ? work.trailer : undefined;
-const primarySection: SectionKey = (work?.themes?.[0] as Theme | undefined) ?? (work?.kind === 'series' ? 'series' : 'movies');
+const primarySection: SectionKey =
+  work?.themes?.includes('music')
+    ? 'music'
+    : work?.themes?.includes('documentary')
+      ? 'documentary'
+      : work?.kind === 'series'
+        ? 'series'
+        : 'movies';
 
 const episodes = work?.kind === 'series'
   ? getSeriesEpisodes(catalog, work.id).map((episode) => {
