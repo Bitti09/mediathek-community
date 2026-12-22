@@ -4,8 +4,8 @@
  *
  * Idempotent: every migration is written to run repeatedly (IF NOT EXISTS),
  * so re-running is safe. The schema is the source of truth for the catalog —
- * content enters through the admin editor or the intake bot, never a YAML
- * import (the bundled YAML is local-dev fallback data only).
+ * content enters through the admin editor or the intake bot, never an import
+ * step from the repository.
  *
  * Usage:
  *   BUNNY_DATABASE_URL=… BUNNY_DATABASE_AUTH_TOKEN=… node scripts/db-migrate.mjs

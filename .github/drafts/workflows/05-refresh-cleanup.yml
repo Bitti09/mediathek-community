@@ -1,6 +1,7 @@
 # DRAFT — optional automation. Manual-first is the default: leave
-# ENABLE_SCHEDULED_REFRESH unset until refresh.mjs/cleanup.mjs are implemented,
-# tested and you actually want a daily check.
+# ENABLE_SCHEDULED_REFRESH unset until you actually want a daily check.
+# The scripts write availability facts into the bunny.net Database (CAS-guarded)
+# and report; there are no PRs and nothing is deleted that is not provably ended.
 name: Optional refresh and cleanup
 
 on:
@@ -10,7 +11,7 @@ on:
   workflow_dispatch:
     inputs:
       broadcaster:
-        description: "Broadcaster key (ard, zdf, arte, orf, srf) or 'all'"
+        description: "Broadcaster key or 'all'"
         required: true
         default: all
       dry_run:
@@ -36,9 +37,6 @@ jobs:
     steps:
       - name: Checkout default branch
         uses: actions/checkout@v5 # TODO: pin SHA
-        with:
-          ref: ${{ github.event.repository.default_branch }}
-          fetch-depth: 0
 
       - name: Set up pnpm
         uses: pnpm/action-setup@v4 # TODO: pin SHA
@@ -54,35 +52,34 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Mint bot token
-        id: bot-token
-        uses: actions/create-github-app-token@v2 # TODO: pin SHA
-        with:
-          app-id: ${{ vars.BOT_APP_ID }}
-          private-key: ${{ secrets.BOT_APP_PRIVATE_KEY }}
-
       - name: Refresh availability (per broadcaster)
         env:
-          GITHUB_TOKEN: ${{ steps.bot-token.outputs.token }}
-          REPOSITORY: ${{ github.repository }}
-          BROADCASTER: ${{ inputs.broadcaster || 'all' }}
-          DRY_RUN: ${{ inputs.dry_run == true && '1' || '0' }}
-        run: node scripts/github/refresh.mjs
+          BUNNY_DATABASE_URL: ${{ secrets.BUNNY_DATABASE_URL }}
+          BUNNY_DATABASE_AUTH_TOKEN: ${{ secrets.BUNNY_DATABASE_AUTH_TOKEN }}
+        run: |
+          if [ "${{ inputs.broadcaster || 'all' }}" = "all" ]; then
+            node scripts/github/refresh.mjs
+          else
+            node scripts/github/refresh.mjs --broadcaster "${{ inputs.broadcaster }}"
+          fi
 
-      - name: Propose expired-link cleanup PR
+      - name: Remove confirmed-ended links
         if: ${{ inputs.dry_run != true }}
         env:
-          GITHUB_TOKEN: ${{ steps.bot-token.outputs.token }}
-          REPOSITORY: ${{ github.repository }}
-          BROADCASTER: ${{ inputs.broadcaster || 'all' }}
-        run: node scripts/github/cleanup.mjs
+          BUNNY_DATABASE_URL: ${{ secrets.BUNNY_DATABASE_URL }}
+          BUNNY_DATABASE_AUTH_TOKEN: ${{ secrets.BUNNY_DATABASE_AUTH_TOKEN }}
+        run: |
+          if [ "${{ inputs.broadcaster || 'all' }}" = "all" ]; then
+            node scripts/github/cleanup.mjs
+          else
+            node scripts/github/cleanup.mjs --broadcaster "${{ inputs.broadcaster }}"
+          fi
 
-# Rules the scripts must implement:
-# - Never treat 403/451/404/410/consent walls as expired. They are unverified.
-# - Only write a link file when a meaningful value changed (no per-link daily heartbeat).
-# - A link is cleanup-eligible only if the latest successful refresh wrote
-#   state: ended, reachable: true, and endsAt is present, and now >= endsAt + 24–48h.
-# - One PR per broadcaster, deleting only matching files under links/<broadcaster>/.
-# - Circuit breaker: if an implausible share of a broadcaster's links suddenly looks
-#   ended, or the adapter errors spike, stop and leave the batch for manual review.
-# - Work/episode files are never deleted by cleanup.
+# Rules the scripts implement (scripts/github/refresh.mjs, cleanup.mjs):
+# - 403/451/404/410/consent walls are unverified, never expired, never deleted.
+# - A write happens only when a meaningful value changed (no per-link daily heartbeat).
+# - A link is cleanup-eligible only when state: ended, reachable: true and a present
+#   endsAt is at least the grace period (CLEANUP_GRACE_DAYS, default 7) in the past.
+# - Works and episodes are never deleted by cleanup.
+# - Circuit breaker: when more than REFRESH_MASS_EXPIRY_LIMIT / CLEANUP_MASS_LIMIT
+#   links of one broadcaster flip at once, the batch is held back for manual review.

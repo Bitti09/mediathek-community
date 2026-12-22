@@ -1,26 +1,32 @@
 #!/usr/bin/env node
 /**
- * Hydrate catalog works and episodes with TMDB metadata.
+ * Hydrate catalog works and episodes with TMDB metadata, writing straight into
+ * the bunny.net Database (the only catalog source).
  *
  * Credentials are read from `.env` (or the process environment):
  *   TMDB_READ_ACCESS_TOKEN  — v4 API Read Access Token (preferred)
  *   TMDB_API_KEY            — v3 API key (alternative)
+ *   BUNNY_DATABASE_URL      + BUNNY_DATABASE_AUTH_TOKEN — the catalog database
  *
  * Only editorial/visual fields are written: localized titles, descriptions,
- * year/runtime, origin countries, poster/backdrop paths and one official
- * trailer reference. Broadcaster facts (links, availability, technical data,
- * themes, tags, highlight, collections) are never touched.
+ * year/runtime, origin countries, poster/backdrop paths, one official trailer
+ * reference and the cast/crew snapshot. Broadcaster facts (links, availability,
+ * technical data, themes, tags, highlight, collections) are never touched.
+ *
+ * Each save is one CAS-guarded batch (see scripts/lib/catalog-db-writer.mjs):
+ * a concurrent admin edit makes the row write a no-op and the run reports it
+ * instead of clobbering the edit.
  *
  * Usage: pnpm tmdb:sync
  */
 import { existsSync } from 'node:fs';
-import { readdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { parse, stringify } from 'yaml';
+import { connect } from '@bunny.net/database-client';
+import { CATALOG_SELECTS, batchResultsToRowSets, rowsToEntities } from './lib/catalog-db-rows.mjs';
+import { assertWritten, episodeStatements, newCasToken, workStatements } from './lib/catalog-db-writer.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const catalogDir = path.join(root, 'catalog');
 const envFile = path.join(root, '.env');
 
 if (existsSync(envFile) && typeof process.loadEnvFile === 'function') {
@@ -34,6 +40,14 @@ if (!readToken && !apiKey) {
   console.error('Copy .env.example to .env and add TMDB_READ_ACCESS_TOKEN or TMDB_API_KEY, then run `pnpm tmdb:sync` again.');
   process.exit(1);
 }
+
+const dbUrl = process.env.BUNNY_DATABASE_URL?.trim();
+if (!dbUrl) {
+  console.error('BUNNY_DATABASE_URL is not set — the catalog lives in the bunny.net Database.');
+  console.error('Add BUNNY_DATABASE_URL (+ BUNNY_DATABASE_AUTH_TOKEN) to .env, then run `pnpm tmdb:sync` again.');
+  process.exit(1);
+}
+const db = connect({ url: dbUrl, authToken: process.env.BUNNY_DATABASE_AUTH_TOKEN?.trim() || undefined });
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 let failed = 0;
@@ -56,16 +70,6 @@ async function tmdb(endpoint, params = {}) {
     throw new Error(`TMDB ${response.status} for ${endpoint}.${hint} ${body.slice(0, 160)}`.trim());
   }
   return response.json();
-}
-
-async function walk(dir) {
-  const out = [];
-  for (const entry of await readdir(dir, { withFileTypes: true })) {
-    const full = path.join(dir, entry.name);
-    if (entry.isDirectory()) out.push(...(await walk(full)));
-    else if (/\.ya?ml$/.test(entry.name)) out.push(full);
-  }
-  return out;
 }
 
 function textOrKeep(value, existing) {
@@ -191,14 +195,32 @@ function collectCredits(type, de, en) {
   };
 }
 
-function writeYaml(data) {
-  return stringify(data, { lineWidth: 0 });
+async function saveWork(data, expectedUpdatedAt, label) {
+  const statements = workStatements(db, data, expectedUpdatedAt, {
+    token: newCasToken(),
+    ts: new Date().toISOString(),
+    actor: 'tmdb-sync',
+    action: 'tmdb-sync',
+    detail: 'TMDB metadata hydration',
+  });
+  const results = await db.batch(statements);
+  assertWritten(results[0], `✗ ${label}: work changed concurrently (admin edit?) — skipped, rerun tmdb:sync.`);
 }
 
-async function syncWork(file) {
-  const raw = await readFile(file, 'utf8');
-  const data = parse(raw);
-  const tmdbRef = data.tmdb;
+async function saveEpisode(data, expectedUpdatedAt, label) {
+  const statements = episodeStatements(db, data, expectedUpdatedAt, {
+    token: newCasToken(),
+    ts: new Date().toISOString(),
+    actor: 'tmdb-sync',
+    action: 'tmdb-sync',
+    detail: 'TMDB metadata hydration',
+  });
+  const results = await db.batch(statements);
+  assertWritten(results[0], `✗ ${label}: episode changed concurrently (admin edit?) — skipped, rerun tmdb:sync.`);
+}
+
+async function syncWork(work) {
+  const tmdbRef = work.tmdb;
   if (!tmdbRef || typeof tmdbRef.id !== 'number') return;
 
   const type = tmdbRef.type === 'tv' ? 'tv' : 'movie';
@@ -214,70 +236,65 @@ async function syncWork(file) {
     const deOriginal = type === 'movie' ? de.original_title : de.original_name;
     const enOriginal = type === 'movie' ? en.original_title : en.original_name;
 
-    data.title = {
-      de: textOrKeep(deTitle || deOriginal, data.title?.de),
-      en: textOrKeep(enTitle || enOriginal, data.title?.en),
+    work.title = {
+      de: textOrKeep(deTitle || deOriginal, work.title?.de),
+      en: textOrKeep(enTitle || enOriginal, work.title?.en),
     };
-    if (data.title.de === undefined) delete data.title.de;
-    if (data.title.en === undefined) delete data.title.en;
+    if (work.title.de === undefined) delete work.title.de;
+    if (work.title.en === undefined) delete work.title.en;
 
-    const deOverview = textOrKeep(de.overview, data.description?.de);
-    const enOverview = textOrKeep(en.overview, data.description?.en);
+    const deOverview = textOrKeep(de.overview, work.description?.de);
+    const enOverview = textOrKeep(en.overview, work.description?.en);
     if (deOverview || enOverview) {
-      data.description = {};
-      if (deOverview) data.description.de = deOverview;
-      if (enOverview) data.description.en = enOverview;
+      work.description = {};
+      if (deOverview) work.description.de = deOverview;
+      if (enOverview) work.description.en = enOverview;
     }
 
     const year = type === 'movie' ? yearOf(de.release_date) ?? yearOf(en.release_date) : yearOf(de.first_air_date) ?? yearOf(en.first_air_date);
     if (type === 'movie') {
-      if (year) data.year = year;
-      if (de.runtime || en.runtime) data.runtimeMinutes = de.runtime || en.runtime;
-      delete data.firstAirYear;
+      if (year) work.year = year;
+      if (de.runtime || en.runtime) work.runtimeMinutes = de.runtime || en.runtime;
+      delete work.firstAirYear;
     } else {
-      if (year) data.firstAirYear = year;
+      if (year) work.firstAirYear = year;
       const runtime = de.episode_run_time?.[0] ?? en.episode_run_time?.[0];
-      if (runtime) data.runtimeMinutes = runtime;
-      delete data.year;
+      if (runtime) work.runtimeMinutes = runtime;
+      delete work.year;
     }
 
     const countries = (de.origin_country?.length ? de.origin_country : en.origin_country) ?? [];
-    if (countries.length > 0) data.originCountries = countries.map((code) => String(code).toUpperCase());
+    if (countries.length > 0) work.originCountries = countries.map((code) => String(code).toUpperCase());
 
     const poster = de.poster_path || en.poster_path;
     const backdrop = de.backdrop_path || en.backdrop_path;
     if (poster || backdrop) {
-      data.images = data.images ?? {};
-      if (poster) data.images.posterPath = poster;
-      if (backdrop) data.images.backdropPath = backdrop;
+      work.images = work.images ?? {};
+      if (poster) work.images.posterPath = poster;
+      if (backdrop) work.images.backdropPath = backdrop;
     }
 
     const trailer = pickTrailer([
       ['de', de.videos?.results],
       ['en', en.videos?.results],
     ]);
-    if (trailer) data.trailer = trailer;
+    if (trailer) work.trailer = trailer;
 
     const credits = collectCredits(type, de, en);
-    if (credits) data.credits = credits;
+    if (credits) work.credits = credits;
 
-    data.tmdb = {
-      ...data.tmdb,
-      fetchedAt: now,
-    };
+    work.tmdb = { ...work.tmdb, fetchedAt: now };
 
-    await writeFile(file, writeYaml(data), 'utf8');
-    console.log(`✓ ${path.relative(root, file)} — ${data.title?.de || data.title?.en || data.id}`);
+    await saveWork(work, work._updatedAt, work.id);
+    console.log(`✓ ${work.id} — ${work.title?.de || work.title?.en || ''}`);
   } catch (error) {
     failed += 1;
-    console.error(`✗ ${path.relative(root, file)}: ${error.message}`);
+    console.error(`✗ ${work.id}: ${error.message}`);
   }
 }
 
-async function syncEpisode(file) {
-  const raw = await readFile(file, 'utf8');
-  const data = parse(raw);
-  const ref = data.tmdb;
+async function syncEpisode(episode) {
+  const ref = episode.tmdb;
   if (!ref || typeof ref.seriesId !== 'number' || typeof ref.seasonNumber !== 'number' || typeof ref.episodeNumber !== 'number') return;
 
   const now = new Date().toISOString();
@@ -287,51 +304,49 @@ async function syncEpisode(file) {
     await sleep(35);
     const en = await tmdb(endpoint, { language: 'en-US' });
 
-    data.title = {
-      de: textOrKeep(de.name, data.title?.de),
-      en: textOrKeep(en.name, data.title?.en),
+    episode.title = {
+      de: textOrKeep(de.name, episode.title?.de),
+      en: textOrKeep(en.name, episode.title?.en),
     };
-    if (data.title.de === undefined) delete data.title.de;
-    if (data.title.en === undefined) delete data.title.en;
+    if (episode.title.de === undefined) delete episode.title.de;
+    if (episode.title.en === undefined) delete episode.title.en;
 
-    const deOverview = textOrKeep(de.overview, data.description?.de);
-    const enOverview = textOrKeep(en.overview, data.description?.en);
+    const deOverview = textOrKeep(de.overview, episode.description?.de);
+    const enOverview = textOrKeep(en.overview, episode.description?.en);
     if (deOverview || enOverview) {
-      data.description = {};
-      if (deOverview) data.description.de = deOverview;
-      if (enOverview) data.description.en = enOverview;
+      episode.description = {};
+      if (deOverview) episode.description.de = deOverview;
+      if (enOverview) episode.description.en = enOverview;
     }
 
-    if (de.air_date || en.air_date) data.airDate = de.air_date || en.air_date;
+    if (de.air_date || en.air_date) episode.airDate = de.air_date || en.air_date;
     const still = de.still_path || en.still_path;
     if (still) {
-      data.images = data.images ?? {};
-      data.images.stillPath = still;
+      episode.images = episode.images ?? {};
+      episode.images.stillPath = still;
     }
-    data.tmdb = { ...data.tmdb, fetchedAt: now };
+    episode.tmdb = { ...episode.tmdb, fetchedAt: now };
 
-    await writeFile(file, writeYaml(data), 'utf8');
-    console.log(`✓ ${path.relative(root, file)} — ${data.title?.de || data.title?.en || data.id}`);
+    await saveEpisode(episode, episode._updatedAt, episode.id);
+    console.log(`✓ ${episode.id} — ${episode.title?.de || episode.title?.en || ''}`);
   } catch (error) {
     failed += 1;
-    console.error(`✗ ${path.relative(root, file)}: ${error.message}`);
+    console.error(`✗ ${episode.id}: ${error.message}`);
   }
 }
 
-const files = (await walk(catalogDir)).sort();
-const workFiles = files.filter((file) => {
-  const rel = path.relative(catalogDir, file).replaceAll(path.sep, '/');
-  return /^movies\/[^/]+\.yaml$/.test(rel) || /^series\/[^/]+\/series\.yaml$/.test(rel);
-});
-const episodeFiles = files.filter((file) => /^series\/[^/]+\/episodes\/[^/]+\.yaml$/.test(path.relative(catalogDir, file).replaceAll(path.sep, '/')));
+const results = await db.batch(CATALOG_SELECTS.map((sql) => db.prepare(sql)));
+const parts = rowsToEntities(batchResultsToRowSets(results));
+const works = parts.works.filter((work) => work.tmdb && typeof work.tmdb.id === 'number');
+const episodes = parts.episodes.filter((episode) => episode.tmdb && typeof episode.tmdb.seriesId === 'number');
 
-console.log(`Syncing ${workFiles.length} works and ${episodeFiles.length} episodes with TMDB…`);
-for (const file of workFiles) {
-  await syncWork(file);
+console.log(`Syncing ${works.length} works and ${episodes.length} episodes with TMDB…`);
+for (const work of works) {
+  await syncWork(work);
   await sleep(35);
 }
-for (const file of episodeFiles) {
-  await syncEpisode(file);
+for (const episode of episodes) {
+  await syncEpisode(episode);
   await sleep(35);
 }
 

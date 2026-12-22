@@ -6,7 +6,7 @@ let cachedDb: Database | null | undefined;
 /**
  * Shared bunny.net Database connection (catalog + anonymous stats). Returns
  * null when no credentials are configured — every consumer must keep working
- * without it (catalog falls back to the bundled YAML, stats stay off).
+ * without it (the catalog reports "not loaded", stats stay off).
  */
 export function getDb(): Database | null {
   if (cachedDb !== undefined) return cachedDb;

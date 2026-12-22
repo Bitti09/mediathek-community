@@ -1,16 +1,37 @@
 #!/usr/bin/env node
 /**
- * Validate the YAML catalog without starting Astro.
- * Usage: pnpm validate
+ * Validate the catalog in the bunny.net Database (the only catalog source)
+ * and the i18n UI strings. Usage: pnpm validate
+ *
+ * Needs BUNNY_DATABASE_URL (+ optional BUNNY_DATABASE_AUTH_TOKEN) in the
+ * environment or `.env`. The entity checks mirror admin/lib/store.mjs so a
+ * write the admin accepts always validates clean here.
  */
-import { readdir, readFile } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { parse } from 'yaml';
+import { connect } from '@bunny.net/database-client';
+import {
+  CATALOG_SELECTS,
+  batchResultsToRowSets,
+  rowsToEntities,
+} from './lib/catalog-db-rows.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-// CATALOG_DIR lets the local admin validate an alternate catalog copy (tests/preview).
-const catalogDir = process.env.CATALOG_DIR ? path.resolve(process.env.CATALOG_DIR) : path.join(root, 'catalog');
+const envFile = path.join(root, '.env');
+if (existsSync(envFile) && typeof process.loadEnvFile === 'function') {
+  process.loadEnvFile(envFile);
+}
+
+const url = process.env.BUNNY_DATABASE_URL?.trim();
+if (!url) {
+  console.error('BUNNY_DATABASE_URL is not set — the catalog lives in the bunny.net Database.');
+  console.error('Copy .env.example to .env and add BUNNY_DATABASE_URL (+ BUNNY_DATABASE_AUTH_TOKEN).');
+  process.exit(1);
+}
+const db = connect({ url, authToken: process.env.BUNNY_DATABASE_AUTH_TOKEN?.trim() || undefined });
+
 const errors = [];
 const warnings = [];
 
@@ -22,198 +43,138 @@ const REGION_MODES = new Set(['only', 'except', 'all', 'unknown']);
 const PAGE_KEYS = new Set(['home', 'movies', 'series', 'music', 'documentary', 'culture', 'live']);
 const SECTION_KEYS = ['movies', 'series', 'music', 'documentary', 'culture'];
 
-function err(file, message) {
-  errors.push(`${path.relative(root, file)}: ${message}`);
-}
-function warn(file, message) {
-  warnings.push(`${path.relative(root, file)}: ${message}`);
-}
+const results = await db.batch(CATALOG_SELECTS.map((sql) => db.prepare(sql)));
+const parts = rowsToEntities(batchResultsToRowSets(results));
 
-async function walk(dir) {
-  const out = [];
-  for (const entry of await readdir(dir, { withFileTypes: true })) {
-    const full = path.join(dir, entry.name);
-    if (entry.isDirectory()) out.push(...(await walk(full)));
-    else if (/\.ya?ml$/.test(entry.name)) out.push(full);
-  }
-  return out;
-}
-
-const files = await walk(catalogDir);
-const works = new Map();
-const episodes = new Map();
-const links = new Map();
-const linkTargets = new Map();
-const collections = new Map();
-const pages = new Map();
-const live = new Map();
+const works = new Map(parts.works.map((work) => [work.id, work]));
+const episodes = new Map(parts.episodes.map((episode) => [episode.id, episode]));
+const links = new Map(parts.links.map((link) => [link.id, link]));
+const collections = new Map(parts.collections.map((collection) => [collection.id, collection]));
+const live = new Map(parts.live.map((entry) => [entry.id, entry]));
 const highlightOwners = new Map();
 
-for (const file of files) {
-  const rel = path.relative(catalogDir, file).replaceAll(path.sep, '/');
-  let data;
-  try {
-    data = parse(await readFile(file, 'utf8'));
-  } catch (error) {
-    err(file, `invalid YAML: ${error.message}`);
-    continue;
-  }
-  if (!data || typeof data !== 'object') {
-    err(file, 'file must contain a YAML mapping');
-    continue;
-  }
-
-  if (/^movies\/[^/]+\.yaml$/.test(rel)) {
-    const slug = rel.replace(/^movies\//, '').replace(/\.yaml$/, '');
-    if (data.id !== `movie:${slug}`) err(file, `id must be "movie:${slug}"`);
-    if (data.kind !== 'movie') err(file, 'kind must be "movie"');
-    works.set(data.id, { data, file, kind: 'movie' });
-  } else if (/^series\/[^/]+\/series\.yaml$/.test(rel)) {
-    const slug = rel.split('/')[1];
-    if (data.id !== `series:${slug}`) err(file, `id must be "series:${slug}"`);
-    if (data.kind !== 'series') err(file, 'kind must be "series"');
-    works.set(data.id, { data, file, kind: 'series' });
-  } else if (/^series\/[^/]+\/episodes\/[^/]+\.yaml$/.test(rel)) {
-    const seriesSlug = rel.split('/')[1];
-    if (data.seriesId !== `series:${seriesSlug}`) err(file, `seriesId must be "series:${seriesSlug}"`);
-    if (episodes.has(data.id)) err(file, `duplicate episode id ${data.id}`);
-    episodes.set(data.id, { data, file });
-  } else if (/^links\/[^/]+\/[^/]+\.yaml$/.test(rel)) {
-    const [, broadcaster, filename] = rel.split('/');
-    if (data.broadcaster !== broadcaster) err(file, `broadcaster must match folder "${broadcaster}"`);
-    const sourceId = filename.replace(/\.yaml$/, '');
-    if (String(data.sourceId) !== sourceId) err(file, `sourceId must match filename "${sourceId}"`);
-    if (data.id !== `link:${broadcaster}:${data.sourceId}`) err(file, `id must be "link:${broadcaster}:${sourceId}"`);
-    if (links.has(data.id)) err(file, `duplicate link id ${data.id}`);
-    links.set(data.id, { data, file });
-  } else if (/^collections\/[^/]+\.yaml$/.test(rel)) {
-    if (collections.has(data.id)) err(file, `duplicate collection id ${data.id}`);
-    collections.set(data.id, { data, file });
-  } else if (/^pages\/[^/]+\.yaml$/.test(rel)) {
-    const key = rel.replace(/^pages\//, '').replace(/\.yaml$/, '');
-    if (!PAGE_KEYS.has(key)) err(file, `unknown page key "${key}"`);
-    pages.set(key, { data, file });
-  } else if (/^live\/[^/]+\/[^/]+\.yaml$/.test(rel)) {
-    if (live.has(data.id)) err(file, `duplicate live id ${data.id}`);
-    live.set(data.id, { data, file });
-  }
+function err(label, message) {
+  errors.push(`${label}: ${message}`);
+}
+function warn(label, message) {
+  warnings.push(`${label}: ${message}`);
 }
 
-function checkText(value, file, field, required = false) {
+function checkText(value, label, field, required = false) {
   if (value === undefined || value === null) {
-    if (required) err(file, `${field} is required`);
+    if (required) err(label, `${field} is required`);
     return;
   }
   if (typeof value !== 'object' || (!value.de && !value.en)) {
-    err(file, `${field} must contain at least a German or English text`);
+    err(label, `${field} must contain at least a German or English text`);
   }
-  if (value.de !== undefined && typeof value.de !== 'string') err(file, `${field}.de must be a string`);
-  if (value.en !== undefined && typeof value.en !== 'string') err(file, `${field}.en must be a string`);
+  if (value.de !== undefined && typeof value.de !== 'string') err(label, `${field}.de must be a string`);
+  if (value.en !== undefined && typeof value.en !== 'string') err(label, `${field}.en must be a string`);
 }
 
-function checkDate(value, file, field) {
+function checkDate(value, label, field) {
   if (value === undefined) return;
-  if (typeof value !== 'string' || Number.isNaN(Date.parse(value))) err(file, `${field} must be an ISO date/time`);
+  if (typeof value !== 'string' || Number.isNaN(Date.parse(value))) err(label, `${field} must be an ISO date/time`);
 }
 
-function checkAvailability(availability, file, { requireEnd = false } = {}) {
+function checkAvailability(availability, label, { requireEnd = false } = {}) {
   if (!availability || typeof availability !== 'object') {
-    err(file, 'availability is required');
+    err(label, 'availability is required');
     return;
   }
-  if (availability.state && !STATES.has(availability.state)) err(file, `unknown availability.state "${availability.state}"`);
-  if (availability.regionMode && !REGION_MODES.has(availability.regionMode)) err(file, `unknown regionMode "${availability.regionMode}"`);
+  if (availability.state && !STATES.has(availability.state)) err(label, `unknown availability.state "${availability.state}"`);
+  if (availability.regionMode && !REGION_MODES.has(availability.regionMode)) err(label, `unknown regionMode "${availability.regionMode}"`);
   if (availability.regions !== undefined) {
     if (!Array.isArray(availability.regions) || availability.regions.some((code) => typeof code !== 'string' || !/^[A-Z]{2}$/.test(code))) {
-      err(file, 'availability.regions must be ISO 3166-1 alpha-2 codes');
+      err(label, 'availability.regions must be ISO 3166-1 alpha-2 codes');
     }
   }
-  checkDate(availability.endsAt, file, 'availability.endsAt');
-  checkDate(availability.observedAt, file, 'availability.observedAt');
-  if (requireEnd && !availability.endsAt) warn(file, 'no endsAt declared — this link will never enter "Leaving Soon"');
+  checkDate(availability.endsAt, label, 'availability.endsAt');
+  checkDate(availability.observedAt, label, 'availability.observedAt');
+  if (requireEnd && !availability.endsAt) warn(label, 'no endsAt declared — this link will never enter "Leaving Soon"');
 }
 
-function checkTechnical(technical, file) {
+function checkTechnical(technical, label) {
   if (!technical) return;
-  if (technical.quality && !QUALITIES.has(technical.quality)) err(file, `unknown quality "${technical.quality}"`);
+  if (technical.quality && !QUALITIES.has(technical.quality)) err(label, `unknown quality "${technical.quality}"`);
   if (technical.audio !== undefined) {
-    if (!Array.isArray(technical.audio)) err(file, 'technical.audio must be a list');
+    if (!Array.isArray(technical.audio)) err(label, 'technical.audio must be a list');
     else {
       for (const track of technical.audio) {
-        if (!track || typeof track !== 'object') { err(file, 'audio entry must be a mapping'); continue; }
-        if (typeof track.language !== 'string' || !/^[a-z]{2,3}(-[A-Za-z0-9]+)?$/.test(track.language)) err(file, `invalid audio language "${track.language}"`);
-        if (!AUDIO_KINDS.has(track.kind)) err(file, `invalid audio kind "${track.kind}"`);
+        if (!track || typeof track !== 'object') { err(label, 'audio entry must be a mapping'); continue; }
+        if (typeof track.language !== 'string' || !/^[a-z]{2,3}(-[A-Za-z0-9]+)?$/.test(track.language)) err(label, `invalid audio language "${track.language}"`);
+        if (!AUDIO_KINDS.has(track.kind)) err(label, `invalid audio kind "${track.kind}"`);
       }
     }
   }
   if (technical.subtitles !== undefined) {
     if (!Array.isArray(technical.subtitles) || technical.subtitles.some((tag) => typeof tag !== 'string' || !/^[a-z]{2,3}(-[A-Za-z0-9]+)?$/.test(tag))) {
-      err(file, 'technical.subtitles must be BCP 47 language tags');
+      err(label, 'technical.subtitles must be BCP 47 language tags');
     }
   }
 }
 
-for (const [id, { data, file, kind }] of works) {
-  checkText(data.title, file, 'title', true);
-  checkText(data.description, file, 'description');
-  if (!Array.isArray(data.themes) || data.themes.length === 0) err(file, 'themes must contain at least one theme');
-  else data.themes.forEach((theme) => { if (!THEMES.has(theme)) err(file, `unknown theme "${theme}"`); });
-  if (!Array.isArray(data.originCountries) || data.originCountries.length === 0) err(file, 'originCountries must not be empty');
-  else data.originCountries.forEach((code) => { if (!/^[A-Z]{2}$/.test(code)) err(file, `invalid country code "${code}"`); });
-  checkDate(data.addedAt, file, 'addedAt');
-  if (!data.addedAt) err(file, 'addedAt is required');
-  if (data.highlight !== undefined) {
-    if (!Number.isInteger(data.highlight) || data.highlight < 1) err(file, 'highlight must be a positive integer');
-    else if (highlightOwners.has(data.highlight)) err(file, `highlight ${data.highlight} is already used by ${highlightOwners.get(data.highlight)}`);
-    else highlightOwners.set(data.highlight, id);
+for (const [id, work] of works) {
+  checkText(work.title, id, 'title', true);
+  checkText(work.description, id, 'description');
+  if (!Array.isArray(work.themes) || work.themes.length === 0) err(id, 'themes must contain at least one theme');
+  else work.themes.forEach((theme) => { if (!THEMES.has(theme)) err(id, `unknown theme "${theme}"`); });
+  if (!Array.isArray(work.originCountries) || work.originCountries.length === 0) err(id, 'originCountries must not be empty');
+  else work.originCountries.forEach((code) => { if (!/^[A-Z]{2}$/.test(code)) err(id, `invalid country code "${code}"`); });
+  checkDate(work.addedAt, id, 'addedAt');
+  if (!work.addedAt) err(id, 'addedAt is required');
+  if (!/^movie:|^series:/.test(id)) err(id, 'work id must start with movie: or series:');
+  if (work.highlight !== undefined) {
+    if (!Number.isInteger(work.highlight) || work.highlight < 1) err(id, 'highlight must be a positive integer');
+    else if (highlightOwners.has(work.highlight)) err(id, `highlight ${work.highlight} is already used by ${highlightOwners.get(work.highlight)}`);
+    else highlightOwners.set(work.highlight, id);
   }
-  if (!data.tmdb || typeof data.tmdb.id !== 'number') warn(file, 'no TMDB id — after editing, run pnpm tmdb:sync to hydrate metadata');
-  if (kind === 'movie' && data.firstAirYear !== undefined) err(file, 'movies use year, not firstAirYear');
-  if (kind === 'series' && data.year !== undefined) err(file, 'series use firstAirYear, not year');
-  if (data.credits !== undefined) {
-    if (!data.credits || typeof data.credits !== 'object' || Array.isArray(data.credits)) err(file, 'credits must be a mapping with cast/crew');
-    else {
-      for (const key of ['cast', 'crew']) {
-        if (data.credits[key] === undefined) continue;
-        if (!Array.isArray(data.credits[key])) { err(file, `credits.${key} must be a list`); continue; }
-        for (const person of data.credits[key]) {
-          if (!person || typeof person !== 'object') { err(file, `credits.${key} entries must be mappings`); continue; }
-          if (!Number.isFinite(Number(person.id)) || typeof person.name !== 'string' || !person.name.trim()) {
-            err(file, `credits.${key}: every person needs a numeric id and a name`);
-            break;
-          }
+  if (!work.tmdb || typeof work.tmdb.id !== 'number') warn(id, 'no TMDB id — run pnpm tmdb:sync to hydrate metadata');
+  if (work.kind === 'movie' && work.firstAirYear !== undefined) err(id, 'movies use year, not firstAirYear');
+  if (work.kind === 'series' && work.year !== undefined) err(id, 'series use firstAirYear, not year');
+  if (work.credits !== undefined) {
+    for (const key of ['cast', 'crew']) {
+      if (work.credits[key] === undefined) continue;
+      if (!Array.isArray(work.credits[key])) { err(id, `credits.${key} must be a list`); continue; }
+      for (const person of work.credits[key]) {
+        if (!person || typeof person !== 'object') { err(id, `credits.${key} entries must be mappings`); continue; }
+        if (!Number.isFinite(Number(person.id)) || typeof person.name !== 'string' || !person.name.trim()) {
+          err(id, `credits.${key}: every person needs a numeric id and a name`);
+          break;
         }
       }
     }
   }
 }
 
-for (const { data, file } of episodes.values()) {
-  if (!data.id) err(file, 'episode id is required');
-  if (!works.has(data.seriesId)) err(file, `series ${data.seriesId} does not exist`);
-  if (!Number.isInteger(data.season) || data.season < 0) err(file, 'season must be a non-negative integer');
-  if (!Number.isInteger(data.episode) || data.episode < 0) err(file, 'episode must be a non-negative integer');
-  checkText(data.title, file, 'title', true);
-  checkText(data.description, file, 'description');
-  checkDate(data.airDate, file, 'airDate');
+for (const [id, episode] of episodes) {
+  if (!episode.seriesId) err(id, 'seriesId is required');
+  else if (!works.has(episode.seriesId)) err(id, `series ${episode.seriesId} does not exist`);
+  if (!Number.isInteger(episode.season) || episode.season < 0) err(id, 'season must be a non-negative integer');
+  if (!Number.isInteger(episode.episode) || episode.episode < 0) err(id, 'episode must be a non-negative integer');
+  checkText(episode.title, id, 'title', true);
+  checkText(episode.description, id, 'description');
+  checkDate(episode.airDate, id, 'airDate');
 }
 
-for (const { data, file } of links.values()) {
-  if (!/^https:\/\//.test(data.officialUrl ?? '')) err(file, 'officialUrl must be an https URL');
-  if (!data.channel) err(file, 'channel is required');
-  const target = data.target;
-  if (!target || !['movie', 'episode'].includes(target.kind)) err(file, 'target.kind must be "movie" or "episode"');
-  else if (target.kind === 'movie' && !works.has(target.id)) err(file, `target movie ${target.id} does not exist`);
-  else if (target.kind === 'episode' && !episodes.has(target.id)) err(file, `target episode ${target.id} does not exist`);
-  checkAvailability(data.availability, file, { requireEnd: true });
-  checkTechnical(data.technical, file);
-  if (data.availability?.state === 'active' && data.availability?.reachable === false) {
-    err(file, 'active link must have reachable: true (use state: unverified for unreachable pages)');
+const linkTargets = new Map();
+for (const [id, link] of links) {
+  if (!/^https:\/\//.test(link.officialUrl ?? '')) err(id, 'officialUrl must be an https URL');
+  if (!link.channel) err(id, 'channel is required');
+  const target = link.target;
+  if (!target || !['movie', 'episode'].includes(target.kind)) err(id, 'target.kind must be "movie" or "episode"');
+  else if (target.kind === 'movie' && !works.has(target.id)) err(id, `target movie ${target.id} does not exist`);
+  else if (target.kind === 'episode' && !episodes.has(target.id)) err(id, `target episode ${target.id} does not exist`);
+  checkAvailability(link.availability, id, { requireEnd: true });
+  checkTechnical(link.technical, id);
+  if (link.availability?.state === 'active' && link.availability?.reachable === false) {
+    err(id, 'active link must have reachable: true (use state: unverified for unreachable pages)');
   }
-  if (data.officialUrl) {
-    const list = linkTargets.get(`${data.broadcaster}|${data.target?.id}`) ?? [];
-    list.push(data.officialUrl);
-    linkTargets.set(`${data.broadcaster}|${data.target?.id}`, list);
+  if (link.officialUrl) {
+    const key = `${link.broadcaster}|${link.target?.id}`;
+    const list = linkTargets.get(key) ?? [];
+    list.push(link.officialUrl);
+    linkTargets.set(key, list);
   }
 }
 
@@ -221,62 +182,62 @@ for (const [key, list] of linkTargets) {
   if (new Set(list).size !== list.length) errors.push(`Duplicate officialUrl for ${key}`);
 }
 
-for (const { data, file } of collections.values()) {
-  checkText(data.title, file, 'title', true);
-  checkText(data.description, file, 'description');
-  if (!Array.isArray(data.items)) { err(file, 'items must be a list'); continue; }
+for (const [id, collection] of collections) {
+  checkText(collection.title, id, 'title', true);
+  checkText(collection.description, id, 'description');
+  if (!Array.isArray(collection.items)) { err(id, 'items must be a list'); continue; }
   const seen = new Set();
-  for (const [index, item] of data.items.entries()) {
+  for (const [index, item] of collection.items.entries()) {
     const target = item?.target;
-    if (!target) { err(file, `items[${index}].target is missing`); continue; }
-    if (seen.has(`${target.kind}:${target.id}`)) err(file, `duplicate collection item ${target.id}`);
+    if (!target) { err(id, `items[${index}].target is missing`); continue; }
+    if (seen.has(`${target.kind}:${target.id}`)) err(id, `duplicate collection item ${target.id}`);
     seen.add(`${target.kind}:${target.id}`);
-    checkText(item.note, file, `items[${index}].note`);
+    checkText(item.note, id, `items[${index}].note`);
     if (target.kind === 'work') {
-      if (!works.has(target.id)) err(file, `items[${index}] references unknown work ${target.id}`);
-      if (!/^(movie|series):/.test(target.id)) err(file, `items[${index}] work id must start with movie: or series:`);
+      if (!works.has(target.id)) err(id, `items[${index}] references unknown work ${target.id}`);
     } else if (target.kind === 'episode') {
-      if (!episodes.has(target.id)) err(file, `items[${index}] references unknown episode ${target.id}`);
+      if (!episodes.has(target.id)) err(id, `items[${index}] references unknown episode ${target.id}`);
     } else {
-      err(file, `items[${index}].target.kind must be "work" or "episode"`);
+      err(id, `items[${index}].target.kind must be "work" or "episode"`);
     }
   }
-  if (data.active) {
-    const from = Date.parse(data.active.from);
-    const until = Date.parse(data.active.until);
-    if (Number.isNaN(from) || Number.isNaN(until)) err(file, 'active.from/until must be ISO date/times');
-    else if (from >= until) err(file, 'active.from must be before active.until');
+  if (collection.active) {
+    const from = Date.parse(collection.active.from);
+    const until = Date.parse(collection.active.until);
+    if (Number.isNaN(from) || Number.isNaN(until)) err(id, 'active.from/until must be ISO date/times');
+    else if (from >= until) err(id, 'active.from must be before active.until');
   }
 }
 
-for (const { data, file } of pages.values()) {
-  if (!Array.isArray(data.rows)) { err(file, 'rows must be a list'); continue; }
-  for (const raw of data.rows) {
-    if (typeof raw !== 'string') { err(file, 'row entries must be strings'); continue; }
+for (const [key, page] of parts.pages) {
+  if (!PAGE_KEYS.has(key)) err(`pages/${key}`, `unknown page key "${key}"`);
+  if (!Array.isArray(page.rows)) { err(`pages/${key}`, 'rows must be a list'); continue; }
+  for (const raw of page.rows) {
+    if (typeof raw !== 'string') { err(`pages/${key}`, 'row entries must be strings'); continue; }
     const [spec, scope] = raw.split('|');
-    if (scope && !PAGE_KEYS.has(scope)) err(file, `row "${raw}" has unknown scope "${scope}"`);
+    if (scope && !PAGE_KEYS.has(scope)) err(`pages/${key}`, `row "${raw}" has unknown scope "${scope}"`);
     if (spec === 'newest' || spec === 'leaving-soon') continue;
     if (spec.startsWith('section:')) {
-      if (!SECTION_KEYS.includes(spec.slice('section:'.length))) err(file, `row "${raw}" has unknown section`);
+      if (!SECTION_KEYS.includes(spec.slice('section:'.length))) err(`pages/${key}`, `row "${raw}" has unknown section`);
       continue;
     }
     if (spec.startsWith('collection:')) {
       const collectionId = spec.slice('collection:'.length);
-      if (!collections.has(collectionId)) err(file, `row "${raw}" references unknown collection "${collectionId}"`);
+      if (!collections.has(collectionId)) err(`pages/${key}`, `row "${raw}" references unknown collection "${collectionId}"`);
       continue;
     }
-    err(file, `unknown row "${raw}"`);
+    err(`pages/${key}`, `unknown row "${raw}"`);
   }
 }
 
 for (const key of ['home', 'movies', 'series', 'music', 'documentary', 'culture']) {
-  if (!pages.has(key)) warnings.push(`pages/${key}.yaml is missing — the built-in default rows will be used`);
+  if (!parts.pages.has(key)) warnings.push(`pages/${key} is missing — the built-in default rows will be used`);
 }
 
-for (const [, { data, file }] of live) {
-  if (!/^https:\/\//.test(data.officialUrl ?? '')) err(file, 'officialUrl must be an https URL');
-  if (!data.channel) err(file, 'channel is required');
-  checkAvailability(data.availability, file);
+for (const [id, entry] of live) {
+  if (!/^https:\/\//.test(entry.officialUrl ?? '')) err(id, 'officialUrl must be an https URL');
+  if (!entry.channel) err(id, 'channel is required');
+  checkAvailability(entry.availability, id);
 }
 
 // UI strings: both languages must be valid JSON objects with the same keys and non-empty strings.
@@ -302,7 +263,10 @@ try {
   warnings.push(`i18n files could not be checked: ${error.message}`);
 }
 
-console.log(`Checked ${files.length} catalog files: ${works.size} works, ${episodes.size} episodes, ${links.size} links, ${collections.size} collections, ${live.size} live entries.`);
+console.log(
+  `Checked catalog database: ${works.size} works, ${episodes.size} episodes, ${links.size} links, ` +
+    `${collections.size} collections, ${live.size} live entries.`,
+);
 for (const warning of warnings) console.warn(`warning: ${warning}`);
 if (errors.length > 0) {
   console.error(`\n${errors.length} error(s):`);

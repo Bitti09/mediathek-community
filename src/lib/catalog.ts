@@ -1,4 +1,3 @@
-import { parse } from 'yaml';
 import type { Database } from '@bunny.net/database-client';
 import { readCatalogParts, type CatalogParts } from './catalog-db';
 import type {
@@ -30,12 +29,6 @@ import type { Viewer } from './viewer';
 
 const FOURTEEN_DAYS = 14 * 86_400_000;
 
-export const catalogModules = import.meta.glob('/catalog/**/*.yaml', {
-  query: '?raw',
-  import: 'default',
-  eager: true,
-}) as Record<string, string>;
-
 export interface Catalog {
   works: Work[];
   worksById: Map<string, Work>;
@@ -64,82 +57,9 @@ export function episodeSlug(episode: Pick<Episode, 'id'>): string {
   return slugFromId(episode.id);
 }
 
-function fileKind(key: string): string {
-  return key.replace(/^\/?catalog\//, '').replace(/^\//, '');
-}
-
-export interface CatalogEntry {
-  /** File-style identity, e.g. `movies/barbara.yaml`. Drives kind dispatch. */
-  rel: string;
-  data: any;
-}
-
-export function buildCatalog(rawModules: Record<string, string>): Catalog {
-  const entries: CatalogEntry[] = [];
-  for (const [key, raw] of Object.entries(rawModules)) {
-    const rel = fileKind(key);
-    let data: any;
-    try {
-      data = parse(raw);
-    } catch (error) {
-      throw new Error(`Invalid YAML in ${key}: ${(error as Error).message}`);
-    }
-    entries.push({ rel, data });
-  }
-  return buildCatalogFromEntries(entries);
-}
-
-export function buildCatalogFromEntries(entries: CatalogEntry[]): Catalog {
-  const works: Work[] = [];
-  const episodes: Episode[] = [];
-  const links: Link[] = [];
-  const collections: Collection[] = [];
-  const pages = new Map<PageKey, PageConfig>();
-  const live: LiveEntry[] = [];
-  const loadedFiles: string[] = [];
-
-  for (const { rel, data } of entries) {
-    if (!data || typeof data !== 'object') {
-      throw new Error(`Catalog entry ${rel} must be a mapping.`);
-    }
-    loadedFiles.push(rel);
-
-    if (/^movies\/[^/]+\.ya?ml$/.test(rel)) {
-      if (data.kind !== 'movie') throw new Error(`${rel}: kind must be "movie".`);
-      works.push(data as Work);
-    } else if (/^series\/[^/]+\/series\.ya?ml$/.test(rel)) {
-      if (data.kind !== 'series') throw new Error(`${rel}: kind must be "series".`);
-      works.push(data as Work);
-    } else if (/^series\/[^/]+\/episodes\/[^/]+\.ya?ml$/.test(rel)) {
-      episodes.push(data as Episode);
-    } else if (/^links\/[^/]+\/[^/]+\.ya?ml$/.test(rel)) {
-      const broadcasterFromPath = rel.split('/')[1];
-      if (data.broadcaster !== broadcasterFromPath) {
-        throw new Error(`${rel}: broadcaster "${data.broadcaster}" does not match folder "${broadcasterFromPath}".`);
-      }
-      links.push(data as Link);
-    } else if (/^collections\/[^/]+\.ya?ml$/.test(rel)) {
-      collections.push(data as Collection);
-    } else if (/^pages\/[^/]+\.ya?ml$/.test(rel)) {
-      const pageKey = rel.replace(/^pages\//, '').replace(/\.ya?ml$/, '');
-      if (!(PAGE_KEYS as readonly string[]).includes(pageKey)) {
-        throw new Error(`${rel}: unknown page key "${pageKey}".`);
-      }
-      pages.set(pageKey as PageKey, data as PageConfig);
-    } else if (/^live\/[^/]+\/[^/]+\.ya?ml$/.test(rel)) {
-      live.push(data as LiveEntry);
-    } else {
-      // README files or future folders: ignore, but keep the file listed above.
-    }
-  }
-
-  return assembleCatalog({ works, episodes, links, collections, pages, live, loadedFiles });
-}
-
 /**
- * Build the indexed `Catalog` from plain entity arrays. Shared by the bundled
- * YAML path (`buildCatalogFromEntries`) and the DB path (`refreshCatalogFromDb`)
- * so both serve identical behavior.
+ * Build the indexed `Catalog` from plain entity arrays (the rows the DB
+ * loader reassembles), and keep it as the served snapshot.
  */
 export function assembleCatalog(parts: CatalogParts & { loadedFiles: string[] }): Catalog {
   const { works, episodes, links, collections, pages, live, loadedFiles } = parts;
@@ -214,23 +134,30 @@ let catalogLoadedAt = 0;
 /** How long one Edge Script isolate keeps the DB catalog before re-reading it. */
 export const CATALOG_DB_TTL_MS = 60_000;
 
+/**
+ * The served catalog snapshot. The bunny.net Database is the only catalog
+ * source: before the first successful refresh (or without `BUNNY_DATABASE_*`)
+ * there is nothing to serve and this throws a clear error instead of silently
+ * rendering an empty site.
+ */
 export function getCatalog(): Catalog {
   if (!catalogCache) {
-    catalogCache = buildCatalog(catalogModules);
-    catalogLoadedAt = Date.now();
+    throw new Error(
+      'Catalog is not loaded. The bunny.net Database is the only catalog source: ' +
+        'set BUNNY_DATABASE_URL + BUNNY_DATABASE_AUTH_TOKEN and run `pnpm db:migrate`.',
+    );
   }
   return catalogCache;
 }
 
 /**
- * Rebuild the catalog from the normalized DB tables (the source of truth) at
- * most every `maxAgeMs`. Failures and an empty database never blank the site:
- * the last good catalog (or the bundled YAML) keeps serving.
+ * Rebuild the catalog from the normalized DB tables at most every `maxAgeMs`.
+ * Read failures keep serving the last good catalog; a successfully read empty
+ * database is served as empty — the DB is the truth, there is no other source.
  */
 export async function refreshCatalogFromDb(db: Database, maxAgeMs: number = CATALOG_DB_TTL_MS): Promise<void> {
   if (catalogCache && Date.now() - catalogLoadedAt < maxAgeMs) return;
   const parts = await readCatalogParts(db);
-  if (parts.works.length === 0 && parts.episodes.length === 0 && parts.links.length === 0) return;
   const loadedFiles = [
     ...parts.works.map((work) => `db:works/${work.id}`),
     ...parts.episodes.map((episode) => `db:episodes/${episode.id}`),

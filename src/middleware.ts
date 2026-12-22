@@ -3,10 +3,9 @@ import { refreshCatalogFromDb } from './lib/catalog';
 import { getDb } from './lib/db';
 
 /**
- * The catalog is served from the bunny.net Database (source of truth) when
- * configured, refreshed per isolate at most every minute. Failures fall back
- * to the last good catalog or the bundled YAML — a request never fails
- * because of the catalog refresh.
+ * The catalog is served from the bunny.net Database (the only source) and is
+ * refreshed per isolate at most every minute. A refresh failure keeps the last
+ * good catalog — a request never fails because of the refresh.
  */
 export const onRequest = defineMiddleware(async (_context, next) => {
   const db = getDb();

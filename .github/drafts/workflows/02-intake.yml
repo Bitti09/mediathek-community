@@ -1,6 +1,7 @@
-# DRAFT — promote to .github/workflows/02-intake-draft-pr.yml after implementing
-# scripts/github/intake.mjs and configuring the GitHub App + TMDB secret.
-name: Intake — draft PR from approved issue
+# DRAFT — promote to .github/workflows/02-intake.yml after configuring the
+# GitHub App + TMDB secret. Writes go straight into the bunny.net Database;
+# the bot never opens branches or pull requests (GitHub is the review queue).
+name: Intake — catalog rows from approved issue
 
 on:
   issues:
@@ -23,9 +24,6 @@ jobs:
     steps:
       - name: Checkout default branch
         uses: actions/checkout@v5 # TODO: pin SHA
-        with:
-          ref: ${{ github.event.repository.default_branch }}
-          fetch-depth: 0
 
       - name: Set up pnpm
         uses: pnpm/action-setup@v4 # TODO: pin SHA
@@ -50,10 +48,12 @@ jobs:
 
       - name: Run intake bot
         env:
-          # The App token is used only for GitHub API calls (branch, commit, draft PR, comments).
+          # The App token is used only for GitHub API calls (issue reads, comments, close).
           GITHUB_TOKEN: ${{ steps.bot-token.outputs.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
           ISSUE_NUMBER: ${{ github.event.issue.number }}
-          REPOSITORY: ${{ github.repository }}
+          BUNNY_DATABASE_URL: ${{ secrets.BUNNY_DATABASE_URL }}
+          BUNNY_DATABASE_AUTH_TOKEN: ${{ secrets.BUNNY_DATABASE_AUTH_TOKEN }}
           TMDB_READ_ACCESS_TOKEN: ${{ secrets.TMDB_READ_ACCESS_TOKEN }}
           TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
         run: node scripts/github/intake.mjs
@@ -65,4 +65,4 @@ jobs:
           ISSUE_NUMBER: ${{ github.event.issue.number }}
         run: |
           gh issue comment "$ISSUE_NUMBER" --repo "${{ github.repository }}" \
-            --body "The intake bot stopped before opening a draft PR. A maintainer needs to check the workflow log. Nothing was written to \`main\`."
+            --body "The intake bot stopped before writing to the catalog database. A maintainer needs to check the workflow log. Nothing was written."
