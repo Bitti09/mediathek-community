@@ -98,7 +98,10 @@ references, no big JSON/YAML column; GitHub keeps only the collection/review que
   `link_regions`, `link_audio`, `link_subtitles`, `live_topics`, `live_regions`) and
   `catalog_meta` + `catalog_audit` (the change trail that replaces Git history — every write
   notes actor/action/path). TMDB refs, images and trailers are proper columns per row.
-- `scripts/db-migrate.mjs` (`pnpm db:migrate`): applies `migrations/*.sql`, idempotent.
+- `scripts/db-migrate.mjs` (`pnpm db:migrate`): applies `migrations/*.sql`, idempotent
+  (`CREATE … IF NOT EXISTS` + `db.exec`, so re-runs are safe). The `bunny db migrations apply`
+  CLI is the alternative when you want its `__bunny_migrations` tracking table and drift
+  detection; the same files work unchanged.
   Content enters through the admin editor or the intake bot — there is **no YAML import**
   (the project starts with no real data).
 - Serving: `src/lib/catalog-db.ts` reads all tables in one batched transaction and rebuilds

@@ -158,7 +158,7 @@ CREATE TABLE IF NOT EXISTS link_audio (
   position INTEGER NOT NULL,
   language TEXT NOT NULL,             -- BCP 47
   kind TEXT NOT NULL,                 -- original | dubbed | voice-over | audio-description
-  source_tag TEXT,                    -- raw broadcaster tag, e.g. Rai "VO"
+  source_tag TEXT,                    -- raw broadcaster tag, e.g. Rai 'VO'
   PRIMARY KEY (link_id, position)
 );
 
