@@ -1,4 +1,5 @@
 import { parse } from 'yaml';
+import type { Database } from '@bunny.net/database-client';
 import type {
   Availability,
   Collection,
@@ -66,15 +67,14 @@ function fileKind(key: string): string {
   return key.replace(/^\/?catalog\//, '').replace(/^\//, '');
 }
 
-export function buildCatalog(rawModules: Record<string, string>): Catalog {
-  const works: Work[] = [];
-  const episodes: Episode[] = [];
-  const links: Link[] = [];
-  const collections: Collection[] = [];
-  const pages = new Map<PageKey, PageConfig>();
-  const live: LiveEntry[] = [];
-  const loadedFiles: string[] = [];
+export interface CatalogEntry {
+  /** File-style identity, e.g. `movies/barbara.yaml`. Drives kind dispatch. */
+  rel: string;
+  data: any;
+}
 
+export function buildCatalog(rawModules: Record<string, string>): Catalog {
+  const entries: CatalogEntry[] = [];
   for (const [key, raw] of Object.entries(rawModules)) {
     const rel = fileKind(key);
     let data: any;
@@ -83,8 +83,23 @@ export function buildCatalog(rawModules: Record<string, string>): Catalog {
     } catch (error) {
       throw new Error(`Invalid YAML in ${key}: ${(error as Error).message}`);
     }
+    entries.push({ rel, data });
+  }
+  return buildCatalogFromEntries(entries);
+}
+
+export function buildCatalogFromEntries(entries: CatalogEntry[]): Catalog {
+  const works: Work[] = [];
+  const episodes: Episode[] = [];
+  const links: Link[] = [];
+  const collections: Collection[] = [];
+  const pages = new Map<PageKey, PageConfig>();
+  const live: LiveEntry[] = [];
+  const loadedFiles: string[] = [];
+
+  for (const { rel, data } of entries) {
     if (!data || typeof data !== 'object') {
-      throw new Error(`Catalog file ${key} must contain a YAML mapping.`);
+      throw new Error(`Catalog entry ${rel} must be a mapping.`);
     }
     loadedFiles.push(rel);
 
@@ -182,10 +197,31 @@ export function buildCatalog(rawModules: Record<string, string>): Catalog {
 }
 
 let catalogCache: Catalog | null = null;
+let catalogLoadedAt = 0;
+
+/** How long one Edge Script isolate keeps the DB catalog before re-reading it. */
+export const CATALOG_DB_TTL_MS = 60_000;
 
 export function getCatalog(): Catalog {
-  if (!catalogCache) catalogCache = buildCatalog(catalogModules);
+  if (!catalogCache) {
+    catalogCache = buildCatalog(catalogModules);
+    catalogLoadedAt = Date.now();
+  }
   return catalogCache;
+}
+
+/**
+ * Rebuild the catalog from the `catalog_entries` DB tables (the source of
+ * truth) at most every `maxAgeMs`. Failures and an empty table never blank the
+ * site: the last good catalog (or the bundled YAML) keeps serving.
+ */
+export async function refreshCatalogFromDb(db: Database, maxAgeMs: number = CATALOG_DB_TTL_MS): Promise<void> {
+  if (catalogCache && Date.now() - catalogLoadedAt < maxAgeMs) return;
+  const rows = await db.prepare('SELECT path, data FROM catalog_entries').all<{ path: string; data: string }>();
+  if (rows.length === 0) return;
+  const entries = rows.map((row) => ({ rel: row.path, data: JSON.parse(row.data) }));
+  catalogCache = buildCatalogFromEntries(entries);
+  catalogLoadedAt = Date.now();
 }
 
 // ---------------------------------------------------------------------------

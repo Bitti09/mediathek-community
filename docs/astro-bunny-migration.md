@@ -85,6 +85,25 @@ adapter bump.
   or `i18n/` changed shape.
 - Stats: keep the Bunny Database or drop its secrets — both are safe states.
 
+## DB-first catalog (decided: GitHub becomes intake only)
+
+The catalog is moving from YAML-in-Git to **bunny.net Database as the source of truth**;
+GitHub keeps only the collection/review queue (suggestion form → issues). State:
+
+- `migrations/0002_catalog.sql`: `catalog_entries` (one row per entry, `data` column = the
+  exact YAML mapping as JSON), `catalog_meta`, `catalog_audit` (replaces Git history as the
+  change trail — every write notes actor/action/path).
+- `scripts/catalog-import.mjs` (`pnpm catalog:import`, `--dry-run` supported): YAML → DB,
+  idempotent upserts in one transaction + one audit row.
+- Serving: `src/middleware.ts` refreshes the catalog from the DB per isolate at most every
+  60s (`refreshCatalogFromDb`); failures and an empty table keep serving the last good
+  catalog or the bundled YAML. All downstream view logic is untouched (`buildCatalogFromEntries`).
+- YAML files remain the importer source and the offline fallback until the admin writes the
+  DB directly; then `catalog/` and the glob go away.
+
+Next steps, in order: admin gains a DB mode (same field editors, writes `catalog_entries` +
+audit rows), intake bot writes the DB per the drafts spec, then drop the YAML source.
+
 ## Open items
 
 - TMDB key in `.env` (build-time sync) and real `PUBLIC_OPERATOR_*` values are still

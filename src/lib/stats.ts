@@ -1,6 +1,6 @@
-import { connect, type Database, type Statement } from '@bunny.net/database-client';
+import { type Database, type Statement } from '@bunny.net/database-client';
 import type { Catalog } from './catalog';
-import { readRuntimeEnv } from './runtime-env';
+import { getDb } from './db';
 import { SECTION_KEYS } from './sections';
 import type { Lang } from './types';
 
@@ -20,28 +20,13 @@ export interface StatHitInput {
   day?: string;
 }
 
-let cachedDb: Database | null | undefined;
-
 /**
- * Anonymous stats database (bunny.net Database, SQLite-compatible). Returns
- * null when no credentials are configured — every consumer must keep working
- * without stats.
+ * Anonymous stats tables live in the shared bunny.net Database (SQLite-compatible).
+ * Returns null when no credentials are configured — every consumer must keep
+ * working without stats.
  */
 export function getStatsDb(): Database | null {
-  if (cachedDb !== undefined) return cachedDb;
-  try {
-    const url = readRuntimeEnv('BUNNY_DATABASE_URL');
-    if (!url) {
-      cachedDb = null;
-      return null;
-    }
-    const authToken = readRuntimeEnv('BUNNY_DATABASE_AUTH_TOKEN') || undefined;
-    cachedDb = connect({ url, authToken });
-    return cachedDb;
-  } catch {
-    cachedDb = null;
-    return null;
-  }
+  return getDb();
 }
 
 /**
