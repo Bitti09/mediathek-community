@@ -49,7 +49,7 @@ const Heading = headingLevel;
         <p class="mt-1 inline-flex items-center gap-1.5 text-[0.72rem] text-white/55">
           <CountryFlag code={viewer.country} lang={lang} class="h-3 w-auto" decorative />
           {countryName(viewer.country, lang)}
-          {viewer.countrySource !== 'cloudflare' && (
+          {viewer.countrySource !== 'edge' && (
             <span class="ml-1 rounded bg-warning/15 px-1.5 py-0.5 text-[0.56rem] font-bold uppercase tracking-[0.1em] text-warning">
               {t(lang, 'regionDemo')}
             </span>

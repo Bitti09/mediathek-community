@@ -1,6 +1,6 @@
 import type { Lang } from './types';
 
-export type CountrySource = 'cloudflare' | 'fallback' | 'none';
+export type CountrySource = 'edge' | 'fallback' | 'none';
 
 export interface Viewer {
   lang: Lang;
@@ -14,7 +14,7 @@ function normalizeCountry(value: unknown): string | undefined {
   if (typeof value !== 'string') return undefined;
   const code = value.trim().toUpperCase();
   if (!/^[A-Z]{2}$/.test(code)) return undefined;
-  // Cloudflare uses XX for unknown and T1 for Tor.
+  // Hosts use XX for unknown; Cloudflare also uses T1 for Tor.
   if (code === 'XX' || code === 'T1') return undefined;
   return code;
 }
@@ -22,8 +22,11 @@ function normalizeCountry(value: unknown): string | undefined {
 /**
  * Determine the viewer's country inside a request.
  *
- * Cloudflare Workers expose the request's IP country at `request.cf.country`.
- * In local dev / preview there is no Cloudflare country, so GEO_FALLBACK_COUNTRY
+ * Both supported edge hosts put the request's IP country on the request:
+ * - Cloudflare Workers: `request.cf.country`
+ * - bunny.net Edge Scripting: the `CDN-RequestCountryCode` header
+ *
+ * In local dev / preview no edge host is present, so GEO_FALLBACK_COUNTRY
  * (default "DE" during `astro dev`) is used. Never set a fallback in production
  * unless you explicitly want unknown-country visitors to see one region.
  */
@@ -31,8 +34,10 @@ export function resolveViewerCountry(
   request: Request & { cf?: { country?: string } },
   options: { dev: boolean; fallback?: string; now?: Date } = { dev: false },
 ): { country?: string; source: CountrySource } {
-  const cfCountry = normalizeCountry(request.cf?.country);
-  if (cfCountry) return { country: cfCountry, source: 'cloudflare' };
+  const edgeCountry =
+    normalizeCountry(request.cf?.country) ??
+    normalizeCountry(request.headers.get('CDN-RequestCountryCode'));
+  if (edgeCountry) return { country: edgeCountry, source: 'edge' };
 
   const fallback = normalizeCountry(options.fallback) ?? (options.dev ? 'DE' : undefined);
   if (fallback) return { country: fallback, source: 'fallback' };
@@ -50,8 +55,8 @@ export function makeViewer(
 
 /**
  * Build the viewer for an Astro request. The fallback is only used where
- * Cloudflare does not supply a country (local dev / preview); keep
- * GEO_FALLBACK_COUNTRY unset on Cloudflare for the generic fallback there.
+ * the edge host does not supply a country (local dev / preview); keep
+ * GEO_FALLBACK_COUNTRY unset in production for the generic fallback there.
  */
 export function viewerFromRequest(lang: Lang, request: Request): Viewer {
   return makeViewer(lang, request as Request & { cf?: { country?: string } }, {
