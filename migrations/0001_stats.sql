@@ -33,10 +33,3 @@ CREATE TABLE IF NOT EXISTS daily_devices (
   count INTEGER NOT NULL DEFAULT 0,
   PRIMARY KEY (day, device)
 );
-
-CREATE TABLE IF NOT EXISTS sync_meta (
-  id INTEGER PRIMARY KEY CHECK (id = 1),
-  last_synced_day TEXT,
-  last_synced_at TEXT,
-  synced_rows INTEGER NOT NULL DEFAULT 0
-);

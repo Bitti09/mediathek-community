@@ -2,7 +2,7 @@
 
 An independent, non-commercial, bilingual (German/English) guide to films, series, documentaries, concerts and culture programmes in Europe's public-service Mediathek. The site looks and feels like a cinematic streaming catalog, but **hosts no video**: every “Watch” button leads to the broadcaster's official page. No ads, no accounts, no trackers, no comments, no uploads.
 
-Built with **Astro 7**, **daisyUI 5 / Tailwind CSS 4** and the latest **Cloudflare adapter v15** (Workers, not Pages). The catalog lives in human-readable YAML files in Git.
+Built with **Astro 7**, **daisyUI 5 / Tailwind CSS 4** and **[astro-adapter-bunny](https://github.com/voorhoede/astro-adapter-bunny)** (bunny.net Edge Scripting). The catalog lives in human-readable YAML files in Git.
 
 ## Quick start
 
@@ -15,7 +15,7 @@ cp .env.example .env
 pnpm dev
 ```
 
-Open <http://127.0.0.1:4321>. In local development the Cloudflare country is absent, so `GEO_FALLBACK_COUNTRY=DE` is used and the header shows a small **Demo** region marker. This lets you test region filtering locally without pretending to be inside Cloudflare.
+Open <http://127.0.0.1:4321>. In local development no CDN edge is in front, so `GEO_FALLBACK_COUNTRY=DE` is used and the header shows a small **Demo** region marker. This lets you test region filtering locally without pretending to be at the CDN edge.
 
 The example catalog works without a TMDB key using local demo artwork and short editorial descriptions. To load real posters, backdrops, descriptions and trailer references from TMDB:
 
@@ -33,14 +33,14 @@ pnpm dev
 
 | Command | Purpose |
 | --- | --- |
-| `pnpm dev` | Start the Astro dev server (runs on Cloudflare's `workerd` via the adapter). |
-| `pnpm build` | Build the Worker + assets for Cloudflare (output under `.cloudflare/output/`). |
-| `pnpm preview` | Preview the built Worker locally with `workerd`. |
+| `pnpm dev` | Start the Astro dev server (plain Node dev server). |
+| `pnpm build` | Build the server bundle + assets (`dist/`) and the Edge Script manifest (`.bunny/build.json`). |
+| `pnpm preview` | Preview the built Edge Script locally under Deno 2. |
 | `pnpm check` | Astro/TypeScript diagnostics. |
 | `pnpm validate` | Validate all YAML catalog files (IDs, references, collections, pages, links). |
 | `pnpm tmdb:sync` | Hydrate works and episodes from TMDB using `.env`. |
 | `pnpm local` | `tmdb:sync` then `dev`. |
-| `pnpm deploy` | `astro build && cf deploy` (requires an authenticated Cloudflare `cf` CLI). |
+| `pnpm deploy` | `astro build` only. Deploying runs through the GitHub Actions of `astro-adapter-bunny` (see below). |
 
 ## Environment variables
 
@@ -50,18 +50,20 @@ Copy `.env.example` to `.env`; `.env` is ignored by Git.
 | --- | --- | --- |
 | `TMDB_READ_ACCESS_TOKEN` | `scripts/tmdb-sync.mjs` | TMDB v4 API Read Access Token (preferred). |
 | `TMDB_API_KEY` | `scripts/tmdb-sync.mjs` | TMDB v3 API key (alternative). |
-| `GEO_FALLBACK_COUNTRY` | Server requests | Region used when Cloudflare does not supply one (local dev/preview). **Leave unset on Cloudflare** so unknown-country visitors get the generic view. |
+| `GEO_FALLBACK_COUNTRY` | Server requests | Region used when the CDN does not supply one (local dev/preview). **Leave unset in production** so unknown-country visitors get the generic view. |
 | `PUBLIC_OPERATOR_NAME` | Impressum / privacy | Real operator name. |
 | `PUBLIC_OPERATOR_ADDRESS` | Impressum / privacy | Real delivery address (e.g. `c/o mail forwarding service, Street, Postcode City`). |
 | `PUBLIC_CONTACT_EMAIL` | Impressum / privacy | Contact address; defaults to `kontakt@mediathek.community`. |
 | `PUBLIC_HIDE_DEMO_NOTE` | Footer | `true` hides the example-data note. |
+| `BUNNY_DATABASE_URL` | Stats (server) | bunny.net Database connection URL. Optional — the site runs without stats. |
+| `BUNNY_DATABASE_AUTH_TOKEN` | Stats (server) | bunny.net Database auth token. Optional. |
 
-The TMDB key is never used in the browser and is not needed at runtime on Cloudflare. Site content comes from the committed catalog.
+The TMDB key is never used in the browser and is not needed at runtime on bunny.net. Site content comes from the committed catalog.
 
 ## How the site works
 
-- `output: 'server'` with `@astrojs/cloudflare` v15. Catalog pages render on-demand so they can read Cloudflare's country value (`Astro.request.cf?.country` in `src/lib/viewer.ts`).
-- Region flow: Cloudflare country → eligibility filter for links, hero, rows, collections, search and live entries. Unknown/`XX`/`T1`/missing country gets the generic view (all active links with declared regions). Local dev falls back to `GEO_FALLBACK_COUNTRY` (default `DE`) and labels it “Demo”.
+- `output: 'server'` with `astro-adapter-bunny`. Catalog pages render on-demand so they can read the CDN's country header (`CDN-RequestCountryCode` in `src/lib/viewer.ts`).
+- Region flow: edge country → eligibility filter for links, hero, rows, collections, search and live entries. Unknown/`XX`/`T1`/missing country gets the generic view (all active links with declared regions). Local dev falls back to `GEO_FALLBACK_COUNTRY` (default `DE`) and labels it “Demo”.
 - No stream URLs, manifests, DRM data or broadcaster descriptions/artwork are stored. TMDB supplies descriptions, images and trailer references. The broadcaster supplies official URL, channel, availability window, regions and technical facts.
 - Trailer embeds are click-to-load (`youtube-nocookie.com`), loaded only when a visitor opens the trailer dialog.
 - **Cast & crew boxes:** title pages show two boxes — Besetzung/Cast and Stab/Crew — from the work's `credits` snapshot (populated by `pnpm tmdb:sync` / admin sync). Each person opens the search page filtered by that TMDB person id (`/de/suche/?q=Name&person=123`); free-text search also matches credit names. The admin preserves existing credits when saving a work.
@@ -69,7 +71,7 @@ The TMDB key is never used in the browser and is not needed at runtime on Cloudf
 - Cards show a single channel-logo countdown badge only when exactly **one** link is eligible for the visitor and ends within 14 days. With **two or more** eligible links, the desktop hover/focus panel expands with a compact `Channel / Time left` table. Touch devices open the detail page instead.
 - “Leaving Soon” shows a title only when every eligible link for the visitor has a known end date and the latest one ends within 14 days.
 - Channel marks are typographic by default. To use a cleared official logo, place the unmodified SVG in `public/channels/<broadcaster>.svg` and register it in `src/lib/channels.ts`. Logos appear only in card channel labels and on the detail page's “Watch at …” button — never in the site identity, hero, footer or favicon.
-- No edge cache rule is configured yet. Catalog pages render on demand at the edge so they can read the visitor's country. Before production traffic, add a Cloudflare Cache Rule for HTML keyed by country + locale + path; static assets are already hashed and cached by the adapter.
+- No HTML edge caching is configured yet: the adapter marks rendered pages `private, no-store` by default, and catalog pages render on demand at the edge so they can read the visitor's country. Before production traffic, plan a cache strategy for HTML keyed by country + locale + path; hashed static assets are already cached immutably by the adapter's rules.
 
 ## Catalog structure
 
@@ -132,7 +134,7 @@ src/
   lib/
     types.ts        catalog schema types
     catalog.ts      glob-loads raw YAML, builds views/rows/eligibility
-    viewer.ts       Cloudflare country + local fallback
+    viewer.ts       edge country header + local fallback
     time.ts         countdown/date formatting (shared server + client)
     sections.ts     sections, page keys, slugs
     routes.ts       localized URL helpers
@@ -151,12 +153,15 @@ src/
   styles/global.css Tailwind 4 + daisyUI 5 custom theme
 ```
 
-## Cloudflare deployment notes (adapter v15)
+## bunny.net deployment notes (astro-adapter-bunny)
 
-- `@astrojs/cloudflare` v15 requires Astro ≥ 7.4.0 and no longer uses Wrangler or Cloudflare Pages. Configuration lives in `cloudflare.config.ts` and deployment uses the `cf` CLI.
-- `imageService: 'passthrough'` is intentional: images come from TMDB's image CDN or local demo SVGs, not from Cloudflare Images.
-- `sourceMap`/minification: for readable Worker errors in development, set `vite.build.minify = false` locally if needed.
-- The build output is written under `.cloudflare/output/v1/workers/default/` (bundle + assets) rather than a `dist/` folder; `pnpm build && pnpm preview` serves it locally on `workerd`.
+- `astro-adapter-bunny` ≥ 0.5 requires Astro ≥ 7.4. `astro build` writes the server bundle and assets under `dist/` plus the deploy manifest `.bunny/build.json`. The adapter only builds; it does not deploy.
+- Deploying is done by the adapter's GitHub Actions (`voorhoede/astro-adapter-bunny/actions/deploy@0.5.0`…): every build becomes its own **release** (own storage zone, Edge Script and URL), and each branch's pull zone moves to the branch's newest release. A rollback moves a pull zone back to an earlier release. See `.github/drafts/workflows/04-publish.yml` and the adapter's `docs/`.
+- `bunny.config.ts` (project root) configures how the deploy makes resources: storage region `DE`, pull zone `EU`, TLS ≥ 1.2 and **anonymized IPs in the logs**. The deploy actions read this file; the build ignores it.
+- The pinned adapter version matters: `astro-adapter-bunny` is still young. Read its changelog before any bump and rebuild + look at a release URL after changing versions.
+- `pnpm preview` needs **Deno 2** installed (the adapter's preview runs the built script under Deno).
+- Edge Script secrets/variables (`BUNNY_DATABASE_URL`, `BUNNY_DATABASE_AUTH_TOKEN`, `GEO_FALLBACK_COUNTRY`, operator settings) are passed to the deploy action as `secrets`/`variables` (one `NAME=value` per line) and read at runtime through `src/lib/runtime-env.ts`.
+- Anonymous stats (optional) live in a bunny.net Database, schema in `migrations/0001_stats.sql`. Without `BUNNY_DATABASE_*` the hit endpoint answers `204` and “Das war YYYY” / “This was YYYY” shows its empty state.
 
 ## Legal / content notes
 

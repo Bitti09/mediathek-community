@@ -1,182 +1,94 @@
-# Migration plan: Cloudflare adapter → bunny.net adapter
+# Migration runbook: Cloudflare → bunny.net (`astro-adapter-bunny`)
 
-Status: **prepared, not executed.** This document is the runbook for switching the site
-from `@astrojs/cloudflare` (Workers) to `@bunny.net/astro-adapter` (bunny.net Edge
-Scripting + Bunny Storage). Nothing in the site is deployed yet, so this switch is
-still cheap.
+Status: **code ported, not yet deployed.** The site runs on
+[`astro-adapter-bunny`](https://github.com/voorhoede/astro-adapter-bunny) 0.5.0
+(pinned exact) — the community adapter for bunny.net Edge Scripting chosen over
+bunny.net's own lab adapter. The Cloudflare adapter, `cf` CLI, `cloudflare.config.ts`
+and `src/worker.ts` are gone. Read this before the first deploy and before any
+adapter bump.
 
-## Why this fits the site
+## Adapter facts (from the adapter package and repo)
 
-- The site renders per request (`output: 'server'`) to do country-aware filtering.
-  Edge Scripting renders Astro SSR per request on bunny.net's edge — same model.
-- Images use `imageService: 'passthrough'` (TMDB CDN + local demo SVGs). The bunny
-  adapter's Optimizer image service is not usable yet and `sharp` cannot run on the
-  edge; passthrough avoids both problems entirely.
-- No `Astro.session`, no server islands with `sharp`, no native modules. The catalog
-  is bundled YAML, so the edge bundle stays small (well under the 10 MB Edge Scripting
-  limit).
-- The adapter sets `Cache-Control: private, no-store` on responses that do not set
-  their own, which is what country-aware HTML needs.
+- Package: `astro-adapter-bunny`, **0.5.0**. Peer `astro ^7.4.0` — matches our Astro 7.5.2.
+  Still young: pin exact, read its changelog before any bump.
+- `astro build` writes the server bundle + assets under `dist/` and the deploy
+  manifest `.bunny/build.json` (gitignored). The adapter **only builds**; deployment
+  is done by its GitHub Actions (`voorhoede/astro-adapter-bunny/actions/*`).
+- One build = one **release**: own storage zone, own Edge Script, own `b-cdn.net` URL
+  (kept out of search engines). Each branch has a pull zone that moves to the branch's
+  newest release; production is the default branch's pull zone. Rollback = move the
+  pull zone back to an earlier release.
+- Runtime: `@bunny.net/edgescript-sdk`, `Astro.clientAddress` from `x-real-ip`, visitor
+  request rebuilt from `host`/`x-forwarded-proto`. No `Astro.locals.runtime`.
+  Rendered pages get `Cache-Control: private, no-store` unless the page sets its own.
+- `imageService`: default `compile` — build-time service for prerendered pages,
+  originals through `/_image` on demand. The site only uses `<img>` with TMDB URLs,
+  so no image service runs on the edge. `sharp` never needs to run there.
+- `astro preview` runs the built script under **Deno 2** (`--allow-env --allow-net
+  --allow-read --allow-sys`). `astro dev` is a plain Node dev server.
+- `bunny.config.ts` (project root, `defineConfig` from `astro-adapter-bunny/config`)
+  is read by the deploy actions only: storage `DE`, pull zone `EU`, TLS ≥ 1.2,
+  `anonymizeIps: true` (no visitor IPs in logs).
+- Pull-zone settings the deploy enforces anyway: Smart Cache off, cookies enabled.
+- Env: Edge Script secrets/variables are read at runtime via `process.env` /
+  `Deno.env`; `src/lib/runtime-env.ts` covers both plus build-time `import.meta.env`
+  fallback. Pass values to the deploy action as `secrets`/`variables`
+  (one `NAME=value` per line).
 
-## Adapter facts (from `BunnyWay/bunny-adapters`, adapter README)
+## What the port changed (already done)
 
-- Package: `@bunny.net/astro-adapter`, **0.1.0, lab / work in progress**. Pin the exact
-  version: options, build output and `.bunny/build.json` can change in a minor release.
-  The Bunny docs themselves say: do not run this in production. Decide consciously
-  whether that is acceptable for Mediathek.community, or wait for a stable release.
-- Peer dependency: `astro ^7.0.0` — matches our Astro 7.5.2.
-- Build output: `dist/index.js` (the Edge Script) + `dist/client` (assets and
-  prerendered pages) + `.bunny/build.json` (deploy manifest, gitignore it).
-- Runtime: Deno 2 (`astro preview` for the built site needs Deno; `astro dev` works
-  as always). `node:` built-ins mostly work over a virtual FS that is scratch-only.
-- Deploy: `bunny lab deploy astro` (experimental CLI) builds, creates a storage zone +
-  Edge Script + pull zone, uploads and publishes. Manual alternative: upload
-  `dist/client` to a storage zone, `bunny scripts deploy dist/index.js`, set the
-  `BUNNY_*` variables yourself. `bunny lab undeploy astro` removes everything.
-- Pull zone settings the deploy applies: cookies enabled, Smart Cache off (so
-  `routeRules` cache headers count), cache override off. Do these by hand for a manual
-  deploy: `EnableSmartCache: false`, `DisableCookies: false`.
-- Edge context on every page: `Astro.locals.runtime` with `{ country, requestId,
-  clientAddress, waitUntil, caches, env }` (type `BunnyRuntime`).
-- Script env vars: `BUNNY_STORAGE_ZONE`, `BUNNY_STORAGE_HOST`, `BUNNY_STORAGE_KEY`
-  (read-only), `BUNNY_ASSET_PREFIX`, optionally `BUNNY_SESSION_ZONE`/`BUNNY_SESSION_KEY`
-  (sessions) and `BUNNY_API_KEY`/`BUNNY_PULLZONE_ID` (cache purge). Storage passwords
-  are never adapter options, so they cannot leak into the bundle.
-- Country detection: bunny.net adds `CDN-RequestCountryCode` to every request (same
-  idea as `request.cf.country` on Cloudflare). Locally the header is absent.
+1. **Adapter/config:** `astro.config.mjs` → `bunny()`; `package.json` →
+   `astro-adapter-bunny@0.5.0` + `@bunny.net/database-client@0.0.3`, `deploy` script is
+   `astro build`; `workerd` dropped from `pnpm-workspace.yaml`; `.bunny/` gitignored;
+   `bunny.config.ts` added. Removed `cloudflare.config.ts`, `src/worker.ts`,
+   `src/lib/stats-sync.ts` (the D1→backup mirror had no counterpart; bunny.net replicates
+   and backs up the database itself, and Edge Scripting has no cron).
+2. **Stats (Bunny Database):** `src/lib/stats.ts` now uses `connect()` from
+   `@bunny.net/database-client` (D1-shaped `prepare().bind().all()/.first()`, `batch()`
+   one transaction). SQL in `migrations/0001_stats.sql` is unchanged SQLite minus the
+   `sync_meta` mirror table. `getStatsDb()` returns `null` without `BUNNY_DATABASE_URL`
+   → `/api/hit` answers 204 and the year-in-review page shows its empty state.
+   `/api/hit` awaits the write before the 204 (no `waitUntil` hook reaches route code).
+3. **Runtime config:** `src/lib/runtime-env.ts` replaces `cloudflare:workers` env reads
+   in `ImprintPage`/`PrivacyPage` (operator name/address/contact email) and the stats
+   module.
+4. **Copy/legal:** About (DE+EN, tech + region paragraphs), Privacy (DE+EN, hosting,
+   region detection, aggregate counts, shared-with list), README, workflow drafts all
+   name bunny.net now. Legal texts are still templates and need review (unchanged
+   caveat).
 
-## Step 1 — dependencies and build config
+## First deploy checklist
 
-1. `astro.config.mjs`:
-   - replace `import cloudflare from '@astrojs/cloudflare'` with
-     `import bunny from '@bunny.net/astro-adapter'`
-   - `adapter: bunny()` (keep `imageService` at the adapter default `noop`; our images
-     are remote URLs and local SVGs, so no image service is involved)
-   - keep `output: 'server'`, `site`, `session: false`, the Tailwind vite plugin.
-2. `package.json`:
-   - remove `@astrojs/cloudflare` dependency and `cf` devDependency
-   - add `"@bunny.net/astro-adapter": "0.1.0"` (exact pin)
-   - `deploy` script → `astro build && bunny lab deploy astro` (or the manual variant)
-   - engines note: Node for the build, Deno 2 for `astro preview`.
-3. Delete `cloudflare.config.ts` and `src/worker.ts`.
-4. `pnpm-workspace.yaml`: drop `workerd: true` from `allowBuilds` (keep `esbuild`,
-   which the adapter bundles with).
-5. `.gitignore`: add `.bunny/` (build manifest); `.cloudflare/`, `.wrangler/`, `.dev.vars`
-   can go once nothing Cloudflare remains.
-
-## Step 2 — country detection (`src/lib/viewer.ts`)
-
-Already prepared: `resolveViewerCountry()` accepts **both** `request.cf?.country`
-(current Cloudflare runtime) and the `CDN-RequestCountryCode` header (bunny.net),
-returning `CountrySource = 'edge' | 'fallback' | 'none'`. After the switch only the
-header path is hit; nothing else changes. `GEO_FALLBACK_COUNTRY` keeps working for
-local dev/preview and must stay unset in production.
-
-## Step 3 — runtime env (legal pages)
-
-`src/components/pages/ImprintPage.astro` and `PrivacyPage.astro` read
-`PUBLIC_OPERATOR_*` / `PUBLIC_CONTACT_EMAIL` via `import { env } from 'cloudflare:workers'`.
-After the switch read them from `Astro.locals.runtime.env` (Bunny script environment
-variables) with `import.meta.env` as fallback:
-
-```ts
-const runtimeEnv = (Astro.locals.runtime as { env?: Record<string, unknown> } | undefined)?.env;
-```
-
-Declare the runtime type in `src/env.d.ts` (adapter README):
-
-```ts
-type BunnyRuntime = import('@bunny.net/astro-adapter').BunnyRuntime;
-declare namespace App {
-  interface Locals {
-    runtime: BunnyRuntime;
-  }
-}
-```
-
-Set the `PUBLIC_*` values with `bunny scripts env set` (secrets with `--secret` where
-appropriate) or in the Edge Script dashboard.
-
-Also replace the `cfContext.waitUntil` use in `src/pages/api/hit.ts` with
-`Astro.locals.runtime.waitUntil` (adapter supports `waitUntil`).
-
-## Step 4 — stats (the one real decision)
-
-Current stats stack is Cloudflare-native and cannot move unchanged:
-
-| Piece | Today | On bunny.net |
-| --- | --- | --- |
-| `src/lib/stats.ts` | SQL over D1 (`cloudflare:workers` env, `D1DatabaseLike`) | Needs a SQL backend or goes dormant |
-| `migrations/0001_stats.sql` | D1 schema (zero-PII daily rollups) | Port to the target backend |
-| `src/lib/stats-sync.ts` + `src/worker.ts` scheduled trigger | Hourly D1 → EU backup D1 mirror | No cron on Edge Scripting; drop or re-home |
-| Year-in-review (December) | Reads D1, falls back to empty stats | Works, shows empty state without a DB |
-
-Good news: the code already degrades gracefully. `getStatsDb()` returns `null`, the
-`/api/hit` endpoint answers `204` without recording, and the year-in-review page renders
-the empty state. So the site can go live on bunny.net with **no stats at all** and add a
-backend later.
-
-Options when stats should keep working:
-
-- **Bunny Database** (`@bunny.net/database-client`, `connect()` with
-  `BUNNY_DATABASE_URL` / `BUNNY_DATABASE_AUTH_TOKEN`): prepared statements like D1, so
-  `D1DatabaseLike` maps over almost 1:1. Verify the SQL dialect against
-  `migrations/0001_stats.sql` before porting.
-- **Bunny Storage object counters**: cheap but weak for the year-in-review rollups.
-- **External analytics**: contradicts the project's no-tracking stance unless it stays
-  server-side and aggregate-only.
-
-The hourly backup sync has no Edge Scripting equivalent; a second write target or a
-scheduled external job would replace it.
-
-## Step 5 — copy and legal text
-
-Mentions of Cloudflare that must be reworded when the switch goes live:
-
-- `src/components/pages/AboutPage.astro` — DE + EN: "Cloudflare liefert uns das
-  ungefähre Land …", "für Cloudflare eingerichtet".
-- `src/components/pages/PrivacyPage.astro` — section "Hosting und Auslieferung über
-  Cloudflare" (processor wording, Art. 28 DSGVO): reword to bunny.net (bunny.net
-  d.o.o., EU) and link bunny.net's privacy policy.
-- `README.md` — architecture, scripts table, deployment notes (whole section).
-- `src/lib/viewer.ts` comments (already updated to mention both hosts).
-- `.github/drafts/` — `01-validate.yml` builds "for Cloudflare workerd", `04-publish.yml`
-  deploys with the `cf` CLI and `CLOUDFLARE_*` secrets. Replace with `bunny lab deploy
-  astro` / `bunny scripts deploy` and `BUNNY_*` secrets; drop `cloudflare.config.ts`
-  from path triggers.
-
-## Step 6 — deploy and verify
-
-```bash
-pnpm install
-pnpm validate && pnpm check && pnpm build     # build writes dist/ + .bunny/build.json
-npx astro preview                             # needs Deno 2; local storage emulator
-bunny lab deploy astro                        # or the manual storage + scripts deploy
-```
-
-Post-deploy checks:
-
-- `/de/` and `/en/` render; hero, rows and hover cards work.
-- Region behavior: from a DE IP the header shows "Deine Region: Deutschland"; from any
-  other country the region-aware filtering applies; `CDN-RequestCountryCode` present.
-- `/api/hit` returns `204` (and no error in script logs without a DB).
-- Asset caching: `_astro/*` responses carry long-lived cache headers (adapter's
-  `assetCacheControl`), HTML is `private, no-store` unless a `routeRules` entry sets
-  otherwise. Smart Cache must be **off** in the pull zone or `routeRules` is ignored.
-- Cookies: `DisableCookies` must be off on the pull zone if anything sets cookies.
-- Custom domain `mediathek.community` points at the pull zone the CLI created.
+1. bunny.net account with a scoped API key (CDN Pull Zones / Storage Zones / Edge
+   Scripts, read+write) → repository secret `BUNNYNET_API_KEY`.
+2. Optional stats: create a bunny.net Database, run `migrations/0001_stats.sql`, put
+   `BUNNY_DATABASE_URL` + `BUNNY_DATABASE_AUTH_TOKEN` in secrets. Without them the site
+   runs fine.
+3. Promote `.github/drafts/workflows/04-publish.yml` (see the drafts README), set
+   `BUNNYNET_DEPLOY_ENABLED=true`. The deploy action makes a release, checks its URL,
+   then moves the branch pull zone.
+4. After the first production deploy, add the `mediathek.community` hostname to the
+   production pull zone **manually in the dashboard**, then run the workflow again so
+   the release's `b-cdn.net` hostname gets `X-Robots-Tag: noindex`.
+5. Verify on the release/branch URL: country-aware rows (compare `CDN-RequestCountryCode`
+   behaviour from two regions), 404 page, empty states, `/api/hit` 204, asset caching,
+   `GEO_FALLBACK_COUNTRY` **unset** (it must never be set in production).
+6. Rendered HTML is `private, no-store` — fine for launch, but plan a country + locale +
+   path cache strategy before real traffic (see README).
 
 ## Rollback
 
-The whole switch is source-level and reversible: revert the commit, redeploy on
-Cloudflare with `cf deploy`. No data migration is involved except whatever stats
-backend is chosen (keep the D1 databases until the bunny.net stats path is proven, then
-export and close).
+- `voorhoede/astro-adapter-bunny/actions/rollback` moves the branch pull zone back to
+  an earlier release by name (also from a checkout via `actions/try/run.ts --github`,
+  works when GitHub Actions is down).
+- Code rollback: `git revert` the port commits and redeploy; nothing in `catalog/`
+  or `i18n/` changed shape.
+- Stats: keep the Bunny Database or drop its secrets — both are safe states.
 
-## Open questions before executing
+## Open items
 
-1. **Lab adapter in production?** 0.1.0 is explicitly "do not run in production". Ship
-   on it (pinned), or stay on Cloudflare until a stable adapter release?
-2. **Stats**: dormant (recommended first step), Bunny Database, or other backend?
-3. **Deploy path**: `bunny lab deploy astro` (one command, experimental) vs. manual
-   `bunny scripts deploy` + storage upload (more control, more steps).
+- TMDB key in `.env` (build-time sync) and real `PUBLIC_OPERATOR_*` values are still
+  user-side.
+- Confirm the first real broadcaster set (ARD/ZDF/ARTE vs. others incl. Rai).
+- HTML caching strategy before public traffic (deploys make a release every time;
+  HTML renders per request).

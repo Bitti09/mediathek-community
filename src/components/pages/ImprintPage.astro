@@ -1,26 +1,19 @@
 ---
-import { env as cfEnv } from 'cloudflare:workers';
 import type { Lang } from '../../lib/types';
 import InfoShell from '../InfoShell.astro';
 import ObfuscatedText from '../ObfuscatedText.astro';
 import { t } from '../../lib/i18n';
+import { readRuntimeEnv } from '../../lib/runtime-env';
 
 interface Props {
   lang: Lang;
 }
 
-function readConfig(key: string): string {
-  const fromRuntime = (cfEnv as Record<string, unknown> | undefined)?.[key];
-  if (typeof fromRuntime === 'string' && fromRuntime.trim()) return fromRuntime.trim();
-  const fromBuild = (import.meta.env as Record<string, unknown>)[key];
-  return typeof fromBuild === 'string' ? fromBuild.trim() : '';
-}
-
 const { lang } = Astro.props;
 const de = lang === 'de';
-const operator = readConfig('PUBLIC_OPERATOR_NAME') || (de ? '[Name folgt]' : '[Name pending]');
-const address = readConfig('PUBLIC_OPERATOR_ADDRESS') || (de ? '[Zustelladresse folgt]' : '[Delivery address pending]');
-const email = readConfig('PUBLIC_CONTACT_EMAIL') || 'kontakt@mediathek.community';
+const operator = readRuntimeEnv('PUBLIC_OPERATOR_NAME') || (de ? '[Name folgt]' : '[Name pending]');
+const address = readRuntimeEnv('PUBLIC_OPERATOR_ADDRESS') || (de ? '[Zustelladresse folgt]' : '[Delivery address pending]');
+const email = readRuntimeEnv('PUBLIC_CONTACT_EMAIL') || 'kontakt@mediathek.community';
 ---
 
 <InfoShell

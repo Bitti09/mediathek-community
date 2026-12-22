@@ -1,4 +1,4 @@
-# DRAFT — promote to .github/workflows/04-publish.yml and configure Cloudflare
+# DRAFT — promote to .github/workflows/04-publish.yml and configure bunny.net
 # deployment credentials. The deploy step is gated by a repository variable so
 # the workflow can be promoted before deployment is enabled.
 name: Publish site
@@ -12,13 +12,14 @@ on:
       - "public/**"
       - "scripts/**"
       - "astro.config.mjs"
-      - "cloudflare.config.ts"
+      - "bunny.config.ts"
       - "package.json"
       - "pnpm-lock.yaml"
   workflow_dispatch:
 
 permissions:
   contents: read
+  deployments: read
 
 concurrency:
   group: publish-production
@@ -55,17 +56,24 @@ jobs:
       - name: Build
         run: pnpm build
 
-      # The Astro Cloudflare adapter v15 uses the `cf` CLI (not Wrangler/Pages).
-      # Set repository/environment variable CLOUDFLARE_DEPLOY_ENABLED=true and the
-      # CLOUDFLARE_API_TOKEN + CLOUDFLARE_ACCOUNT_ID secrets after verifying which
-      # auth variables the current `cf` CLI expects.
-      - name: Deploy with cf CLI
-        if: ${{ vars.CLOUDFLARE_DEPLOY_ENABLED == 'true' }}
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: pnpm exec cf deploy
+      # Deploy with the astro-adapter-bunny GitHub Action: every build becomes
+      # its own release (storage zone + Edge Script + pull zone). Set the
+      # repository/environment secret BUNNYNET_API_KEY (scoped API key with
+      # CDN Pull Zones / Storage Zones / Edge Scripts read+write) and the
+      # BUNNYNET_DEPLOY_ENABLED=true variable after verifying the account.
+      - name: Deploy to bunny.net
+        if: ${{ vars.BUNNYNET_DEPLOY_ENABLED == 'true' }}
+        uses: voorhoede/astro-adapter-bunny/actions/deploy@0.5.0
+        with:
+          bunny_api_key: ${{ secrets.BUNNYNET_API_KEY }}
+          secrets: |
+            BUNNY_DATABASE_URL=${{ secrets.BUNNY_DATABASE_URL }}
+            BUNNY_DATABASE_AUTH_TOKEN=${{ secrets.BUNNY_DATABASE_AUTH_TOKEN }}
+          variables: |
+            PUBLIC_OPERATOR_NAME=${{ vars.PUBLIC_OPERATOR_NAME }}
+            PUBLIC_OPERATOR_ADDRESS=${{ vars.PUBLIC_OPERATOR_ADDRESS }}
+            PUBLIC_CONTACT_EMAIL=${{ vars.PUBLIC_CONTACT_EMAIL }}
 
       - name: Deployment skipped notice
-        if: ${{ vars.CLOUDFLARE_DEPLOY_ENABLED != 'true' }}
-        run: echo "Build verified. Deployment is disabled until vars.CLOUDFLARE_DEPLOY_ENABLED is set to true."
+        if: ${{ vars.BUNNYNET_DEPLOY_ENABLED != 'true' }}
+        run: echo "Build verified. Deployment is disabled until vars.BUNNYNET_DEPLOY_ENABLED is set to true."

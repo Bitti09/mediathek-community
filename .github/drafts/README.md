@@ -6,10 +6,10 @@ These files are **drafts only**. Nothing in this folder runs automatically: GitH
 
 | Draft | Trigger | What it is meant to do |
 | --- | --- | --- |
-| `workflows/01-validate.yml` | Pull requests touching catalog/site code, manual | Install, validate the YAML catalog, type-check and build on `workerd`. |
+| `workflows/01-validate.yml` | Pull requests touching catalog/site code, manual | Install, validate the YAML catalog, type-check and build. |
 | `workflows/02-intake-draft-pr.yml` | Issue receives label `intake:approved` | Read the issue form, check the official URL once, resolve TMDB, create a branch and open a **draft PR**. Never pushes `main`. |
 | `workflows/03-update-from-issue.yml` | Issue receives label `update:approved`, or a maintainer comments `/update link` / `/update tmdb` | Run the requested update for one target, then open/update a PR with the file diff. |
-| `workflows/04-publish.yml` | Push to `main`, manual | Validate, type-check, build and (once enabled) deploy with the Cloudflare `cf` CLI. |
+| `workflows/04-publish.yml` | Push to `main`, manual | Validate, type-check, build and (once enabled) deploy to bunny.net with the `astro-adapter-bunny` deploy action. |
 | `workflows/05-refresh-cleanup.yml` | Optional daily schedule (off by default), manual | Re-check links per broadcaster, update link files, and propose a cleanup PR for confirmed-ended links. Manual-first default: leave this disabled. |
 
 Issue forms live in `issue-forms/`:
@@ -50,7 +50,7 @@ On an update issue (maintainers only):
    - repository secret `BOT_APP_PRIVATE_KEY`
    - When minting the token with `actions/create-github-app-token`, allow it to create pull requests/branches. Using a GitHub App instead of the default `GITHUB_TOKEN` makes the bot's PRs trigger normal PR checks and keeps the bot identity separate from the maintainer.
 3. **TMDB:** add repository secret `TMDB_READ_ACCESS_TOKEN` (preferred) or `TMDB_API_KEY`. The intake/update scripts read it server-side only.
-4. **Cloudflare deploy (optional for `04-publish.yml`):** add `CLOUDFLARE_API_TOKEN` + `CLOUDFLARE_ACCOUNT_ID` secrets, verify the current `cf` CLI auth variables, then set repository variable `CLOUDFLARE_DEPLOY_ENABLED=true`. Until then the deploy step is skipped.
+4. **bunny.net deploy (optional for `04-publish.yml`):** add the `BUNNYNET_API_KEY` secret (scoped API key: CDN Pull Zones / Storage Zones / Edge Scripts, read+write) and optional `BUNNY_DATABASE_URL` + `BUNNY_DATABASE_AUTH_TOKEN` secrets for anonymous stats, then set repository variable `BUNNYNET_DEPLOY_ENABLED=true`. Until then the deploy step is skipped.
 5. **Scheduled refresh:** only after implementing `refresh.mjs` / `cleanup.mjs` and testing on a fork, set repository variable `ENABLE_SCHEDULED_REFRESH=true`. Leave it unset for the manual-first launch.
 6. **Branch protection on `main`:** require the validation check and at least one review/approval for non-maintainer PRs. For a solo maintainer the merge itself is the approval; bots still never push `main`.
 7. **Implement the scripts** under `scripts/github/` using the shared catalog core and CLI:

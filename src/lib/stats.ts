@@ -1,19 +1,8 @@
-import { env as cfEnv } from 'cloudflare:workers';
+import { connect, type Database, type Statement } from '@bunny.net/database-client';
 import type { Catalog } from './catalog';
+import { readRuntimeEnv } from './runtime-env';
 import { SECTION_KEYS } from './sections';
 import type { Lang } from './types';
-
-export interface D1PreparedStatementLike {
-  bind(...values: unknown[]): D1PreparedStatementLike;
-  all<T = Record<string, unknown>>(): Promise<{ results: T[] }>;
-  first<T = Record<string, unknown>>(): Promise<T | null>;
-  run(): Promise<unknown>;
-}
-
-export interface D1DatabaseLike {
-  prepare(query: string): D1PreparedStatementLike;
-  batch(statements: D1PreparedStatementLike[]): Promise<unknown[]>;
-}
 
 export type StatEvent = 'view' | 'watch';
 export type StatTargetType = 'work' | 'section' | 'collection' | 'live' | 'page';
@@ -31,20 +20,26 @@ export interface StatHitInput {
   day?: string;
 }
 
-export function getStatsDb(): D1DatabaseLike | null {
-  try {
-    const db = (cfEnv as Record<string, unknown> | undefined)?.STATS_DB as D1DatabaseLike | undefined;
-    return db && typeof db.prepare === 'function' ? db : null;
-  } catch {
-    return null;
-  }
-}
+let cachedDb: Database | null | undefined;
 
-export function getBackupStatsDb(): D1DatabaseLike | null {
+/**
+ * Anonymous stats database (bunny.net Database, SQLite-compatible). Returns
+ * null when no credentials are configured — every consumer must keep working
+ * without stats.
+ */
+export function getStatsDb(): Database | null {
+  if (cachedDb !== undefined) return cachedDb;
   try {
-    const db = (cfEnv as Record<string, unknown> | undefined)?.STATS_DB_BACKUP as D1DatabaseLike | undefined;
-    return db && typeof db.prepare === 'function' ? db : null;
+    const url = readRuntimeEnv('BUNNY_DATABASE_URL');
+    if (!url) {
+      cachedDb = null;
+      return null;
+    }
+    const authToken = readRuntimeEnv('BUNNY_DATABASE_AUTH_TOKEN') || undefined;
+    cachedDb = connect({ url, authToken });
+    return cachedDb;
   } catch {
+    cachedDb = null;
     return null;
   }
 }
@@ -113,7 +108,7 @@ const VALID_PAGE_IDS = new Set(['page:home', 'page:search', 'page:about', 'page:
 
 /**
  * Strict catalog allowlist validation so arbitrary or spam slugs can never
- * bloat or pollute D1 tables.
+ * bloat or pollute the stats tables.
  */
 export function validateStatTarget(
   catalog: Catalog,
@@ -159,9 +154,9 @@ export function validateStatTarget(
   };
 }
 
-export async function recordStatHit(db: D1DatabaseLike, hit: StatHitInput): Promise<void> {
+export async function recordStatHit(db: Database, hit: StatHitInput): Promise<void> {
   const day = hit.day ?? utcDayString();
-  const statements: D1PreparedStatementLike[] = [
+  const statements: Statement[] = [
     db
       .prepare(
         `INSERT INTO daily_stats (day, event, target_type, target_id, channel, lang, count)
@@ -265,7 +260,7 @@ export function emptyYearStats(year: number): YearInReviewStats {
   };
 }
 
-export async function getYearInReviewStats(db: D1DatabaseLike, year: number): Promise<YearInReviewStats> {
+export async function getYearInReviewStats(db: Database, year: number): Promise<YearInReviewStats> {
   const from = `${year}-01-01`;
   const to = `${year + 1}-01-01`;
 
@@ -396,62 +391,62 @@ export async function getYearInReviewStats(db: D1DatabaseLike, year: number): Pr
 
   const result = emptyYearStats(year);
 
-  for (const row of totalsRes.results ?? []) {
+  for (const row of totalsRes) {
     if (row.event === 'view') result.totalViews = Number(row.total ?? 0);
     if (row.event === 'watch') result.totalWatches = Number(row.total ?? 0);
   }
   result.distinctWorksViewed = Number(distinctWorksRes?.total ?? 0);
 
-  for (const row of monthlyRes.results ?? []) {
+  for (const row of monthlyRes) {
     const bucket = result.monthly[row.month - 1];
     if (!bucket) continue;
     if (row.event === 'view') bucket.views = Number(row.total ?? 0);
     if (row.event === 'watch') bucket.watches = Number(row.total ?? 0);
   }
 
-  result.topWorks = (topWorksRes.results ?? []).map((r) => ({
+  result.topWorks = (topWorksRes).map((r) => ({
     targetId: r.targetId,
     views: Number(r.views ?? 0),
     watches: Number(r.watches ?? 0),
   }));
-  result.topChannels = (channelsRes.results ?? []).map((r) => ({
+  result.topChannels = (channelsRes).map((r) => ({
     channel: r.channel,
     watches: Number(r.watches ?? 0),
   }));
-  result.topSections = (sectionsRes.results ?? []).map((r) => ({
+  result.topSections = (sectionsRes).map((r) => ({
     sectionId: r.sectionId,
     views: Number(r.views ?? 0),
   }));
-  result.topReferrers = (referrersRes.results ?? []).map((r) => ({
+  result.topReferrers = (referrersRes).map((r) => ({
     host: r.host,
     count: Number(r.count ?? 0),
   }));
-  result.topCountries = (countriesRes.results ?? []).map((r) => ({
+  result.topCountries = (countriesRes).map((r) => ({
     country: r.country,
     count: Number(r.count ?? 0),
   }));
-  result.devices = (devicesRes.results ?? []).map((r) => ({
+  result.devices = (devicesRes).map((r) => ({
     device: r.device,
     count: Number(r.count ?? 0),
   }));
-  result.languages = (langsRes.results ?? [])
+  result.languages = (langsRes)
     .filter((r) => r.lang === 'de' || r.lang === 'en')
     .map((r) => ({ lang: r.lang as Lang, views: Number(r.views ?? 0) }));
-  result.availableYears = (yearsRes.results ?? [])
+  result.availableYears = (yearsRes)
     .map((r) => Number(r.year))
     .filter((y) => Number.isFinite(y) && y >= 2024 && y <= 2100);
 
   return result;
 }
 
-export async function getDailyTotals(db: D1DatabaseLike, day: string): Promise<{ views: number; watches: number }> {
+export async function getDailyTotals(db: Database, day: string): Promise<{ views: number; watches: number }> {
   const res = await db
     .prepare(`SELECT event, SUM(count) AS total FROM daily_stats WHERE day = ? GROUP BY event`)
     .bind(day)
     .all<{ event: string; total: number }>();
   let views = 0;
   let watches = 0;
-  for (const row of res.results ?? []) {
+  for (const row of res) {
     if (row.event === 'view') views = Number(row.total ?? 0);
     if (row.event === 'watch') watches = Number(row.total ?? 0);
   }
@@ -459,7 +454,7 @@ export async function getDailyTotals(db: D1DatabaseLike, day: string): Promise<{
 }
 
 export async function getMonthlyTotals(
-  db: D1DatabaseLike,
+  db: Database,
   year: number,
   month: number,
 ): Promise<{ views: number; watches: number }> {
@@ -472,7 +467,7 @@ export async function getMonthlyTotals(
     .all<{ event: string; total: number }>();
   let views = 0;
   let watches = 0;
-  for (const row of res.results ?? []) {
+  for (const row of res) {
     if (row.event === 'view') views = Number(row.total ?? 0);
     if (row.event === 'watch') watches = Number(row.total ?? 0);
   }

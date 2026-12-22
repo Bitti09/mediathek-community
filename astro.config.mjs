@@ -1,20 +1,20 @@
 // @ts-check
 import { defineConfig } from 'astro/config';
-import cloudflare from '@astrojs/cloudflare';
+import bunny from 'astro-adapter-bunny';
 import tailwindcss from '@tailwindcss/vite';
 
-// https://docs.astro.build/en/guides/integrations-guide/cloudflare/
+// https://github.com/voorhoede/astro-adapter-bunny
 export default defineConfig({
   site: 'https://mediathek.community',
-  // Catalog pages read Cloudflare's country value on the request. Rendering runs
-  // on-demand at the edge; assets, TMDB images and demo artwork are static.
+  // Catalog pages read the request's country on the edge. Rendering runs
+  // on-demand in the Edge Script; assets and demo artwork are static files in
+  // Bunny Storage. imageService 'compile' (the default) keeps Astro's own
+  // image service for prerendered pages and serves originals through /_image
+  // on-demand, since Edge Scripts cannot run Sharp.
   output: 'server',
   session: false,
   devToolbar: { enabled: false },
-  adapter: cloudflare({
-    // TMDB images are loaded from image.tmdb.org; demo artwork is local SVG.
-    imageService: 'passthrough',
-  }),
+  adapter: bunny(),
   vite: {
     plugins: [tailwindcss()],
   },

@@ -31,7 +31,7 @@ function isSameOrigin(request: Request): boolean {
   }
 }
 
-export const POST: APIRoute = async ({ request, locals }) => {
+export const POST: APIRoute = async ({ request }) => {
   if (!isSameOrigin(request) || isLikelyBotOrPrefetch(request)) {
     return new Response(null, { status: 204, headers: NO_STORE_HEADERS });
   }
@@ -85,12 +85,8 @@ export const POST: APIRoute = async ({ request, locals }) => {
     console.error('Failed to record anonymous stat hit:', error);
   });
 
-  const cfContext = (locals as { cfContext?: { waitUntil?: (p: Promise<unknown>) => void } })?.cfContext;
-  if (cfContext?.waitUntil) {
-    cfContext.waitUntil(task);
-  } else {
-    await task;
-  }
+  // No waitUntil hook on this runtime, so the write completes before the 204.
+  await task;
 
   return new Response(null, { status: 204, headers: NO_STORE_HEADERS });
 };

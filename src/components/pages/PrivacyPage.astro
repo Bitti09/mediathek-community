@@ -1,26 +1,19 @@
 ---
-import { env as cfEnv } from 'cloudflare:workers';
 import type { Lang } from '../../lib/types';
 import InfoShell from '../InfoShell.astro';
 import ObfuscatedText from '../ObfuscatedText.astro';
 import { t } from '../../lib/i18n';
+import { readRuntimeEnv } from '../../lib/runtime-env';
 
 interface Props {
   lang: Lang;
 }
 
-function readConfig(key: string): string {
-  const fromRuntime = (cfEnv as Record<string, unknown> | undefined)?.[key];
-  if (typeof fromRuntime === 'string' && fromRuntime.trim()) return fromRuntime.trim();
-  const fromBuild = (import.meta.env as Record<string, unknown>)[key];
-  return typeof fromBuild === 'string' ? fromBuild.trim() : '';
-}
-
 const { lang } = Astro.props;
 const de = lang === 'de';
-const operator = readConfig('PUBLIC_OPERATOR_NAME') || (de ? '[Name folgt]' : '[Name pending]');
-const address = readConfig('PUBLIC_OPERATOR_ADDRESS') || (de ? '[Zustelladresse folgt]' : '[Delivery address pending]');
-const email = readConfig('PUBLIC_CONTACT_EMAIL') || 'kontakt@mediathek.community';
+const operator = readRuntimeEnv('PUBLIC_OPERATOR_NAME') || (de ? '[Name folgt]' : '[Name pending]');
+const address = readRuntimeEnv('PUBLIC_OPERATOR_ADDRESS') || (de ? '[Zustelladresse folgt]' : '[Delivery address pending]');
+const email = readRuntimeEnv('PUBLIC_CONTACT_EMAIL') || 'kontakt@mediathek.community';
 ---
 
 <InfoShell
@@ -49,19 +42,19 @@ const email = readConfig('PUBLIC_CONTACT_EMAIL') || 'kontakt@mediathek.community
           E-Mail: <ObfuscatedText value={email} kind="email" />
         </p>
 
-        <h2>Hosting und Auslieferung über Cloudflare</h2>
+        <h2>Hosting und Auslieferung über bunny.net</h2>
         <p>
-          Die Seite wird über Cloudflare ausgeliefert und direkt am Netzrand von Cloudflare gerendert. Dabei verarbeitet
-          Cloudflare technisch notwendige Verbindungsdaten wie IP-Adresse, Zeitpunkt, aufgerufene Adresse,
-          Browserkennung und Statuscode. Das brauchen wir, um die Seite sicher und schnell bereitzustellen (Art. 6
-          Abs. 1 lit. f DSGVO). Cloudflare handelt dabei als Auftragsverarbeiter; mehr dazu steht in der
-          Datenschutzerklärung von Cloudflare. Protokolle bewahren wir nur so lange auf, wie es für einen sicheren
-          Betrieb und die Fehlersuche nötig ist.
+          Die Seite wird über das Content-Netzwerk von bunny.net ausgeliefert und in einem Edge-Script von bunny.net
+          gerendert. Dabei verarbeitet bunny.net technisch notwendige Verbindungsdaten wie IP-Adresse, Zeitpunkt,
+          aufgerufene Adresse, Browserkennung und Statuscode. Das brauchen wir, um die Seite sicher und schnell
+          bereitzustellen (Art. 6 Abs. 1 lit. f DSGVO). bunny.net handelt dabei als Auftragsverarbeiter; mehr dazu
+          steht in der Datenschutzerklärung von bunny.net. Protokolle bewahren wir nur so lange auf, wie es für einen
+          sicheren Betrieb und die Fehlersuche nötig ist.
         </p>
 
         <h2>Regionserkennung</h2>
         <p>
-          Cloudflare nennt unserer Anwendung das ungefähre Land des aufrufenden Netzwerks (z. B. „DE“). Diese Angabe
+          Unser CDN von bunny.net übermittelt unserer Anwendung das ungefähre Land des aufrufenden Netzwerks (z. B. „DE“). Diese Angabe
           nutzen wir nur im Moment des Aufrufs, um Links und Hinweise für die passende Region zusammenzustellen. Sie
           wird keinem Konto zugeordnet, nicht dauerhaft in einer eigenen Datenbank gespeichert und nicht verwendet, um
           Besuche wiederzuerkennen. Rechtsgrundlage ist unser berechtigtes Interesse, die Seite passend zur Region
@@ -73,7 +66,7 @@ const email = readConfig('PUBLIC_CONTACT_EMAIL') || 'kontakt@mediathek.community
         <p>
           Um zu verstehen, welche Rubriken, Titel und Sender im Katalog besonders hilfreich sind (und für einen jährlichen
           Rückblick), zählen wir Seitenaufrufe und Klicks auf offizielle Sender-Links rein als anonyme Tages-Gesamtzahlen
-          in einer europäischen Cloudflare-D1-Datenbank. Dabei werden keine Cookies gesetzt, kein lokaler Speicher im
+          in einer europäischen Datenbank bei bunny.net. Dabei werden keine Cookies gesetzt, kein lokaler Speicher im
           Browser verwendet und weder IP-Adressen noch Fingerprints, Nutzerprofile oder vollständige Browserkennungen
           gespeichert. Herkunftsdomains (ohne Pfade oder Suchparameter), grobe Länderkürzel und grobe Gerätekategorien
           (Desktop/Mobil/Tablet) werden ausschließlich getrennt als Summen gezählt und lassen keinen Rückschluss auf
@@ -103,7 +96,7 @@ const email = readConfig('PUBLIC_CONTACT_EMAIL') || 'kontakt@mediathek.community
         <h2>Keine Weitergabe zu Werbezwecken</h2>
         <p>
           Wir verkaufen keine Daten und nutzen keine Werbe- oder Profiling-Dienste. Daten geben wir nur an die genannten
-          technischen Dienstleister weiter (Cloudflare, TMDB, YouTube/Google, E-Mail- und Zustellservice) oder wenn wir
+          technischen Dienstleister weiter (bunny.net, TMDB, YouTube/Google, E-Mail- und Zustellservice) oder wenn wir
           gesetzlich dazu verpflichtet sind.
         </p>
 
@@ -137,18 +130,18 @@ const email = readConfig('PUBLIC_CONTACT_EMAIL') || 'kontakt@mediathek.community
           Email: <ObfuscatedText value={email} kind="email" />
         </p>
 
-        <h2>Hosting and delivery via Cloudflare</h2>
+        <h2>Hosting and delivery via bunny.net</h2>
         <p>
-          The site is delivered and rendered at the edge by Cloudflare. In doing so, Cloudflare processes technically
-          necessary connection data such as IP address, time, requested URL, browser identifier and status code. This is
-          required to provide the site securely and quickly (Art. 6(1)(f) GDPR). Cloudflare processes this data as a
-          processor; further details are available in Cloudflare’s privacy policy. Logs are kept only as long as
-          necessary for secure operation and error analysis.
+          The site is delivered through bunny.net’s content delivery network and rendered in a bunny.net Edge Script. In
+          doing so, bunny.net processes technically necessary connection data such as IP address, time, requested URL,
+          browser identifier and status code. This is required to provide the site securely and quickly (Art. 6(1)(f)
+          GDPR). bunny.net processes this data as a processor; further details are available in bunny.net’s privacy
+          policy. Logs are kept only as long as necessary for secure operation and error analysis.
         </p>
 
         <h2>Region detection</h2>
         <p>
-          Cloudflare provides the application with the approximate country of the requesting network (e.g. “DE”). We use
+          Our CDN (bunny.net) provides the application with the approximate country of the requesting network (e.g. “DE”). We use
           this information only at the moment of the request to assemble links and notices for the matching region. It
           is not linked to an account, not stored permanently in our own database and not used to recognise return
           visits. The legal basis is our legitimate interest in displaying the site appropriately for each region
@@ -160,7 +153,7 @@ const email = readConfig('PUBLIC_CONTACT_EMAIL') || 'kontakt@mediathek.community
         <p>
           To understand which sections, titles and broadcasters are most helpful (and to publish an annual informational
           summary), we count page views and clicks on official broadcaster links purely as anonymous daily totals in an
-          EU-hosted Cloudflare D1 database. No cookies are set, no browser storage is accessed, and no IP addresses,
+          EU-hosted database at bunny.net. No cookies are set, no browser storage is accessed, and no IP addresses,
           visitor hashes, profiles or full browser user agents are stored. External referrer domains (without paths or
           query parameters), coarse country codes and coarse device categories (desktop/mobile/tablet) are counted in
           separate aggregate tables and cannot be linked back to any individual.
@@ -187,7 +180,7 @@ const email = readConfig('PUBLIC_CONTACT_EMAIL') || 'kontakt@mediathek.community
         <h2>No disclosure for advertising</h2>
         <p>
           We do not sell data and do not use advertising or profiling services. Data is disclosed only to the technical
-          service providers named above (Cloudflare, TMDB, YouTube/Google, email and mail forwarding services) or where
+          service providers named above (bunny.net, TMDB, YouTube/Google, email and mail forwarding services) or where
           we are legally obliged to do so.
         </p>
 
