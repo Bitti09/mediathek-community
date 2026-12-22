@@ -87,22 +87,29 @@ adapter bump.
 
 ## DB-first catalog (decided: GitHub becomes intake only)
 
-The catalog is moving from YAML-in-Git to **bunny.net Database as the source of truth**;
-GitHub keeps only the collection/review queue (suggestion form → issues). State:
+The catalog lives in **bunny.net Database as the source of truth** — normalized tables with
+references, no big JSON/YAML column; GitHub keeps only the collection/review queue
+(suggestion form → issues). State:
 
-- `migrations/0002_catalog.sql`: `catalog_entries` (one row per entry, `data` column = the
-  exact YAML mapping as JSON), `catalog_meta`, `catalog_audit` (replaces Git history as the
-  change trail — every write notes actor/action/path).
-- `scripts/catalog-import.mjs` (`pnpm catalog:import`, `--dry-run` supported): YAML → DB,
-  idempotent upserts in one transaction + one audit row.
-- Serving: `src/middleware.ts` refreshes the catalog from the DB per isolate at most every
-  60s (`refreshCatalogFromDb`); failures and an empty table keep serving the last good
-  catalog or the bundled YAML. All downstream view logic is untouched (`buildCatalogFromEntries`).
-- YAML files remain the importer source and the offline fallback until the admin writes the
-  DB directly; then `catalog/` and the glob go away.
+- `migrations/0002_catalog.sql`: one table per entity with foreign keys — `works`,
+  `episodes` (→ works), `links` (→ works/episodes), `collections` + `collection_items`,
+  `pages` + `page_rows`, `live_entries`, plus child tables for repeated groups
+  (`work_themes`, `work_tags`, `work_origin_countries`, `work_broadcaster_series`, `credits`,
+  `link_regions`, `link_audio`, `link_subtitles`, `live_topics`, `live_regions`) and
+  `catalog_meta` + `catalog_audit` (the change trail that replaces Git history — every write
+  notes actor/action/path). TMDB refs, images and trailers are proper columns per row.
+- `scripts/db-migrate.mjs` (`pnpm db:migrate`): applies `migrations/*.sql`, idempotent.
+  Content enters through the admin editor or the intake bot — there is **no YAML import**
+  (the project starts with no real data).
+- Serving: `src/lib/catalog-db.ts` reads all tables in one batched transaction and rebuilds
+  the domain entities (`readCatalogParts` → `assembleCatalog`); `src/middleware.ts` refreshes
+  per isolate at most every 60s (`refreshCatalogFromDb`). Failures and an empty database
+  keep serving the last good catalog or the bundled YAML (local-dev fallback only).
+  All downstream view logic is untouched.
+- When the admin writes the DB directly, `catalog/` and the glob go away.
 
-Next steps, in order: admin gains a DB mode (same field editors, writes `catalog_entries` +
-audit rows), intake bot writes the DB per the drafts spec, then drop the YAML source.
+Next steps, in order: admin gains a DB mode (same field editors, writes the normalized
+tables + audit rows), intake bot writes the DB per the drafts spec, then drop the YAML source.
 
 ## Open items
 

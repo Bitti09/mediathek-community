@@ -1,5 +1,6 @@
 import { parse } from 'yaml';
 import type { Database } from '@bunny.net/database-client';
+import { readCatalogParts, type CatalogParts } from './catalog-db';
 import type {
   Availability,
   Collection,
@@ -132,6 +133,17 @@ export function buildCatalogFromEntries(entries: CatalogEntry[]): Catalog {
     }
   }
 
+  return assembleCatalog({ works, episodes, links, collections, pages, live, loadedFiles });
+}
+
+/**
+ * Build the indexed `Catalog` from plain entity arrays. Shared by the bundled
+ * YAML path (`buildCatalogFromEntries`) and the DB path (`refreshCatalogFromDb`)
+ * so both serve identical behavior.
+ */
+export function assembleCatalog(parts: CatalogParts & { loadedFiles: string[] }): Catalog {
+  const { works, episodes, links, collections, pages, live, loadedFiles } = parts;
+
   const byId = <T extends { id: string }>(items: T[], label: string): Map<string, T> => {
     const map = new Map<string, T>();
     for (const item of items) {
@@ -211,16 +223,22 @@ export function getCatalog(): Catalog {
 }
 
 /**
- * Rebuild the catalog from the `catalog_entries` DB tables (the source of
- * truth) at most every `maxAgeMs`. Failures and an empty table never blank the
- * site: the last good catalog (or the bundled YAML) keeps serving.
+ * Rebuild the catalog from the normalized DB tables (the source of truth) at
+ * most every `maxAgeMs`. Failures and an empty database never blank the site:
+ * the last good catalog (or the bundled YAML) keeps serving.
  */
 export async function refreshCatalogFromDb(db: Database, maxAgeMs: number = CATALOG_DB_TTL_MS): Promise<void> {
   if (catalogCache && Date.now() - catalogLoadedAt < maxAgeMs) return;
-  const rows = await db.prepare('SELECT path, data FROM catalog_entries').all<{ path: string; data: string }>();
-  if (rows.length === 0) return;
-  const entries = rows.map((row) => ({ rel: row.path, data: JSON.parse(row.data) }));
-  catalogCache = buildCatalogFromEntries(entries);
+  const parts = await readCatalogParts(db);
+  if (parts.works.length === 0 && parts.episodes.length === 0 && parts.links.length === 0) return;
+  const loadedFiles = [
+    ...parts.works.map((work) => `db:works/${work.id}`),
+    ...parts.episodes.map((episode) => `db:episodes/${episode.id}`),
+    ...parts.links.map((link) => `db:links/${link.id}`),
+    ...parts.collections.map((collection) => `db:collections/${collection.id}`),
+    ...parts.live.map((entry) => `db:live/${entry.id}`),
+  ];
+  catalogCache = assembleCatalog({ ...parts, loadedFiles });
   catalogLoadedAt = Date.now();
 }
 

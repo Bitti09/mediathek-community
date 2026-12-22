@@ -13,7 +13,7 @@
     "preview": "astro preview",
     "check": "astro check",
     "validate": "node scripts/validate-catalog.mjs",
-    "catalog:import": "node scripts/catalog-import.mjs",
+    "db:migrate": "node scripts/db-migrate.mjs",
     "tmdb:sync": "node scripts/tmdb-sync.mjs",
     "local": "pnpm tmdb:sync && astro dev",
     "deploy": "astro build"
