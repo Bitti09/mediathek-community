@@ -104,7 +104,15 @@ export function normalizeReferrerHost(raw: unknown, siteHostname: string): strin
   return host;
 }
 
-const VALID_PAGE_IDS = new Set(['page:home', 'page:search', 'page:about', 'page:imprint', 'page:privacy', 'page:year']);
+const VALID_PAGE_IDS = new Set([
+  'page:home',
+  'page:search',
+  'page:suggest',
+  'page:about',
+  'page:imprint',
+  'page:privacy',
+  'page:year',
+]);
 
 /**
  * Strict catalog allowlist validation so arbitrary or spam slugs can never

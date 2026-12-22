@@ -1,0 +1,268 @@
+---
+import type { Lang } from '../../lib/types';
+import { t } from '../../lib/i18n';
+import { readRuntimeEnv } from '../../lib/runtime-env';
+import { suggestPath } from '../../lib/routes';
+import InfoShell from '../InfoShell.astro';
+
+interface Props {
+  lang: Lang;
+}
+
+const { lang } = Astro.props;
+const params = Astro.url.searchParams;
+const state = params.get('ok')
+  ? 'ok'
+  : params.get('doppelt')
+    ? 'doppelt'
+    : params.get('nichtkonfiguriert')
+      ? 'nichtkonfiguriert'
+      : params.get('fehler')
+        ? 'fehler'
+        : '';
+const dupHref = params.get('href') ?? '';
+const dupHrefSafe =
+  dupHref.startsWith('/') || dupHref.startsWith('https://github.com/') ? dupHref : '';
+const configured = Boolean(readRuntimeEnv('SUGGEST_GITHUB_REPO') && readRuntimeEnv('SUGGEST_GITHUB_TOKEN'));
+const contactEmail = readRuntimeEnv('PUBLIC_CONTACT_EMAIL') || 'kontakt@mediathek.community';
+---
+
+<InfoShell
+  lang={lang}
+  title={t(lang, 'suggestTitle')}
+  eyebrow={lang === 'de' ? 'Mitmachen' : 'Contribute'}
+  description={t(lang, 'suggestIntro')}
+  active="suggest"
+>
+  <div class="mx-auto max-w-[720px] px-4 pb-16 pt-8 sm:px-6">
+    <p class="text-base-content/80">{t(lang, 'suggestIntro')}</p>
+    <p class="mt-4 rounded-xl border border-white/10 bg-white/[0.04] p-4 text-sm text-base-content/70">
+      {t(lang, 'suggestPrivacyNote')}
+    </p>
+
+    {
+      state === 'ok' && (
+        <div class="alert alert-success mt-6">
+          <div>
+            <h2 class="font-semibold">{t(lang, 'suggestSuccessTitle')}</h2>
+            <p class="text-sm">{t(lang, 'suggestSuccessBody')}</p>
+          </div>
+        </div>
+      )
+    }
+    {
+      state === 'doppelt' && (
+        <div class="alert alert-warning mt-6">
+          <div>
+            <h2 class="font-semibold">{t(lang, 'suggestDuplicateTitle')}</h2>
+            <p class="text-sm">{t(lang, 'suggestDuplicateBody')}</p>
+            {dupHrefSafe && (
+              <a class="link link-primary text-sm" href={dupHrefSafe} rel="noopener">
+                {t(lang, 'suggestDuplicateOpen')}
+              </a>
+            )}
+          </div>
+        </div>
+      )
+    }
+    {
+      state === 'fehler' && (
+        <div class="alert alert-error mt-6">
+          <div>
+            <h2 class="font-semibold">{t(lang, 'suggestErrorTitle')}</h2>
+            <p class="text-sm">{t(lang, 'suggestErrorBody')}</p>
+          </div>
+        </div>
+      )
+    }
+    {
+      (!configured || state === 'nichtkonfiguriert') && (
+        <div class="alert alert-info mt-6">
+          <div>
+            <h2 class="font-semibold">{t(lang, 'suggestUnavailableTitle')}</h2>
+            <p class="text-sm">
+              {t(lang, 'suggestUnavailableBody')}{' '}
+              <a class="link" href={`mailto:${contactEmail}`}>
+                {contactEmail}
+              </a>
+            </p>
+          </div>
+        </div>
+      )
+    }
+
+    <div
+      class="alert alert-warning mt-6 hidden"
+      data-dup-banner
+      role="status"
+    >
+      <div>
+        <h2 class="font-semibold">{t(lang, 'suggestDuplicateTitle')}</h2>
+        <p class="text-sm">{t(lang, 'suggestDuplicateBody')}</p>
+        <a class="link link-primary text-sm hidden" data-dup-link rel="noopener">
+          {t(lang, 'suggestDuplicateOpen')}
+        </a>
+      </div>
+    </div>
+    <p class="mt-6 hidden text-sm text-base-content/70" data-checking>{t(lang, 'suggestChecking')}</p>
+
+    {
+      configured && (
+        <form
+          class="mt-8 space-y-6"
+          method="post"
+          action={`/api/suggest?lang=${lang}`}
+          data-suggest-form
+          data-lang={lang}
+        >
+          <input type="hidden" name="lang" value={lang} />
+
+          <div class="invisible absolute h-0 w-0 overflow-hidden" aria-hidden="true">
+            <label for="website">Website</label>
+            <input id="website" type="text" name="website" tabindex="-1" autocomplete="off" />
+          </div>
+
+          <div class="form-control">
+            <label class="label" for="title">
+              <span class="label-text">{t(lang, 'suggestFieldTitle')}</span>
+            </label>
+            <input
+              class="input input-bordered w-full"
+              id="title"
+              name="title"
+              type="text"
+              required
+              minlength="2"
+              maxlength="200"
+              aria-describedby="title-hint"
+            />
+            <p class="mt-1.5 text-xs text-base-content/60" id="title-hint">
+              {t(lang, 'suggestFieldTitleHint')}
+            </p>
+          </div>
+
+          <div class="form-control">
+            <label class="label" for="channel">
+              <span class="label-text">{t(lang, 'suggestFieldChannel')}</span>
+            </label>
+            <input
+              class="input input-bordered w-full"
+              id="channel"
+              name="channel"
+              type="text"
+              maxlength="80"
+              aria-describedby="channel-hint"
+            />
+            <p class="mt-1.5 text-xs text-base-content/60" id="channel-hint">
+              {t(lang, 'suggestFieldChannelHint')}
+            </p>
+          </div>
+
+          <div class="form-control">
+            <label class="label" for="url">
+              <span class="label-text">{t(lang, 'suggestFieldUrl')}</span>
+            </label>
+            <input
+              class="input input-bordered w-full"
+              id="url"
+              name="url"
+              type="url"
+              maxlength="500"
+              aria-describedby="url-hint"
+            />
+            <p class="mt-1.5 text-xs text-base-content/60" id="url-hint">
+              {t(lang, 'suggestFieldUrlHint')}
+            </p>
+          </div>
+
+          <div class="form-control">
+            <label class="label" for="note">
+              <span class="label-text">{t(lang, 'suggestFieldNote')}</span>
+            </label>
+            <textarea
+              class="textarea textarea-bordered min-h-28 w-full"
+              id="note"
+              name="note"
+              maxlength="2000"
+              aria-describedby="note-hint"></textarea>
+            <p class="mt-1.5 text-xs text-base-content/60" id="note-hint">
+              {t(lang, 'suggestFieldNoteHint')}
+            </p>
+          </div>
+
+          <div class="form-control">
+            <label class="label" for="contact">
+              <span class="label-text">{t(lang, 'suggestFieldContact')}</span>
+            </label>
+            <input
+              class="input input-bordered w-full"
+              id="contact"
+              name="contact"
+              type="email"
+              maxlength="160"
+              aria-describedby="contact-hint"
+            />
+            <p class="mt-1.5 text-xs text-base-content/60" id="contact-hint">
+              {t(lang, 'suggestFieldContactHint')}
+            </p>
+          </div>
+
+          <button class="btn btn-primary" type="submit" data-suggest-submit>
+            {t(lang, 'suggestSubmit')}
+          </button>
+        </form>
+      )
+    }
+
+    {
+      state !== '' && (
+        <p class="mt-8">
+          <a class="link link-primary" href={suggestPath(lang)}>
+            {t(lang, 'suggestBack')}
+          </a>
+        </p>
+      )
+    }
+  </div>
+</InfoShell>
+
+<script>
+  const form = document.querySelector<HTMLFormElement>('[data-suggest-form]');
+  const checking = document.querySelector<HTMLElement>('[data-checking]');
+  const dupBanner = document.querySelector<HTMLElement>('[data-dup-banner]');
+  const dupLink = document.querySelector<HTMLAnchorElement>('[data-dup-link]');
+  const submit = document.querySelector<HTMLButtonElement>('[data-suggest-submit]');
+
+  form?.addEventListener('submit', (event) => {
+    const title = (form.querySelector<HTMLInputElement>('#title')?.value ?? '').trim();
+    const url = (form.querySelector<HTMLInputElement>('#url')?.value ?? '').trim();
+    if (!title && !url) return;
+
+    event.preventDefault();
+    if (submit) submit.disabled = true;
+    if (checking) checking.classList.remove('hidden');
+
+    const probe = new URLSearchParams({ probe: '1', lang: form.dataset.lang ?? 'de', title, url });
+    fetch(`/api/suggest?${probe}`)
+      .then((res) => res.json() as Promise<{ duplicate: boolean; kind: string; href: string }>)
+      .then((data) => {
+        if (checking) checking.classList.add('hidden');
+        if (submit) submit.disabled = false;
+        if (data.duplicate && dupBanner) {
+          dupBanner.classList.remove('hidden');
+          if (dupLink && (data.href.startsWith('/') || data.href.startsWith('https://github.com/'))) {
+            dupLink.href = data.href;
+            dupLink.classList.remove('hidden');
+          }
+          dupBanner.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          return;
+        }
+        form.submit();
+      })
+      .catch(() => {
+        if (checking) checking.classList.add('hidden');
+        if (submit) submit.disabled = false;
+        form.submit();
+      });
+  });
+</script>

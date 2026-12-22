@@ -57,6 +57,8 @@ Copy `.env.example` to `.env`; `.env` is ignored by Git.
 | `PUBLIC_HIDE_DEMO_NOTE` | Footer | `true` hides the example-data note. |
 | `BUNNY_DATABASE_URL` | Stats (server) | bunny.net Database connection URL. Optional — the site runs without stats. |
 | `BUNNY_DATABASE_AUTH_TOKEN` | Stats (server) | bunny.net Database auth token. Optional. |
+| `SUGGEST_GITHUB_REPO` | Suggestion form (server) | `owner/repo` receiving suggestions as issues. Optional — without it the form shows its inactive state. |
+| `SUGGEST_GITHUB_TOKEN` | Suggestion form (server) | Token of the bot account (or GitHub App installation token) that creates the issues. Never used in the browser. |
 
 The TMDB key is never used in the browser and is not needed at runtime on bunny.net. Site content comes from the committed catalog.
 
@@ -66,6 +68,7 @@ The TMDB key is never used in the browser and is not needed at runtime on bunny.
 - Region flow: edge country → eligibility filter for links, hero, rows, collections, search and live entries. Unknown/`XX`/`T1`/missing country gets the generic view (all active links with declared regions). Local dev falls back to `GEO_FALLBACK_COUNTRY` (default `DE`) and labels it “Demo”.
 - No stream URLs, manifests, DRM data or broadcaster descriptions/artwork are stored. TMDB supplies descriptions, images and trailer references. The broadcaster supplies official URL, channel, availability window, regions and technical facts.
 - Trailer embeds are click-to-load (`youtube-nocookie.com`), loaded only when a visitor opens the trailer dialog.
+- **Suggestion form** (`/[lang]/schlage-vor/` + `/[lang]/suggest/`): GDPR-minimal form — only the typed fields reach the server and the created GitHub issue (no IP, no account, no cookies). The endpoint `/api/suggest` checks the title/link against the catalog and existing issues **before** submitting (probe API + server-side re-check), then creates the issue as the configured bot account and labels it `intake:pending`. Unconfigured → inactive state with a mailto fallback.
 - **Cast & crew boxes:** title pages show two boxes — Besetzung/Cast and Stab/Crew — from the work's `credits` snapshot (populated by `pnpm tmdb:sync` / admin sync). Each person opens the search page filtered by that TMDB person id (`/de/suche/?q=Name&person=123`); free-text search also matches credit names. The admin preserves existing credits when saving a work.
 - **Dynamic 404:** the 404 stage reads the URL and switches its background, palette, large shapes and wording by type — film reel + perforation strips for movie/title routes, TV for series, notes for music, compass/globe for documentary, book for culture, signal rings for live, sparkle for collections, magnifier for search and a mixed “lost” scene otherwise.
 - Cards show a single channel-logo countdown badge only when exactly **one** link is eligible for the visitor and ends within 14 days. With **two or more** eligible links, the desktop hover/focus panel expands with a compact `Channel / Time left` table. Touch devices open the detail page instead.

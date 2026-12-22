@@ -1,7 +1,7 @@
 ---
 import type { Lang } from '../lib/types';
 import { t } from '../lib/i18n';
-import { aboutPath, homePath, imprintPath, livePath, privacyPath, searchPath, yearReviewPath } from '../lib/routes';
+import { aboutPath, homePath, imprintPath, livePath, privacyPath, searchPath, suggestPath, yearReviewPath } from '../lib/routes';
 import { isYearReviewActive } from '../lib/stats';
 
 interface Props {
@@ -46,6 +46,7 @@ const showYearReview = isYearReviewActive(now);
         {showYearReview && (
           <li><a class="transition-colors hover:text-white hover:underline" href={yearReviewPath(lang, year)}>{t(lang, 'navYearReview', { year })}</a></li>
         )}
+        <li><a class="transition-colors hover:text-white hover:underline" href={suggestPath(lang)}>{t(lang, 'navSuggest')}</a></li>
         <li><a class="transition-colors hover:text-white hover:underline" href={aboutPath(lang)}>{t(lang, 'navAbout')}</a></li>
       </ul>
     </div>
