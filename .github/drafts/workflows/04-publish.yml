@@ -55,6 +55,11 @@ jobs:
 
       - name: Build
         run: pnpm build
+        # TMDB keys are build-time only (pnpm tmdb:sync hydrates catalog YAML
+        # from TMDB). They are inlined nowhere and never reach the Edge Script.
+        env:
+          TMDB_READ_ACCESS_TOKEN: ${{ secrets.TMDB_READ_ACCESS_TOKEN }}
+          TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
 
       # Deploy with the astro-adapter-bunny GitHub Action: every build becomes
       # its own release (storage zone + Edge Script + pull zone). Set the
@@ -75,6 +80,7 @@ jobs:
             PUBLIC_OPERATOR_NAME=${{ vars.PUBLIC_OPERATOR_NAME }}
             PUBLIC_OPERATOR_ADDRESS=${{ vars.PUBLIC_OPERATOR_ADDRESS }}
             PUBLIC_CONTACT_EMAIL=${{ vars.PUBLIC_CONTACT_EMAIL }}
+            PUBLIC_HIDE_DEMO_NOTE=${{ vars.PUBLIC_HIDE_DEMO_NOTE }}
 
       - name: Deployment skipped notice
         if: ${{ vars.BUNNYNET_DEPLOY_ENABLED != 'true' }}

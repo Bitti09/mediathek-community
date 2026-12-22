@@ -44,7 +44,7 @@ pnpm dev
 
 ## Environment variables
 
-Copy `.env.example` to `.env`; `.env` is ignored by Git.
+Copy `.env.example` to `.env`; `.env` is ignored by Git. Every value except the TMDB keys can also be supplied at runtime as bunny.net Edge Script secrets/variables (the deploy action passes them from GitHub `secrets`/`vars`); runtime values win over build-time ones (`src/lib/runtime-env.ts`). TMDB keys are build-time only.
 
 | Variable | Used by | Purpose |
 | --- | --- | --- |

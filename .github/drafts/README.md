@@ -54,7 +54,7 @@ On an update issue (maintainers only):
 5. **Scheduled refresh:** only after implementing `refresh.mjs` / `cleanup.mjs` and testing on a fork, set repository variable `ENABLE_SCHEDULED_REFRESH=true`. Leave it unset for the manual-first launch.
 6. **Branch protection on `main`:** require the validation check and at least one review/approval for non-maintainer PRs. For a solo maintainer the merge itself is the approval; bots still never push `main`.
 7. **Implement the scripts** under `scripts/github/` using the shared catalog core and CLI:
-   - `intake.mjs` — parse the issue form, validate the allowlisted host, try the official URL once with an honest User-Agent identifying the project/contact URL, fall back to TMDB if blocked/404 (record `unverified`), check duplicates, find/reuse series and episode, write files, commit to a branch, open a draft PR (`Closes #N` in the body), comment candidate lists or failures on the issue.
+   - `intake.mjs` — parse the issue form, validate the host **data-driven** (accepted when its domain already appears in `catalog/links/*/` official URLs, or a maintainer approves it explicitly — no static broadcaster list), try the official URL once with an honest User-Agent identifying the project/contact URL, fall back to TMDB if blocked/404 (record `unverified`), check duplicates, find/reuse series and episode, write files, commit to a branch, open a draft PR (`Closes #N` in the body), comment candidate lists or failures on the issue.
    - `update.mjs` — validate that the commenter is a maintainer with write/triage permission via the API; process only the exact command grammar; serialize per issue/draft; touch only the target files; open/update a PR or comment "no change".
    - `refresh.mjs` / `cleanup.mjs` — per-broadcaster refresh; 403/451/404/410/consent walls are `unverified` and never expire or delete; update link files only when meaningful values change; cleanup only when `state: ended`, `reachable: true`, `endsAt` present, and `now >= endsAt + grace`; one PR per broadcaster; circuit breaker on implausible mass expiry.
 8. Move the files:
@@ -67,7 +67,7 @@ On an update issue (maintainers only):
 ## Security rules the bot scripts must keep
 
 - Treat issue text, URLs, comments and PR content as untrusted data: never pass them to a shell, never `eval`, never interpolate them into a shell command.
-- Fetch only allowlisted broadcaster hosts; block private/reserved IPs and revalidate redirects; cap response size/time; no credentials on fetch jobs; no browser cookies or geo/VPN workarounds.
+- Fetch only hosts whose domains appear in `catalog/links/*/` (or a maintainer approved them); block private/reserved IPs and revalidate redirects; cap response size/time; no credentials on fetch jobs; no browser cookies or geo/VPN workarounds.
 - Never write directly to `main`; only commit to a bot branch and open/update a PR. One active PR per issue/draft.
 - Only collaborators with write/triage permission may issue `/tmdb …` and `/update …` commands. The workflow `if` is not an authorization check — the script must call the API.
 - Ignore comments authored by bots (including itself) and duplicates (dedupe on comment ID); process commands serially per issue/draft and keep the selected state in the PR branch commit.
