@@ -103,16 +103,19 @@ references, no big JSON/YAML column; GitHub keeps only the collection/review que
   CLI is the alternative when you want its `__bunny_migrations` tracking table and drift
   detection; the same files work unchanged.
   Content enters through the admin editor or the intake bot — there is **no YAML import**
-  (the project starts with no real data).
+  (the project started with no real data).
 - Serving: `src/lib/catalog-db.ts` reads all tables in one batched transaction and rebuilds
   the domain entities (`readCatalogParts` → `assembleCatalog`); `src/middleware.ts` refreshes
-  per isolate at most every 60s (`refreshCatalogFromDb`). Failures and an empty database
-  keep serving the last good catalog or the bundled YAML (local-dev fallback only).
+  per isolate at most every 60s (`refreshCatalogFromDb`). Failures keep serving the last
+  good catalog; an empty database is served as empty (the database is the truth).
   All downstream view logic is untouched.
-- When the admin writes the DB directly, `catalog/` and the glob go away.
+- Done: `catalog/` and the YAML glob are gone; the admin Studio is a DB store
+  (`admin/lib/store.mjs`, CAS-guarded writes via `scripts/lib/catalog-db-writer.mjs`);
+  `scripts/github/intake.mjs` + `update.mjs`/`refresh.mjs`/`cleanup.mjs` write the DB
+  and comment on the issue (no branches, no PRs, no file diffs).
 
-Next steps, in order: admin gains a DB mode (same field editors, writes the normalized
-tables + audit rows), intake bot writes the DB per the drafts spec, then drop the YAML source.
+Next steps, in order: promote the workflows/issue forms per `.github/drafts/README.md`,
+then seed the first real broadcaster links through the suggestion form.
 
 ## Open items
 

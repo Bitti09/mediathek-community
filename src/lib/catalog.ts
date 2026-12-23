@@ -1,6 +1,5 @@
 import type { Database } from '@bunny.net/database-client';
 import { readCatalogParts, type CatalogParts } from './catalog-db';
-import { getTrendingWorkIds } from './stats';
 import type {
   Availability,
   Collection,
@@ -10,7 +9,6 @@ import type {
   Link,
   LiveEntry,
   PageConfig,
-  Person,
   Theme,
   Work,
 } from './types';
@@ -31,19 +29,6 @@ import type { Viewer } from './viewer';
 
 const FOURTEEN_DAYS = 14 * 86_400_000;
 
-/** Empty catalog returned before Bunny Database loads (no YAML fallback). */
-function emptyCatalog(): Catalog {
-  return assembleCatalog({
-    works: [],
-    episodes: [],
-    links: [],
-    collections: [],
-    pages: new Map(),
-    live: [],
-    loadedFiles: [],
-  });
-}
-
 export interface Catalog {
   works: Work[];
   worksById: Map<string, Work>;
@@ -56,8 +41,6 @@ export interface Catalog {
   collectionsById: Map<string, Collection>;
   pages: Map<PageKey, PageConfig>;
   live: LiveEntry[];
-  peopleById: Map<number, Person>;
-  demoMode: boolean;
   loadedFiles: string[];
 }
 
@@ -75,10 +58,11 @@ export function episodeSlug(episode: Pick<Episode, 'id'>): string {
 }
 
 /**
- * Build the indexed `Catalog` from plain entity arrays read from Bunny Database.
+ * Build the indexed `Catalog` from plain entity arrays (the rows the DB
+ * loader reassembles), and keep it as the served snapshot.
  */
 export function assembleCatalog(parts: CatalogParts & { loadedFiles: string[] }): Catalog {
-  const { works, episodes, links, collections, pages, live, people = [], demoMode = true, loadedFiles } = parts;
+  const { works, episodes, links, collections, pages, live, loadedFiles } = parts;
 
   const byId = <T extends { id: string }>(items: T[], label: string): Map<string, T> => {
     const map = new Map<string, T>();
@@ -128,11 +112,6 @@ export function assembleCatalog(parts: CatalogParts & { loadedFiles: string[] })
   collections.sort((a, b) => a.id.localeCompare(b.id));
   live.sort((a, b) => a.id.localeCompare(b.id));
 
-  const peopleById = new Map<number, Person>();
-  for (const person of people) {
-    if (person?.id) peopleById.set(person.id, person);
-  }
-
   return {
     works,
     worksById,
@@ -145,59 +124,49 @@ export function assembleCatalog(parts: CatalogParts & { loadedFiles: string[] })
     collectionsById,
     pages,
     live,
-    peopleById,
-    demoMode,
     loadedFiles,
   };
 }
 
 let catalogCache: Catalog | null = null;
 let catalogLoadedAt = 0;
-let inFlightRefresh: Promise<void> | null = null;
-let trendingWorkIdsCache: string[] = [];
 
 /** How long one Edge Script isolate keeps the DB catalog before re-reading it. */
-export const CATALOG_DB_TTL_MS = import.meta.env.DEV ? 0 : 60_000;
+export const CATALOG_DB_TTL_MS = 60_000;
 
+/**
+ * The served catalog snapshot. The bunny.net Database is the only catalog
+ * source: before the first successful refresh (or without `BUNNY_DATABASE_*`)
+ * there is nothing to serve and this throws a clear error instead of silently
+ * rendering an empty site.
+ */
 export function getCatalog(): Catalog {
-  return catalogCache ?? emptyCatalog();
-}
-
-export function isDemoMode(catalog: Catalog = getCatalog()): boolean {
-  return catalog.demoMode;
+  if (!catalogCache) {
+    throw new Error(
+      'Catalog is not loaded. The bunny.net Database is the only catalog source: ' +
+        'set BUNNY_DATABASE_URL + BUNNY_DATABASE_AUTH_TOKEN and run `pnpm db:migrate`.',
+    );
+  }
+  return catalogCache;
 }
 
 /**
- * Rebuild the catalog from the normalized Bunny Database tables at most every
- * `maxAgeMs`. Concurrent callers share a single in-flight refresh to avoid
- * stampeding the database. No YAML fallback is used.
+ * Rebuild the catalog from the normalized DB tables at most every `maxAgeMs`.
+ * Read failures keep serving the last good catalog; a successfully read empty
+ * database is served as empty — the DB is the truth, there is no other source.
  */
 export async function refreshCatalogFromDb(db: Database, maxAgeMs: number = CATALOG_DB_TTL_MS): Promise<void> {
   if (catalogCache && Date.now() - catalogLoadedAt < maxAgeMs) return;
-  if (inFlightRefresh) return inFlightRefresh;
-
-  inFlightRefresh = (async () => {
-    try {
-      const [parts, trendingIds] = await Promise.all([
-        readCatalogParts(db),
-        getTrendingWorkIds(db, 14, MAX_ROW_CARDS, 3).catch(() => [] as string[]),
-      ]);
-      const loadedFiles = [
-        ...parts.works.map((work) => `db:works/${work.id}`),
-        ...parts.episodes.map((episode) => `db:episodes/${episode.id}`),
-        ...parts.links.map((link) => `db:links/${link.id}`),
-        ...parts.collections.map((collection) => `db:collections/${collection.id}`),
-        ...parts.live.map((entry) => `db:live/${entry.id}`),
-      ];
-      catalogCache = assembleCatalog({ ...parts, loadedFiles });
-      trendingWorkIdsCache = trendingIds;
-      catalogLoadedAt = Date.now();
-    } finally {
-      inFlightRefresh = null;
-    }
-  })();
-
-  return inFlightRefresh;
+  const parts = await readCatalogParts(db);
+  const loadedFiles = [
+    ...parts.works.map((work) => `db:works/${work.id}`),
+    ...parts.episodes.map((episode) => `db:episodes/${episode.id}`),
+    ...parts.links.map((link) => `db:links/${link.id}`),
+    ...parts.collections.map((collection) => `db:collections/${collection.id}`),
+    ...parts.live.map((entry) => `db:live/${entry.id}`),
+  ];
+  catalogCache = assembleCatalog({ ...parts, loadedFiles });
+  catalogLoadedAt = Date.now();
 }
 
 // ---------------------------------------------------------------------------
@@ -320,7 +289,6 @@ export interface CardView {
   image?: ImageSource;
   poster?: ImageSource;
   trailer?: Work['trailer'];
-  trailers?: Work['trailers'];
   channelLabels: string[];
   eligibleLinks: LinkView[];
   primaryLink?: LinkView;
@@ -407,7 +375,7 @@ export function buildCardView(
     : titlePath(viewer.lang, workSlug(work));
 
   // For series cards, compute per-episode eligible links and per-channel coverage
-  // so partial overlap across broadcasters (e.g. Ep 1-4 vs Ep 3-4) is clear in modals,
+  // so partial overlap (e.g. Ep 1-4 on ARD, Ep 3-4 on ZDF) is clear in modals,
   // hover previews, and the series availability summary.
   let episodeViews: EpisodeModalView[] | undefined;
   let channelCoverage: ChannelCoverage[] | undefined;
@@ -515,9 +483,6 @@ export function buildCardView(
     ) ?? undefined,
     poster: imageSource(posterPath, 'poster', '320px') ?? undefined,
     trailer: isEpisode ? episode.trailer ?? work.trailer : work.trailer,
-    trailers: isEpisode
-      ? (episode.trailer ? [episode.trailer] : work.trailers)
-      : (work.trailers && work.trailers.length > 0 ? work.trailers : (work.trailer ? [work.trailer] : undefined)),
     channelLabels: Array.from(new Set(eligible.map((view) => view.link.channel))),
     eligibleLinks: eligible,
     primaryLink,
@@ -594,66 +559,37 @@ export interface RowView {
   cards: CardView[];
 }
 
-export const MAX_ROW_CARDS = 10;
-
 export const DEFAULT_HOME_ROWS = [
-  'trending',
   'newest',
+  'collection:picks',
   'leaving-soon',
   'section:movies',
   'section:series',
-  'section:documentary',
   'section:music',
+  'section:documentary',
   'section:culture',
 ];
 
 export function getPageRows(catalog: Catalog, viewer: Viewer, page: PageKey): RowView[] {
   const lang = viewer.lang;
   const config = catalog.pages.get(page);
-  const specs = config?.rows ?? (page === 'home' ? DEFAULT_HOME_ROWS : ['newest', 'leaving-soon']);
+  const specs = config?.rows ?? (page === 'home' ? DEFAULT_HOME_ROWS : ['newest', 'collection:picks', 'leaving-soon']);
   const rows: RowView[] = [];
 
   for (const rawSpec of specs) {
     const [spec, scopeRaw] = rawSpec.split('|');
     const scope = scopeRaw && (PAGE_KEYS as readonly string[]).includes(scopeRaw) ? (scopeRaw as PageKey) : undefined;
 
-    if (spec === 'trending') {
-      const targetPage = scope ?? page;
-      const cards: CardView[] = [];
-      for (const workId of trendingWorkIdsCache) {
-        const work = catalog.worksById.get(workId);
-        if (!work || !pageMatches(targetPage, work)) continue;
-        const card = buildCardView(catalog, { kind: 'work', id: work.id }, viewer);
-        if (card && card.eligibleLinks.length > 0) cards.push(card);
-        if (cards.length >= MAX_ROW_CARDS) break;
-      }
-      if (cards.length >= 3) {
-        rows.push({
-          id: `${rawSpec}:${rows.length}`,
-          title: lang === 'de' ? 'Aktuell beliebt' : 'Trending now',
-          kind: 'system',
-          layout: 'landscape',
-          cards,
-        });
-      }
-    } else if (spec === 'newest') {
-      const cards = cardsForPage(catalog, viewer, scope ?? page).slice(0, MAX_ROW_CARDS);
-      if (cards.length > 0) {
-        rows.push({
-          id: `${rawSpec}:${rows.length}`,
-          title: t(lang, 'rowNewest'),
-          kind: 'system',
-          layout: 'landscape',
-          cards,
-        });
-      }
+    if (spec === 'newest') {
+      const cards = cardsForPage(catalog, viewer, scope ?? page);
+      if (cards.length > 0) rows.push({ id: `${rawSpec}:${rows.length}`, title: t(lang, 'rowNewest'), kind: 'system', layout: 'landscape', cards });
     } else if (spec === 'leaving-soon') {
-      const cards = cardsForPage(catalog, viewer, scope ?? page, 'leaving').slice(0, MAX_ROW_CARDS);
+      const cards = cardsForPage(catalog, viewer, scope ?? page, 'leaving');
       if (cards.length > 0) rows.push({ id: `${rawSpec}:${rows.length}`, title: t(lang, 'rowLeaving'), kind: 'system', layout: 'ranked', cards });
     } else if (spec.startsWith('section:')) {
       const section = spec.slice('section:'.length) as SectionKey;
       if (!SECTION_KEYS.includes(section)) continue;
-      const cards = cardsForPage(catalog, viewer, section).slice(0, MAX_ROW_CARDS);
+      const cards = cardsForPage(catalog, viewer, section);
       if (cards.length > 0) {
         rows.push({
           id: `${rawSpec}:${rows.length}`,
@@ -668,7 +604,7 @@ export function getPageRows(catalog: Catalog, viewer: Viewer, page: PageKey): Ro
       const collectionId = spec.slice('collection:'.length);
       const collection = catalog.collectionsById.get(collectionId);
       if (!collection) continue;
-      const cards = collectionCards(catalog, viewer, collectionId, scope).slice(0, MAX_ROW_CARDS);
+      const cards = collectionCards(catalog, viewer, collectionId, scope);
       if (cards.length > 0) {
         rows.push({
           id: `${rawSpec}:${rows.length}`,
@@ -686,15 +622,9 @@ export function getPageRows(catalog: Catalog, viewer: Viewer, page: PageKey): Ro
 }
 
 export function getHeroCards(catalog: Catalog, viewer: Viewer, page: PageKey): CardView[] {
-  // Primary source: collection:picks (keeps picks exclusively in the hero slider)
-  if (page === 'home' && catalog.collectionsById.has('picks')) {
-    const pickCards = collectionCards(catalog, viewer, 'picks', page).slice(0, 5);
-    if (pickCards.length > 0) return pickCards;
-  }
-
   const highlighted = catalog.works
-    .filter((work) => pageMatches(page, work) && Boolean(work.highlight))
-    .sort((a, b) => Date.parse(b.addedAt) - Date.parse(a.addedAt));
+    .filter((work) => pageMatches(page, work) && typeof work.highlight === 'number' && work.highlight > 0)
+    .sort((a, b) => (a.highlight ?? 0) - (b.highlight ?? 0) || Date.parse(b.addedAt) - Date.parse(a.addedAt));
 
   const cards: CardView[] = [];
   for (const work of highlighted) {
@@ -723,66 +653,6 @@ export function getCollectionView(
 // ---------------------------------------------------------------------------
 // Title / detail helpers
 // ---------------------------------------------------------------------------
-
-export interface PersonCreditCard {
-  card: CardView;
-  role: 'cast' | 'crew';
-  label: string;
-}
-
-/**
- * Look up a person by TMDB ID and return all eligible catalog titles they
- * appear in. Works even when the `people` table row has not been enriched yet
- * (falls back to name/profilePath from `credits`).
- */
-export function getPersonView(
-  catalog: Catalog,
-  viewer: Viewer,
-  personId: number,
-): { person: Person; credits: PersonCreditCard[] } | null {
-  const stored = catalog.peopleById.get(personId);
-  const credits: PersonCreditCard[] = [];
-  let fallbackName = '';
-  let fallbackProfile: string | undefined;
-
-  for (const work of catalog.works) {
-    const castHit = work.credits?.cast?.find((p) => p.id === personId);
-    const crewHit = work.credits?.crew?.find((p) => p.id === personId);
-    if (!castHit && !crewHit) continue;
-
-    if (!fallbackName) fallbackName = castHit?.name || crewHit?.name || '';
-    if (!fallbackProfile) fallbackProfile = castHit?.profilePath || crewHit?.profilePath;
-
-    const card = buildCardView(catalog, { kind: 'work', id: work.id }, viewer);
-    if (!card || card.eligibleLinks.length === 0) continue;
-
-    if (castHit) {
-      credits.push({
-        card,
-        role: 'cast',
-        label: castHit.character
-          ? `${viewer.lang === 'de' ? 'als' : 'as'} ${castHit.character}`
-          : (viewer.lang === 'de' ? 'Besetzung' : 'Cast'),
-      });
-    } else if (crewHit) {
-      credits.push({
-        card,
-        role: 'crew',
-        label: crewHit.job || crewHit.department || 'Crew',
-      });
-    }
-  }
-
-  if (!stored && credits.length === 0 && !fallbackName) return null;
-
-  const person: Person = stored ?? {
-    id: personId,
-    name: fallbackName || `#${personId}`,
-    profilePath: fallbackProfile,
-    knownForDepartment: credits.some((c) => c.role === 'cast') ? 'Acting' : undefined,
-  };
-  return { person, credits };
-}
 
 export function getWorkBySlug(catalog: Catalog, slug: string): Work | undefined {
   return catalog.worksById.get(`movie:${slug}`) ?? catalog.worksById.get(`series:${slug}`);
@@ -826,7 +696,6 @@ export function getRelatedCards(
   limit = 8,
 ): CardView[] {
   const workThemes = new Set(work.themes);
-  const workGenres = new Set(work.genres ?? []);
   const workCountries = new Set(work.originCountries ?? []);
   const workPeople = new Set([
     ...(work.credits?.cast ?? []).map((p) => p.id),
@@ -842,9 +711,6 @@ export function getRelatedCards(
     let score = 0;
     for (const theme of candidate.themes) {
       if (workThemes.has(theme)) score += 4;
-    }
-    for (const genre of candidate.genres ?? []) {
-      if (workGenres.has(genre)) score += 3;
     }
     if (candidate.kind === work.kind) score += 2;
     for (const country of candidate.originCountries ?? []) {
@@ -895,7 +761,6 @@ export interface SearchItem {
   year?: number;
   description: string;
   themes: string[];
-  genres: string[];
   channels: string[];
   image?: string;
   leavingSoon: boolean;
@@ -926,7 +791,6 @@ export function buildSearchItems(catalog: Catalog, viewer: Viewer): SearchItem[]
       year: card.year,
       description: card.description,
       themes: work.themes.map((theme) => THEME_LABELS[theme][viewer.lang]),
-      genres: work.genres ?? [],
       channels: Array.from(new Set(card.eligibleLinks.map((view) => view.link.channel))),
       image: card.image?.src,
       leavingSoon: card.leavingSoon,

@@ -1,0 +1,85 @@
+# DRAFT — optional automation. Manual-first is the default: leave
+# ENABLE_SCHEDULED_REFRESH unset until you actually want a daily check.
+# The scripts write availability facts into the bunny.net Database (CAS-guarded)
+# and report; there are no PRs and nothing is deleted that is not provably ended.
+name: Optional refresh and cleanup
+
+on:
+  schedule:
+    # Stagger per broadcaster in the script rather than firing all at midnight.
+    - cron: "17 2 * * *"
+  workflow_dispatch:
+    inputs:
+      broadcaster:
+        description: "Broadcaster key or 'all'"
+        required: true
+        default: all
+      dry_run:
+        description: "Only report what would change"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: availability-refresh
+  cancel-in-progress: false
+
+jobs:
+  refresh-cleanup:
+    # Scheduled runs do nothing unless explicitly enabled. Manual dispatch always runs.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      vars.ENABLE_SCHEDULED_REFRESH == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout default branch
+        uses: actions/checkout@v5 # TODO: pin SHA
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4 # TODO: pin SHA
+        with:
+          version: 10
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v5 # TODO: pin SHA
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Refresh availability (per broadcaster)
+        env:
+          BUNNY_DATABASE_URL: ${{ secrets.BUNNY_DATABASE_URL }}
+          BUNNY_DATABASE_AUTH_TOKEN: ${{ secrets.BUNNY_DATABASE_AUTH_TOKEN }}
+        run: |
+          if [ "${{ inputs.broadcaster || 'all' }}" = "all" ]; then
+            node scripts/github/refresh.mjs
+          else
+            node scripts/github/refresh.mjs --broadcaster "${{ inputs.broadcaster }}"
+          fi
+
+      - name: Remove confirmed-ended links
+        if: ${{ inputs.dry_run != true }}
+        env:
+          BUNNY_DATABASE_URL: ${{ secrets.BUNNY_DATABASE_URL }}
+          BUNNY_DATABASE_AUTH_TOKEN: ${{ secrets.BUNNY_DATABASE_AUTH_TOKEN }}
+        run: |
+          if [ "${{ inputs.broadcaster || 'all' }}" = "all" ]; then
+            node scripts/github/cleanup.mjs
+          else
+            node scripts/github/cleanup.mjs --broadcaster "${{ inputs.broadcaster }}"
+          fi
+
+# Rules the scripts implement (scripts/github/refresh.mjs, cleanup.mjs):
+# - 403/451/404/410/consent walls are unverified, never expired, never deleted.
+# - A write happens only when a meaningful value changed (no per-link daily heartbeat).
+# - A link is cleanup-eligible only when state: ended, reachable: true and a present
+#   endsAt is at least the grace period (CLEANUP_GRACE_DAYS, default 7) in the past.
+# - Works and episodes are never deleted by cleanup.
+# - Circuit breaker: when more than REFRESH_MASS_EXPIRY_LIMIT / CLEANUP_MASS_LIMIT
+#   links of one broadcaster flip at once, the batch is held back for manual review.
