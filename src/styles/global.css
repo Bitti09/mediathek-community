@@ -142,6 +142,18 @@ html[data-accent="coral"] {
   .site-header {
     transition: padding 240ms ease, background-color 240ms ease, border-color 240ms ease;
   }
+  .site-header {
+    --site-header-height: 7.25rem;
+  }
+  @media (min-width: 640px) {
+    .site-header {
+      --site-header-height: 5.5rem;
+    }
+  }
+  /* Fixed header overlay pages: reserve the real header height (1 or 2 pill rows + demo banner) */
+  .header-offset {
+    padding-top: calc(var(--site-header-height) + 1rem) !important;
+  }
   .header-pill {
     background: rgba(var(--bg-rgb), 0.46);
     border: 1px solid rgba(255, 255, 255, 0.16);

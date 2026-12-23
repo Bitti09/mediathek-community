@@ -26,6 +26,19 @@ window.setInterval(() => updateCountdowns(), 30_000);
 // ---------------------------------------------------------------------------
 // Scroll-aware floating glass header
 // ---------------------------------------------------------------------------
+const anyHeader = document.querySelector<HTMLElement>('[data-site-header]');
+const syncHeaderHeight = () => {
+  if (!anyHeader) return;
+  const measured = Math.ceil(anyHeader.getBoundingClientRect().height);
+  if (measured > 0) {
+    document.documentElement.style.setProperty('--site-header-height', `${measured}px`);
+  }
+};
+if (anyHeader) {
+  syncHeaderHeight();
+  window.addEventListener('resize', syncHeaderHeight, { passive: true });
+}
+
 const siteHeader = document.querySelector<HTMLElement>('[data-site-header][data-overlay="true"]');
 if (siteHeader) {
   const syncHeader = () => {
