@@ -18,7 +18,7 @@ interface Props {
 }
 
 const { lang, altHref, active = null, overlay = false } = Astro.props;
-const other = lang === 'de' ? 'EN' : 'DE';
+const current = lang === 'de' ? 'DE' : 'EN';
 const showDemoBanner = isDemoMode();
 
 const navItems: { key: ActiveNav; label: string; href: string }[] = [
@@ -147,7 +147,7 @@ const navItems: { key: ActiveNav; label: string; href: string }[] = [
         aria-label={t(lang, 'languageSwitch')}
       >
         <Icon name="globe" class="h-3.5 w-3.5" />
-        {other}
+        {current}
       </a>
     </div>
   </div>
