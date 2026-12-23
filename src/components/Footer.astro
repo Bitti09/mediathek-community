@@ -3,6 +3,7 @@ import type { Lang } from '../lib/types';
 import { t } from '../lib/i18n';
 import { aboutPath, homePath, imprintPath, livePath, privacyPath, searchPath, suggestPath, yearReviewPath } from '../lib/routes';
 import { isYearReviewActive } from '../lib/stats';
+import { isDemoMode } from '../lib/catalog';
 
 interface Props {
   lang: Lang;
@@ -12,6 +13,7 @@ const { lang } = Astro.props;
 const now = new Date();
 const year = now.getUTCFullYear();
 const showYearReview = isYearReviewActive(now);
+const showSuggest = !isDemoMode();
 ---
 
 <footer class="relative mt-16 border-t border-white/[0.08]" style="background-color: var(--footer-bg, #07090d);">
@@ -45,7 +47,9 @@ const showYearReview = isYearReviewActive(now);
         {showYearReview && (
           <li><a class="transition-colors hover:text-white hover:underline" href={yearReviewPath(lang, year)}>{t(lang, 'navYearReview', { year })}</a></li>
         )}
-        <li><a class="transition-colors hover:text-white hover:underline" href={suggestPath(lang)}>{t(lang, 'navSuggest')}</a></li>
+        {showSuggest && (
+          <li><a class="transition-colors hover:text-white hover:underline" href={suggestPath(lang)}>{t(lang, 'navSuggest')}</a></li>
+        )}
         <li><a class="transition-colors hover:text-white hover:underline" href={aboutPath(lang)}>{t(lang, 'navAbout')}</a></li>
       </ul>
     </div>

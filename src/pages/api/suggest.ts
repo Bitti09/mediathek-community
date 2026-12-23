@@ -1,5 +1,5 @@
 import type { APIRoute } from 'astro';
-import { getCatalog } from '../../lib/catalog';
+import { getCatalog, isDemoMode } from '../../lib/catalog';
 import { isLang } from '../../lib/i18n';
 import { suggestPath } from '../../lib/routes';
 import {
@@ -72,7 +72,7 @@ export const GET: APIRoute = async ({ request, url }) => {
   };
   const lang = isLang(url.searchParams.get('lang') ?? undefined) ? (url.searchParams.get('lang') as 'de' | 'en') : 'de';
   const input = parseSuggestInput(raw, lang, '');
-  if (!input || !isSuggestConfigured()) {
+  if (!input || isDemoMode() || !isSuggestConfigured()) {
     return new Response(JSON.stringify({ duplicate: false, kind: '', href: '' }), {
       headers: { 'content-type': 'application/json', ...NO_STORE_HEADERS },
     });
@@ -121,7 +121,7 @@ export const POST: APIRoute = async ({ request, url, clientAddress }) => {
   );
   if (!input) return redirectWith(lang, { fehler: '1' });
 
-  if (!isSuggestConfigured()) {
+  if (isDemoMode() || !isSuggestConfigured()) {
     return redirectWith(lang, { nichtkonfiguriert: '1' });
   }
 
