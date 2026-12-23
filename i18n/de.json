@@ -186,5 +186,7 @@
   "yearReviewSections": "Rubriken",
   "yearReviewReferrers": "Herkunft (Domains)",
   "yearReviewCountries": "Länder",
-  "yearReviewDevices": "Geräte"
+  "yearReviewDevices": "Geräte",
+  "suggestDemoDisabledTitle": "Das Formular ist in der Demo-Ansicht deaktiviert.",
+  "suggestDemoDisabledBody": "Das Vorschlagsformular ist in der Demo-Ansicht deaktiviert. Sobald der Katalog live ist, kannst du hier Titel vorschlagen."
 }

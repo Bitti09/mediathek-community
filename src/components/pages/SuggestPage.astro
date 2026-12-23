@@ -25,7 +25,9 @@ const state = params.get('ok')
 const dupHref = params.get('href') ?? '';
 const dupHrefSafe =
   dupHref.startsWith('/') ? dupHref : '';
-const configured = !isDemoMode() && isSuggestConfigured();
+const demoMode = isDemoMode();
+const suggestConfigured = isSuggestConfigured();
+const configured = !demoMode && suggestConfigured;
 const contactEmail = readRuntimeEnv('PUBLIC_CONTACT_EMAIL') || 'kontakt@mediathek.community';
 ---
 
@@ -78,7 +80,17 @@ const contactEmail = readRuntimeEnv('PUBLIC_CONTACT_EMAIL') || 'kontakt@mediathe
       )
     }
     {
-      (!configured || state === 'nichtkonfiguriert') && (
+      demoMode && (
+        <div class="alert alert-info mt-6">
+          <div>
+            <h2 class="font-semibold">{t(lang, 'suggestDemoDisabledTitle')}</h2>
+            <p class="text-sm">{t(lang, 'suggestDemoDisabledBody')}</p>
+          </div>
+        </div>
+      )
+    }
+    {
+      !demoMode && (!suggestConfigured || state === 'nichtkonfiguriert') && (
         <div class="alert alert-info mt-6">
           <div>
             <h2 class="font-semibold">{t(lang, 'suggestUnavailableTitle')}</h2>

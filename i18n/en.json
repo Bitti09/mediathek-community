@@ -186,5 +186,7 @@
   "yearReviewSections": "Sections",
   "yearReviewReferrers": "Referrer domains",
   "yearReviewCountries": "Countries",
-  "yearReviewDevices": "Devices"
+  "yearReviewDevices": "Devices",
+  "suggestDemoDisabledTitle": "The form is disabled in demo mode.",
+  "suggestDemoDisabledBody": "The suggestion form is disabled in demo mode. Once the catalog goes live, you can suggest titles here."
 }
