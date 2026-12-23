@@ -8,6 +8,7 @@ on:
     branches: [main]
     paths:
       - "catalog/**"
+      - "i18n/**"
       - "src/**"
       - "public/**"
       - "scripts/**"
@@ -31,15 +32,15 @@ jobs:
     environment: production
     steps:
       - name: Checkout
-        uses: actions/checkout@v5 # TODO: pin SHA
+        uses: actions/checkout@v5
 
       - name: Set up pnpm
-        uses: pnpm/action-setup@v4 # TODO: pin SHA
+        uses: pnpm/action-setup@v4
         with:
           version: 10
 
       - name: Set up Node.js
-        uses: actions/setup-node@v5 # TODO: pin SHA
+        uses: actions/setup-node@v5
         with:
           node-version: 24
           cache: pnpm
@@ -74,13 +75,14 @@ jobs:
           secrets: |
             BUNNY_DATABASE_URL=${{ secrets.BUNNY_DATABASE_URL }}
             BUNNY_DATABASE_AUTH_TOKEN=${{ secrets.BUNNY_DATABASE_AUTH_TOKEN }}
+            BUNNY_DATABASE_WRITE_AUTH_TOKEN=${{ secrets.BUNNY_DATABASE_WRITE_AUTH_TOKEN }}
             SUGGEST_GITHUB_REPO=${{ secrets.SUGGEST_GITHUB_REPO }}
             SUGGEST_GITHUB_TOKEN=${{ secrets.SUGGEST_GITHUB_TOKEN }}
           variables: |
             PUBLIC_OPERATOR_NAME=${{ vars.PUBLIC_OPERATOR_NAME }}
             PUBLIC_OPERATOR_ADDRESS=${{ vars.PUBLIC_OPERATOR_ADDRESS }}
             PUBLIC_CONTACT_EMAIL=${{ vars.PUBLIC_CONTACT_EMAIL }}
-            PUBLIC_HIDE_DEMO_NOTE=${{ vars.PUBLIC_HIDE_DEMO_NOTE }}
+            PUBLIC_IMAGE_CDN_BASE=${{ vars.PUBLIC_IMAGE_CDN_BASE }}
 
       - name: Deployment skipped notice
         if: ${{ vars.BUNNYNET_DEPLOY_ENABLED != 'true' }}

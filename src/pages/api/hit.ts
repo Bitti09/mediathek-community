@@ -1,9 +1,9 @@
 import type { APIRoute } from 'astro';
 import { getCatalog } from '../../lib/catalog';
 import { isLang } from '../../lib/i18n';
+import { getHitWriteDb } from '../../lib/db';
 import {
   classifyDevice,
-  getStatsDb,
   isLikelyBotOrPrefetch,
   normalizeReferrerHost,
   recordStatHit,
@@ -58,7 +58,7 @@ export const POST: APIRoute = async ({ request }) => {
     return new Response(null, { status: 204, headers: NO_STORE_HEADERS });
   }
 
-  const db = getStatsDb();
+  const db = getHitWriteDb();
   if (!db) {
     return new Response(null, { status: 204, headers: NO_STORE_HEADERS });
   }
@@ -66,9 +66,8 @@ export const POST: APIRoute = async ({ request }) => {
   const lang = isLang(typeof body.lang === 'string' ? body.lang : undefined) ? (body.lang as 'de' | 'en') : 'de';
   const siteHost = new URL(request.url).hostname;
   const referrerHost = event === 'view' ? normalizeReferrerHost(body.referrer, siteHost) : undefined;
-  const { country } = resolveViewerCountry(request as Request & { cf?: { country?: string } }, {
+  const { country } = resolveViewerCountry(request, {
     dev: import.meta.env.DEV,
-    fallback: import.meta.env.GEO_FALLBACK_COUNTRY as string | undefined,
   });
   const device = event === 'view' ? classifyDevice(request) : undefined;
 

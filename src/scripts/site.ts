@@ -24,7 +24,7 @@ updateCountdowns();
 window.setInterval(() => updateCountdowns(), 30_000);
 
 // ---------------------------------------------------------------------------
-// Scroll-aware floating Netflix header
+// Scroll-aware floating glass header
 // ---------------------------------------------------------------------------
 const siteHeader = document.querySelector<HTMLElement>('[data-site-header][data-overlay="true"]');
 if (siteHeader) {
@@ -381,7 +381,7 @@ if (watchDialog && watchLabelsEl) {
 }
 
 // ---------------------------------------------------------------------------
-// Floating desktop hover preview card (Netflix lift-and-expand)
+// Floating desktop hover preview card (lift-and-expand)
 // ---------------------------------------------------------------------------
 interface PreviewTableLink {
   channel: string;
@@ -416,6 +416,7 @@ interface CardPreviewData {
   primaryWatchLabel: string | null;
   watchPayload: WatchPayload | null;
   trailer: { provider: string; key: string } | null;
+  trailers?: Array<{ provider: string; key: string; name?: string; type?: string; language?: string; official?: boolean }> | null;
   badge: { channel: string; endsAt: string; timeLeft: string; urgent: boolean } | null;
   seriesCoverage: PreviewSeriesCoverage[] | null;
   extraSeriesChannels: number;
@@ -513,6 +514,7 @@ if (portal && previewLabelsEl) {
             data-trailer-open
             data-trailer-provider="${escapeHtml(data.trailer.provider)}"
             data-trailer-key="${escapeHtml(data.trailer.key)}"
+            ${data.trailers && data.trailers.length > 0 ? `data-trailer-list="${escapeHtml(JSON.stringify(data.trailers))}"` : ''}
             data-trailer-title="${escapeHtml(data.title)}">
             <svg viewBox="0 0 24 24" class="h-3 w-3" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5L8 5.5Z"/></svg>
             <span>${escapeHtml(labels.trailer)}</span>
@@ -523,7 +525,7 @@ if (portal && previewLabelsEl) {
           class="ml-auto grid h-9 w-9 shrink-0 place-items-center rounded-full border border-white/30 bg-white/[0.06] text-white transition-colors hover:border-white hover:bg-white/15"
           title="${escapeHtml(labels.details)}"
           aria-label="${escapeHtml(`${data.title} — ${labels.details}`)}">
-          <svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5.5 9.5 6.5 6.5 6.5-6.5"/></svg>
+          <svg viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 10.5v7"/><path d="M12 6.5h.01"/></svg>
         </a>`;
 
     let bodyHtml = '';
@@ -689,13 +691,25 @@ if (portal && previewLabelsEl) {
     portal.style.left = `${Math.round(left)}px`;
     portal.style.top = `${Math.round(top)}px`;
 
-    // Force layout flush at the closed state, then re-enable CSS transitions and bloom open
+    // Force layout flush at the closed state, then clear transition override on
+    // the next frame and flip data-open on the frame after so Chromium always
+    // commits the starting keyframe and animates smoothly.
+    const startScale = Math.max(0.72, Math.min(0.92, rect.width / portalWidth));
+    portal.style.transform = `translate3d(0, 8px, 0) scale(${startScale.toFixed(3)})`;
+    portal.style.opacity = '0';
     void portal.offsetHeight;
-    portal.style.transition = '';
+
     activeCard = card;
     openRaf = window.requestAnimationFrame(() => {
-      openRaf = 0;
-      if (activeCard === card) portal.dataset.open = 'true';
+      if (activeCard !== card) return;
+      portal.style.transition = '';
+      openRaf = window.requestAnimationFrame(() => {
+        openRaf = 0;
+        if (activeCard !== card) return;
+        portal.style.transform = '';
+        portal.style.opacity = '';
+        portal.dataset.open = 'true';
+      });
     });
   };
 
@@ -704,7 +718,7 @@ if (portal && previewLabelsEl) {
       if (event.pointerType !== 'mouse' || !fineHoverQuery.matches || window.innerWidth < 768) return;
       clearTimers();
       if (activeCard === card && portal.dataset.open === 'true') return;
-      hoverTimer = window.setTimeout(() => openForCard(card), 260);
+      hoverTimer = window.setTimeout(() => openForCard(card), 340);
     });
 
     card.addEventListener('pointerleave', () => {
@@ -768,10 +782,10 @@ if (episodesSection) {
       btn.setAttribute('aria-pressed', isActive ? 'true' : 'false');
       if (isActive) {
         btn.className = activeChannel === 'all'
-          ? 'rounded bg-white px-2.5 py-1 text-[0.72rem] font-bold text-[#141414] transition-colors'
-          : 'rounded bg-primary px-2.5 py-1 text-[0.72rem] font-bold text-white transition-colors';
+          ? 'rounded-full bg-white px-3 py-1 text-[0.72rem] font-bold text-[#0c0f15] transition-colors'
+          : 'rounded-full bg-primary px-3 py-1 text-[0.72rem] font-bold text-primary-content transition-colors';
       } else {
-        btn.className = 'rounded border border-white/15 bg-white/[0.04] px-2.5 py-1 text-[0.72rem] font-semibold text-white/75 transition-colors hover:border-white/35 hover:text-white';
+        btn.className = 'rounded-full px-3 py-1 text-[0.72rem] font-semibold text-white/75 transition-colors hover:bg-white/[0.08] hover:text-white';
       }
     });
   };
@@ -792,6 +806,87 @@ if (episodesSection) {
 }
 
 // ---------------------------------------------------------------------------
+// Local accent color chooser (footer 3-dot swatch picker, localStorage only)
+// ---------------------------------------------------------------------------
+const accentButtons = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-accent-pick]'));
+if (accentButtons.length > 0) {
+  const syncAccentButtons = () => {
+    const active = document.documentElement.dataset.accent || 'blue';
+    accentButtons.forEach((btn) => {
+      const isActive = btn.dataset.accentPick === active;
+      btn.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+      btn.classList.toggle('ring-2', isActive);
+      btn.classList.toggle('ring-white', isActive);
+      btn.classList.toggle('scale-110', isActive);
+    });
+  };
+
+  accentButtons.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const next = btn.dataset.accentPick;
+      if (next !== 'blue' && next !== 'amber' && next !== 'coral') return;
+      document.documentElement.dataset.accent = next;
+      try {
+        localStorage.setItem('mc-accent', next);
+      } catch {}
+      syncAccentButtons();
+    });
+  });
+
+  syncAccentButtons();
+}
+
+// ---------------------------------------------------------------------------
+// Desktop DEMO chip → toggles wide centered 2nd pill below the nav pill
+// ---------------------------------------------------------------------------
+const demoToggle = document.querySelector<HTMLButtonElement>('[data-demo-toggle]');
+const demoPanel = document.querySelector<HTMLElement>('[data-demo-panel]');
+const demoClose = document.querySelector<HTMLButtonElement>('[data-demo-close]');
+if (demoToggle && demoPanel) {
+  const setDemoOpen = (open: boolean) => {
+    demoPanel.dataset.open = open ? 'true' : 'false';
+    demoPanel.classList.toggle('lg:hidden', !open);
+    demoPanel.classList.toggle('lg:flex', open);
+    demoToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+  };
+  demoToggle.addEventListener('click', () => {
+    setDemoOpen(demoPanel.dataset.open !== 'true');
+  });
+  demoClose?.addEventListener('click', () => setDemoOpen(false));
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && demoPanel.dataset.open === 'true') setDemoOpen(false);
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Demo mode: intercept watch links and show a "no real link" modal
+// ---------------------------------------------------------------------------
+const demoLinkDialog = document.getElementById('demo-link-dialog') as HTMLDialogElement | null;
+if (demoLinkDialog) {
+  const demoLinkChannelEl = demoLinkDialog.querySelector<HTMLElement>('[data-demo-link-channel]');
+  demoLinkDialog.querySelectorAll<HTMLButtonElement>('[data-demo-link-close]').forEach((btn) => {
+    btn.addEventListener('click', () => demoLinkDialog.close());
+  });
+  document.addEventListener(
+    'click',
+    (event) => {
+      const target = event.target as HTMLElement | null;
+      const anchor = target?.closest<HTMLAnchorElement>(
+        'a[data-stat-watch-id], a[data-stat-watch-type], [data-watch-body] a[target="_blank"]',
+      );
+      if (!anchor) return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (demoLinkChannelEl) {
+        demoLinkChannelEl.textContent = anchor.dataset.statChannel || anchor.textContent?.trim() || '—';
+      }
+      if (!demoLinkDialog.open) demoLinkDialog.showModal();
+    },
+    true,
+  );
+}
+
+// ---------------------------------------------------------------------------
 // Trailer dialog — click-to-load, no third-party request before a click
 // ---------------------------------------------------------------------------
 const dialog = document.getElementById('trailer-dialog') as HTMLDialogElement | null;
@@ -799,26 +894,109 @@ if (dialog) {
   const frame = dialog.querySelector<HTMLIFrameElement>('[data-trailer-frame]');
   const titleElement = dialog.querySelector<HTMLElement>('[data-trailer-title]');
   const closeButton = dialog.querySelector<HTMLButtonElement>('[data-trailer-close]');
+  const sliderBar = dialog.querySelector<HTMLElement>('[data-trailer-slider]');
+  const prevBtn = dialog.querySelector<HTMLButtonElement>('[data-trailer-prev]');
+  const nextBtn = dialog.querySelector<HTMLButtonElement>('[data-trailer-next]');
+  const slideLabelEl = dialog.querySelector<HTMLElement>('[data-trailer-slide-label]');
+  const counterEl = dialog.querySelector<HTMLElement>('[data-trailer-counter]');
+  const dotsEl = dialog.querySelector<HTMLElement>('[data-trailer-dots]');
+
+  type TrailerItem = {
+    provider: string;
+    key: string;
+    name?: string;
+    type?: string;
+    language?: string;
+    official?: boolean;
+  };
+
+  let playlist: TrailerItem[] = [];
+  let slideIndex = 0;
+  let baseTitle = '';
+
+  const renderSlide = (index: number) => {
+    if (!frame || playlist.length === 0) return;
+    slideIndex = ((index % playlist.length) + playlist.length) % playlist.length;
+    const item = playlist[slideIndex];
+    frame.src = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(item.key)}?autoplay=1&rel=0&modestbranding=1`;
+    frame.title = baseTitle ? `Trailer: ${baseTitle}` : 'Trailer';
+    if (titleElement) titleElement.textContent = baseTitle;
+
+    const multi = playlist.length > 1;
+    if (sliderBar) {
+      sliderBar.classList.toggle('hidden', !multi);
+      sliderBar.classList.toggle('flex', multi);
+    }
+    if (multi) {
+      const metaBits = [
+        item.name || item.type || 'Trailer',
+        item.language ? item.language.toUpperCase() : '',
+        item.official ? 'Official' : '',
+      ].filter(Boolean);
+      if (slideLabelEl) slideLabelEl.textContent = metaBits.join(' · ');
+      if (counterEl) counterEl.textContent = `${slideIndex + 1} / ${playlist.length}`;
+      if (dotsEl) {
+        dotsEl.innerHTML = playlist
+          .map(
+            (_, i) =>
+              `<button type="button" data-trailer-dot="${i}" aria-label="Trailer ${i + 1}" class="h-1.5 rounded-full transition-all ${
+                i === slideIndex ? 'w-5 bg-primary' : 'w-1.5 bg-white/30 hover:bg-white/60'
+              }"></button>`,
+          )
+          .join('');
+      }
+    }
+  };
 
   const resetTrailer = () => {
     if (frame) frame.src = 'about:blank';
+    playlist = [];
+    slideIndex = 0;
   };
 
   const openTrailer = (trigger: HTMLElement) => {
     const provider = trigger.dataset.trailerProvider;
     const key = trigger.dataset.trailerKey;
-    const title = trigger.dataset.trailerTitle ?? '';
-    if (!frame || !key || provider !== 'youtube') return;
+    baseTitle = trigger.dataset.trailerTitle ?? '';
+
+    let items: TrailerItem[] = [];
+    if (trigger.dataset.trailerList) {
+      try {
+        const parsed = JSON.parse(trigger.dataset.trailerList);
+        if (Array.isArray(parsed)) {
+          items = parsed.filter((tr) => tr && tr.provider === 'youtube' && tr.key);
+        }
+      } catch {
+        items = [];
+      }
+    }
+    if (items.length === 0 && key && provider === 'youtube') {
+      items = [{ provider: 'youtube', key }];
+    }
+    if (!frame || items.length === 0) return;
+
+    playlist = items;
     hidePortalNow();
-    frame.src = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(key)}?autoplay=1&rel=0&modestbranding=1`;
-    frame.title = title ? `Trailer: ${title}` : 'Trailer';
-    if (titleElement) titleElement.textContent = title;
+    renderSlide(0);
     if (typeof dialog.showModal === 'function') {
       if (!dialog.open) dialog.showModal();
     } else {
       dialog.setAttribute('open', '');
     }
   };
+
+  prevBtn?.addEventListener('click', () => renderSlide(slideIndex - 1));
+  nextBtn?.addEventListener('click', () => renderSlide(slideIndex + 1));
+  dotsEl?.addEventListener('click', (event) => {
+    const btn = (event.target as HTMLElement | null)?.closest<HTMLButtonElement>('[data-trailer-dot]');
+    if (!btn) return;
+    renderSlide(Number(btn.dataset.trailerDot ?? 0));
+  });
+  dialog.addEventListener('keydown', (event) => {
+    if (playlist.length <= 1) return;
+    if (event.key === 'ArrowLeft') renderSlide(slideIndex - 1);
+    else if (event.key === 'ArrowRight') renderSlide(slideIndex + 1);
+  });
 
   document.addEventListener('click', (event) => {
     const target = event.target as HTMLElement | null;

@@ -43,26 +43,26 @@ const isRanked = row.layout === 'ranked';
         )}
       </div>
 
-      {/* Netflix-style subtle row page indicators (updated by site.ts) */}
+      {/* Subtle row page indicators (updated by site.ts) */}
       <div class="hidden items-center gap-1 md:flex" data-row-pages aria-hidden="true"></div>
     </div>
 
-    <div class="relative mt-2.5">
+    <div class="relative mt-3">
       {showArrows && (
         <button
           type="button"
           data-row-prev
-          class="row-paddle absolute inset-y-0 left-0 z-20 hidden w-11 items-center justify-center bg-gradient-to-r from-[#141414]/92 via-[#141414]/65 to-transparent text-white hover:from-black/95 md:flex lg:w-12"
+          class="row-paddle absolute left-3 top-[38%] z-20 hidden h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full text-white md:flex lg:left-5"
           aria-label={lang === 'de' ? 'Weiter scrollen (zurück)' : 'Scroll back'}
         >
-          <Icon name="chevron-left" class="h-7 w-7 drop-shadow-[0_2px_8px_rgba(0,0,0,0.85)]" />
+          <Icon name="chevron-left" class="h-5 w-5" />
         </button>
       )}
 
       <div
         class:list={[
           'hide-scrollbar media-row-scroll flex overflow-x-auto px-4 py-1.5 sm:px-6 lg:px-12',
-          isRanked ? 'gap-4 sm:gap-5' : 'gap-2.5 sm:gap-3',
+          isRanked ? 'gap-3.5 sm:gap-4' : 'gap-3.5 sm:gap-4',
         ]}
         data-row-scroller
       >
@@ -81,10 +81,10 @@ const isRanked = row.layout === 'ranked';
         <button
           type="button"
           data-row-next
-          class="row-paddle absolute inset-y-0 right-0 z-20 hidden w-11 items-center justify-center bg-gradient-to-l from-[#141414]/92 via-[#141414]/65 to-transparent text-white hover:from-black/95 md:flex lg:w-12"
+          class="row-paddle absolute right-3 top-[38%] z-20 hidden h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full text-white md:flex lg:right-5"
           aria-label={lang === 'de' ? 'Weiter scrollen' : 'Scroll forward'}
         >
-          <Icon name="chevron-right" class="h-7 w-7 drop-shadow-[0_2px_8px_rgba(0,0,0,0.85)]" />
+          <Icon name="chevron-right" class="h-5 w-5" />
         </button>
       )}
     </div>

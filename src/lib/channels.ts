@@ -8,11 +8,7 @@
  * footer, social images or favicon. Keep a note of the source and permission.
  */
 export const CHANNEL_LOGOS: Record<string, string> = {
-  // ard: '/channels/ard.svg',
-  // zdf: '/channels/zdf.svg',
-  // arte: '/channels/arte.svg',
-  // orf: '/channels/orf.svg',
-  // srf: '/channels/srf.svg',
+  // 'broadcaster-key': '/channels/broadcaster-key.svg',
 };
 
 export function channelLogo(broadcaster: string): string | undefined {

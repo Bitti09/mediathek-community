@@ -18,6 +18,7 @@ const catalog = getCatalog();
 const items = buildSearchItems(catalog, viewer);
 const altHref = `${alternateLangPath(Astro.url.pathname, otherLang(lang))}${Astro.url.search}`;
 const availableChannels = Array.from(new Set(items.flatMap((item) => item.channels))).sort((a, b) => a.localeCompare(b));
+const availableGenres = Array.from(new Set(items.flatMap((item) => item.genres ?? []))).sort((a, b) => a.localeCompare(b));
 const hasLeavingSoon = items.some((item) => item.leavingSoon);
 
 const json = (value: unknown) => JSON.stringify(value).replace(/</g, '\\u003c');
@@ -45,9 +46,9 @@ const labels = {
   countrySource={viewer.countrySource}
   statTarget={{ type: 'page', id: 'page:search' }}
 >
-  <header class="relative overflow-hidden border-b border-white/[0.08] bg-[#141414]">
-    <div class="pointer-events-none absolute inset-0 bg-[radial-gradient(60%_120%_at_18%_0%,rgba(229,9,20,0.12),transparent_60%)]"></div>
-    <div class="relative mx-auto max-w-[1760px] px-4 pb-7 pt-8 sm:px-6 sm:pb-9 sm:pt-10 lg:px-12">
+  <header class="relative overflow-hidden bg-base-100">
+    <div class="pointer-events-none absolute inset-0" style="background: radial-gradient(60% 110% at 16% 0%, rgba(var(--accent-rgb), 0.14), transparent 60%);"></div>
+    <div class="relative mx-auto max-w-[1760px] px-4 pb-6 pt-8 sm:px-6 sm:pb-8 sm:pt-10 lg:px-12">
       <p class="eyebrow text-primary">{t(lang, 'navSearch')}</p>
       <h1 class="mt-2 font-display text-[2.2rem] font-extrabold leading-none tracking-[-0.03em] text-white sm:text-5xl">
         {t(lang, 'searchTitle')}
@@ -65,26 +66,26 @@ const labels = {
           type="search"
           autocomplete="off"
           spellcheck="false"
-          class="h-12 w-full rounded-md border border-white/15 bg-[#1f1f1f] pl-12 pr-4 text-[0.95rem] text-white placeholder:text-white/40 transition-colors focus:border-white focus:bg-[#242424] focus:outline-none sm:h-13"
+          class="h-12 w-full rounded-full border border-white/15 bg-white/[0.06] pl-12 pr-5 text-[0.95rem] text-white placeholder:text-white/40 backdrop-blur-xl transition-colors focus:border-primary focus:bg-white/[0.09] focus:outline-none sm:h-13"
           placeholder={t(lang, 'searchPlaceholder')}
           aria-describedby="search-status"
         />
       </form>
 
-      {/* Zero-reload Netflix-style filter pills */}
+      {/* Zero-reload rounded-full filter pills */}
       <div id="search-filters" class="mt-4 flex flex-wrap items-center gap-1.5">
-        <button type="button" data-filter-kind="all" aria-pressed="true" class="search-chip rounded px-3 py-1 text-[0.74rem] font-bold transition-colors bg-white text-[#141414]">
+        <button type="button" data-filter-kind="all" aria-pressed="true" class="search-chip rounded-full px-3.5 py-1 text-[0.74rem] font-bold transition-colors bg-white text-[#0c0f15]">
           {t(lang, 'filterAll')}
         </button>
-        <button type="button" data-filter-kind="movie" aria-pressed="false" class="search-chip rounded border border-white/15 bg-white/[0.04] px-3 py-1 text-[0.74rem] font-semibold text-white/75 transition-colors hover:border-white/35 hover:text-white">
+        <button type="button" data-filter-kind="movie" aria-pressed="false" class="search-chip rounded-full border border-white/15 bg-white/[0.05] px-3.5 py-1 text-[0.74rem] font-semibold text-white/75 transition-colors hover:border-white/35 hover:text-white">
           {t(lang, 'navMovies')}
         </button>
-        <button type="button" data-filter-kind="series" aria-pressed="false" class="search-chip rounded border border-white/15 bg-white/[0.04] px-3 py-1 text-[0.74rem] font-semibold text-white/75 transition-colors hover:border-white/35 hover:text-white">
+        <button type="button" data-filter-kind="series" aria-pressed="false" class="search-chip rounded-full border border-white/15 bg-white/[0.05] px-3.5 py-1 text-[0.74rem] font-semibold text-white/75 transition-colors hover:border-white/35 hover:text-white">
           {t(lang, 'navSeries')}
         </button>
 
         {hasLeavingSoon && (
-          <button type="button" data-filter-leaving aria-pressed="false" class="search-chip rounded border border-white/15 bg-white/[0.04] px-3 py-1 text-[0.74rem] font-semibold text-white/75 transition-colors hover:border-warning/60 hover:text-warning">
+          <button type="button" data-filter-leaving aria-pressed="false" class="search-chip rounded-full border border-white/15 bg-white/[0.05] px-3.5 py-1 text-[0.74rem] font-semibold text-white/75 transition-colors hover:border-warning/60 hover:text-warning">
             {t(lang, 'filterLeavingSoon')}
           </button>
         )}
@@ -98,7 +99,7 @@ const labels = {
             type="button"
             data-filter-channel={channel}
             aria-pressed="false"
-            class="search-chip rounded border border-white/15 bg-white/[0.04] px-2.5 py-1 text-[0.72rem] font-semibold text-white/75 transition-colors hover:border-white/35 hover:text-white"
+            class="search-chip rounded-full border border-white/15 bg-white/[0.05] px-3 py-1 text-[0.72rem] font-semibold text-white/75 transition-colors hover:border-white/35 hover:text-white"
           >
             {channel}
           </button>
@@ -107,11 +108,27 @@ const labels = {
         <button
           id="filter-reset"
           type="button"
-          class="ml-1 hidden rounded px-2.5 py-1 text-[0.72rem] font-semibold text-primary transition-colors hover:underline"
+          class="ml-1 hidden rounded-full px-3 py-1 text-[0.72rem] font-semibold text-primary transition-colors hover:underline"
         >
           {t(lang, 'searchClear')}
         </button>
       </div>
+
+      {availableGenres.length > 0 && (
+        <div id="genre-filters" class="mt-2.5 flex flex-wrap items-center gap-1.5" aria-label={lang === 'de' ? 'Genres filtern' : 'Filter by genre'}>
+          <span class="mr-1 text-[0.68rem] font-bold uppercase tracking-[0.12em] text-white/45">Genres</span>
+          {availableGenres.map((genre) => (
+            <button
+              type="button"
+              data-filter-genre={genre}
+              aria-pressed="false"
+              class="search-chip rounded-full border border-white/12 bg-white/[0.04] px-3 py-1 text-[0.72rem] font-medium text-white/70 transition-colors hover:border-primary/50 hover:text-white"
+            >
+              {genre}
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   </header>
 
@@ -146,6 +163,7 @@ const labels = {
     year?: number;
     description: string;
     themes: string[];
+    genres: string[];
     channels: string[];
     image?: string;
     leavingSoon: boolean;
@@ -180,6 +198,7 @@ const labels = {
   const personClearBtn = document.getElementById('person-clear') as HTMLButtonElement | null;
   const filterResetBtn = document.getElementById('filter-reset') as HTMLButtonElement | null;
   const kindButtons = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-filter-kind]'));
+  const genreButtons = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-filter-genre]'));
   const channelButtons = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-filter-channel]'));
   const leavingButton = document.querySelector<HTMLButtonElement>('[data-filter-leaving]');
 
@@ -203,6 +222,7 @@ const labels = {
         item.year ?? '',
         item.description,
         item.themes.join(' '),
+        (item.genres ?? []).join(' '),
         item.channels.join(' '),
         item.kind,
         item.kind === 'series' ? labels.kindSeries : labels.kindMovie,
@@ -214,7 +234,10 @@ const labels = {
     const parsedPerson = Number(initialParams.get('person'));
     let personId: number | null = Number.isFinite(parsedPerson) && parsedPerson > 0 ? parsedPerson : null;
     let personName = (initialParams.get('q') ?? '').trim();
-    let activeKind: 'all' | 'movie' | 'series' = 'all';
+    const rawInitialKind = initialParams.get('kind');
+    let activeKind: 'all' | 'movie' | 'series' =
+      rawInitialKind === 'movie' || rawInitialKind === 'series' ? rawInitialKind : 'all';
+    let activeGenre: string | null = (initialParams.get('genre') ?? '').trim() || null;
     let activeChannel: string | null = null;
     let onlyLeaving = false;
 
@@ -225,19 +248,29 @@ const labels = {
       btn.setAttribute('aria-pressed', active ? 'true' : 'false');
       if (active) {
         btn.className = accent === 'red'
-          ? 'search-chip rounded bg-primary px-3 py-1 text-[0.74rem] font-bold text-white transition-colors'
-          : 'search-chip rounded bg-white px-3 py-1 text-[0.74rem] font-bold text-[#141414] transition-colors';
+          ? 'search-chip rounded-full bg-primary px-3.5 py-1 text-[0.74rem] font-bold text-primary-content transition-colors'
+          : 'search-chip rounded-full bg-white px-3.5 py-1 text-[0.74rem] font-bold text-[#0c0f15] transition-colors';
       } else {
-        btn.className = 'search-chip rounded border border-white/15 bg-white/[0.04] px-3 py-1 text-[0.74rem] font-semibold text-white/75 transition-colors hover:border-white/35 hover:text-white';
+        btn.className = 'search-chip rounded-full border border-white/15 bg-white/[0.05] px-3.5 py-1 text-[0.74rem] font-semibold text-white/75 transition-colors hover:border-white/35 hover:text-white';
       }
     };
 
     const syncFilterUi = () => {
       kindButtons.forEach((btn) => setChipActive(btn, btn.dataset.filterKind === activeKind, 'white'));
+      genreButtons.forEach((btn) => setChipActive(btn, btn.dataset.filterGenre === activeGenre, 'red'));
       channelButtons.forEach((btn) => setChipActive(btn, btn.dataset.filterChannel === activeChannel, 'red'));
       if (leavingButton) setChipActive(leavingButton, onlyLeaving, 'red');
-      const hasAnyFilter = activeKind !== 'all' || activeChannel !== null || onlyLeaving;
+      const hasAnyFilter = activeKind !== 'all' || activeGenre !== null || activeChannel !== null || onlyLeaving;
       filterResetBtn?.classList.toggle('hidden', !hasAnyFilter);
+    };
+
+    const syncFilterUrl = () => {
+      const url = new URL(window.location.href);
+      if (activeKind !== 'all') url.searchParams.set('kind', activeKind);
+      else url.searchParams.delete('kind');
+      if (activeGenre) url.searchParams.set('genre', activeGenre);
+      else url.searchParams.delete('genre');
+      window.history.replaceState(null, '', url);
     };
 
     const renderEmpty = (message: string) => {
@@ -261,12 +294,12 @@ const labels = {
         personFilterLabel.textContent = personId !== null ? `${labels.personFilter}: ${personName || '—'}` : '';
       }
 
-      const hasActiveFilter = activeKind !== 'all' || activeChannel !== null || onlyLeaving || personId !== null;
+      const hasActiveFilter = activeKind !== 'all' || activeGenre !== null || activeChannel !== null || onlyLeaving || personId !== null;
       const normalizedQuery = normalize(query);
       const tokens = normalizedQuery.split(/\s+/).filter(Boolean);
 
       if (tokens.length === 0 && !hasActiveFilter) {
-        // Show the full eligible catalog immediately as a browsable Netflix grid when visiting Search!
+        // Show the full eligible catalog immediately as a browsable grid when visiting Search.
         const allMatches = items;
         if (allMatches.length === 0) {
           statusEl.textContent = '';
@@ -288,6 +321,7 @@ const labels = {
         .map((item, index) => ({ item, hay: haystacks[index] ?? '' }))
         .filter(({ item }) => personId === null || personHas(item, personId))
         .filter(({ item }) => activeKind === 'all' || item.kind === activeKind)
+        .filter(({ item }) => activeGenre === null || (item.genres ?? []).some((g) => normalize(g) === normalize(activeGenre ?? '')))
         .filter(({ item }) => activeChannel === null || item.channels.includes(activeChannel))
         .filter(({ item }) => !onlyLeaving || item.leavingSoon)
         .filter(({ hay }) => tokens.length === 0 || tokens.every((token) => hay.includes(token)))
@@ -306,31 +340,24 @@ const labels = {
     const renderCards = (matches: SearchItem[]) => {
       resultsEl.innerHTML = matches
         .map((item) => {
-          const kindLabel = item.kind === 'series' ? labels.kindSeries : labels.kindMovie;
           const image = item.image
-            ? `<img src="${escapeHtml(item.image)}" alt="" class="h-full w-full object-cover transition duration-500 group-hover:scale-[1.05]" loading="lazy" decoding="async" />`
+            ? `<img src="${escapeHtml(item.image)}" alt="" class="media-card-img h-full w-full object-cover" loading="lazy" decoding="async" />`
             : '';
-          const channels = item.channels.slice(0, 2)
-            .map((ch) => `<span class="rounded-sm border border-white/15 bg-black/70 px-1.5 py-0.5 text-[0.58rem] font-bold text-white/90">${escapeHtml(ch)}</span>`)
-            .join('');
-          const extra = item.channels.length > 2
-            ? `<span class="rounded-sm bg-black/70 px-1 py-0.5 text-[0.56rem] font-bold text-white/70">+${item.channels.length - 2}</span>`
-            : '';
+          const channelLabel = item.channels.slice(0, 2).join(' · ') + (item.channels.length > 2 ? ` +${item.channels.length - 2}` : '');
           const leavingTag = item.leavingSoon && item.latestTimeLeftText
-            ? `<span class="rounded bg-primary/95 px-1.5 py-0.5 text-[0.58rem] font-bold text-white shadow">${escapeHtml(item.latestTimeLeftText)}</span>`
-            : `<span class="rounded bg-black/65 px-1.5 py-0.5 text-[0.56rem] font-bold uppercase tracking-[0.1em] text-white/80">${escapeHtml(kindLabel)}</span>`;
+            ? `<span class="absolute left-2 top-2 rounded-full bg-error/90 px-2 py-0.5 text-[0.6rem] font-bold text-white backdrop-blur-md">${escapeHtml(item.latestTimeLeftText)}</span>`
+            : '';
           return `
-            <a href="${escapeHtml(item.href)}" class="group media-card-art relative block aspect-video overflow-hidden rounded-md ring-1 ring-white/[0.08] shadow-lg transition duration-200 hover:ring-white/40">
-              ${image}
-              <div class="card-scrim pointer-events-none absolute inset-0"></div>
-              <div class="pointer-events-none absolute inset-x-2 top-2 flex items-start justify-between gap-1">
+            <a href="${escapeHtml(item.href)}" class="group block w-full focus-visible:outline-none">
+              <div class="media-card-tile media-card-art relative aspect-video overflow-hidden rounded-xl ring-1 ring-white/10 group-focus-visible:ring-2 group-focus-visible:ring-primary">
+                ${image}
                 ${leavingTag}
               </div>
-              <div class="pointer-events-none absolute inset-x-0 bottom-0 p-2.5">
-                <h2 class="line-clamp-2 font-display text-[0.95rem] font-bold leading-tight tracking-[-0.015em] text-white drop-shadow">${escapeHtml(item.title)}</h2>
-                <div class="mt-1.5 flex items-center gap-1">
-                  ${channels}${extra}
-                  ${item.year ? `<span class="ml-auto text-[0.65rem] font-semibold tabular-nums text-white/65">${item.year}</span>` : ''}
+              <div class="mt-2.5 px-0.5">
+                <h2 class="line-clamp-1 font-display text-[0.9rem] font-semibold leading-snug tracking-[-0.01em] text-white/95 group-hover:text-white">${escapeHtml(item.title)}</h2>
+                <div class="mt-1 flex items-center gap-1.5 text-[0.72rem] text-white/55">
+                  ${channelLabel ? `<span class="h-1.5 w-1.5 shrink-0 rounded-full bg-primary" aria-hidden="true"></span><span class="truncate">${escapeHtml(channelLabel)}</span>` : ''}
+                  ${item.year ? `<span class="ml-auto shrink-0 tabular-nums text-white/45">${item.year}</span>` : ''}
                 </div>
               </div>
             </a>`;
@@ -342,6 +369,17 @@ const labels = {
       btn.addEventListener('click', () => {
         activeKind = (btn.dataset.filterKind as 'all' | 'movie' | 'series') || 'all';
         syncFilterUi();
+        syncFilterUrl();
+        render(input.value);
+      });
+    });
+
+    genreButtons.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const g = btn.dataset.filterGenre ?? null;
+        activeGenre = activeGenre === g ? null : g;
+        syncFilterUi();
+        syncFilterUrl();
         render(input.value);
       });
     });
@@ -363,9 +401,11 @@ const labels = {
 
     filterResetBtn?.addEventListener('click', () => {
       activeKind = 'all';
+      activeGenre = null;
       activeChannel = null;
       onlyLeaving = false;
       syncFilterUi();
+      syncFilterUrl();
       render(input.value);
     });
 

@@ -1,0 +1,250 @@
+---
+import type { Lang } from '../../lib/types';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import Icon from '../Icon.astro';
+import MediaCard from '../MediaCard.astro';
+import NotFoundPage from './NotFoundPage.astro';
+import { getCatalog, getPersonView } from '../../lib/catalog';
+import { imageSource } from '../../lib/images';
+import { localized, otherLang } from '../../lib/i18n';
+import { alternateLangPath } from '../../lib/routes';
+import { viewerFromRequest } from '../../lib/viewer';
+
+interface Props {
+  lang: Lang;
+  personId: number;
+}
+
+const { lang, personId } = Astro.props;
+const viewer = viewerFromRequest(lang, Astro.request);
+const catalog = getCatalog();
+const result = Number.isFinite(personId) && personId > 0 ? getPersonView(catalog, viewer, personId) : null;
+
+if (!result) {
+  Astro.response.status = 404;
+}
+
+const altHref = alternateLangPath(Astro.url.pathname, otherLang(lang));
+const person = result?.person ?? null;
+const credits = result?.credits ?? [];
+const bio = person ? localized(person.biography, lang) : '';
+const portrait = person ? imageSource(person.profilePath, 'poster', '500px') : null;
+const hasCast = credits.some((c) => c.role === 'cast');
+const hasCrew = credits.some((c) => c.role === 'crew');
+const showFilter = hasCast && hasCrew;
+
+function initials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return '?';
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0] ?? ''}${parts[parts.length - 1][0] ?? ''}`.toUpperCase();
+}
+
+function yearOf(dateStr?: string): string {
+  return dateStr && dateStr.length >= 4 ? dateStr.slice(0, 4) : '';
+}
+
+const birthYear = yearOf(person?.birthday);
+const deathYear = yearOf(person?.deathday);
+const lifeLine = birthYear
+  ? deathYear
+    ? `${birthYear} – ${deathYear}`
+    : `${lang === 'de' ? 'Geb.' : 'Born'} ${birthYear}`
+  : '';
+---
+
+{
+  !person ? (
+    <NotFoundPage lang={lang} />
+  ) : (
+    <BaseLayout
+      lang={lang}
+      title={person.name}
+      description={bio || `${person.name} — Mediathek.community`}
+      altHref={altHref}
+      country={viewer.country}
+      countrySource={viewer.countrySource}
+      overlayHeader={true}
+    >
+      <article>
+        {/* Full-height portrait on the right fading left & bottom into base background */}
+        <header class="relative isolate overflow-hidden bg-base-100">
+          <div
+            class="pointer-events-none absolute inset-0 -z-20"
+            style="background: radial-gradient(65% 130% at 18% 0%, rgba(var(--accent-rgb), 0.2), transparent 62%);"
+          ></div>
+
+          <div class="relative mx-auto flex min-h-[22rem] max-w-[1760px] flex-col-reverse items-start justify-end gap-6 px-4 pb-10 pt-24 sm:min-h-[26rem] sm:flex-row sm:items-end sm:justify-start sm:gap-10 sm:px-6 sm:pb-12 sm:pt-28 lg:min-h-[30rem] lg:gap-14 lg:px-12">
+            <div class="relative z-10 min-w-0 max-w-2xl sm:flex-1">
+              <p class="eyebrow text-primary">
+                {person.knownForDepartment || (lang === 'de' ? 'Person' : 'Person')}
+                {credits.length > 0 && (
+                  <>
+                    {' · '}
+                    {credits.length === 1
+                      ? (lang === 'de' ? '1 Titel verfügbar' : '1 title available')
+                      : (lang === 'de' ? `${credits.length} Titel verfügbar` : `${credits.length} titles available`)}
+                  </>
+                )}
+              </p>
+
+              <h1 class="mt-2 text-balance font-display text-[2.3rem] font-extrabold leading-[1.02] tracking-[-0.03em] text-white sm:text-5xl lg:text-[3.8rem]">
+                {person.name}
+              </h1>
+
+              {(lifeLine || person.placeOfBirth) && (
+                <div class="mt-3 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[0.88rem] text-white/70">
+                  {lifeLine && <span>{lifeLine}</span>}
+                  {lifeLine && person.placeOfBirth && (
+                    <span class="h-1 w-1 rounded-full bg-white/30" aria-hidden="true"></span>
+                  )}
+                  {person.placeOfBirth && <span>{person.placeOfBirth}</span>}
+                </div>
+              )}
+
+              {bio && (
+                <div class="mt-4 max-w-2xl">
+                  <p id="person-bio" class="line-clamp-3 text-pretty text-[0.95rem] leading-[1.7] text-white/80 sm:text-[1rem]">
+                    {bio}
+                  </p>
+                  {bio.length > 220 && (
+                    <button
+                      type="button"
+                      id="person-bio-toggle"
+                      class="mt-1.5 text-[0.8rem] font-semibold text-primary hover:underline"
+                    >
+                      {lang === 'de' ? 'Mehr lesen' : 'Read more'}
+                    </button>
+                  )}
+                </div>
+              )}
+
+              {(person.imdbId || person.homepage) && (
+                <div class="mt-5 flex flex-wrap items-center gap-2">
+                  {person.imdbId && (
+                    <a
+                      href={`https://www.imdb.com/name/${encodeURIComponent(person.imdbId)}/`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      class="btn-nf-info inline-flex h-9 items-center gap-1.5 px-4 text-[0.78rem] font-semibold"
+                    >
+                      IMDb
+                      <Icon name="external" class="h-3 w-3 opacity-70" />
+                    </a>
+                  )}
+                  {person.homepage && (
+                    <a
+                      href={person.homepage}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      class="btn-nf-info inline-flex h-9 items-center gap-1.5 px-4 text-[0.78rem] font-semibold"
+                    >
+                      Website
+                      <Icon name="external" class="h-3 w-3 opacity-70" />
+                    </a>
+                  )}
+                </div>
+              )}
+            </div>
+
+            <div class="pointer-events-none relative w-[200px] shrink-0 self-start sm:w-[250px] sm:self-end lg:w-[300px]">
+              {portrait ? (
+                <img
+                  src={portrait.src}
+                  srcset={portrait.srcSet}
+                  sizes="(min-width: 1024px) 300px, 220px"
+                  alt={person.name}
+                  class="aspect-[2/3] w-full object-cover object-top"
+                  style="-webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 28%, #000 72%, transparent 100%), linear-gradient(180deg, transparent 0%, #000 22%, #000 72%, transparent 100%); -webkit-mask-composite: source-in; mask-image: linear-gradient(90deg, transparent 0%, #000 28%, #000 72%, transparent 100%), linear-gradient(180deg, transparent 0%, #000 22%, #000 72%, transparent 100%); mask-composite: intersect;"
+                  loading="eager"
+                  fetchpriority="high"
+                  decoding="async"
+                />
+              ) : (
+                <div class="grid aspect-[2/3] w-full place-items-center bg-gradient-to-br from-base-300 via-base-200 to-base-100">
+                  <span class="font-display text-6xl font-black text-white/10 select-none sm:text-7xl">
+                    {initials(person.name)}
+                  </span>
+                </div>
+              )}
+            </div>
+          </div>
+        </header>
+
+        <section class="relative mx-auto max-w-[1760px] px-4 pb-16 pt-8 sm:px-6 lg:px-12">
+          <div class="pointer-events-none absolute inset-x-4 top-0 h-px bg-gradient-to-r from-white/[0.12] via-white/[0.07] to-transparent sm:inset-x-6 lg:inset-x-12" aria-hidden="true"></div>
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <h2 class="font-display text-xl font-bold tracking-[-0.015em] text-white sm:text-2xl">
+              {lang === 'de' ? 'In unserem Katalog verfügbar' : 'Available in our catalog'}
+            </h2>
+
+            {showFilter && (
+              <div class="flex items-center gap-1 rounded-full border border-white/10 bg-white/[0.04] p-1" role="group">
+                <button type="button" data-person-role="all" aria-pressed="true" class="rounded-full bg-white px-3 py-1 text-[0.72rem] font-bold text-[#0c0f15] transition-colors">
+                  {lang === 'de' ? 'Alle' : 'All'}
+                </button>
+                <button type="button" data-person-role="cast" aria-pressed="false" class="rounded-full px-3 py-1 text-[0.72rem] font-semibold text-white/75 transition-colors hover:bg-white/[0.08] hover:text-white">
+                  {lang === 'de' ? 'Besetzung' : 'Cast'}
+                </button>
+                <button type="button" data-person-role="crew" aria-pressed="false" class="rounded-full px-3 py-1 text-[0.72rem] font-semibold text-white/75 transition-colors hover:bg-white/[0.08] hover:text-white">
+                  {lang === 'de' ? 'Stab' : 'Crew'}
+                </button>
+              </div>
+            )}
+          </div>
+
+          {credits.length === 0 ? (
+            <p class="mt-6 rounded-2xl border border-dashed border-white/12 bg-white/[0.02] px-5 py-8 text-sm text-white/60">
+              {lang === 'de'
+                ? 'Aktuell sind keine Titel mit dieser Person in deiner Region verfügbar.'
+                : 'No titles featuring this person are currently available in your region.'}
+            </p>
+          ) : (
+            <div class="mt-5 grid grid-cols-1 gap-x-4 gap-y-6 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+              {credits.map(({ card, role, label }) => (
+                <div data-person-credit={role}>
+                  <MediaCard card={card} lang={lang} variant="grid" />
+                  <p class="mt-1 truncate px-0.5 text-[0.72rem] font-medium text-primary/90">
+                    {label}
+                  </p>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      </article>
+    </BaseLayout>
+  )
+}
+
+<script>
+  const bio = document.getElementById('person-bio');
+  const bioToggle = document.getElementById('person-bio-toggle');
+  if (bio && bioToggle) {
+    const isDe = document.documentElement.lang !== 'en';
+    bioToggle.addEventListener('click', () => {
+      const clamped = bio.classList.toggle('line-clamp-3');
+      bioToggle.textContent = clamped
+        ? (isDe ? 'Mehr lesen' : 'Read more')
+        : (isDe ? 'Weniger anzeigen' : 'Show less');
+    });
+  }
+
+  const roleBtns = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-person-role]'));
+  const items = Array.from(document.querySelectorAll<HTMLElement>('[data-person-credit]'));
+  roleBtns.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const role = btn.dataset.personRole || 'all';
+      items.forEach((el) => {
+        el.hidden = role !== 'all' && el.dataset.personCredit !== role;
+      });
+      roleBtns.forEach((b) => {
+        const active = b === btn;
+        b.setAttribute('aria-pressed', String(active));
+        b.className = active
+          ? 'rounded-full bg-white px-3 py-1 text-[0.72rem] font-bold text-[#0c0f15] transition-colors'
+          : 'rounded-full px-3 py-1 text-[0.72rem] font-semibold text-white/75 transition-colors hover:bg-white/[0.08] hover:text-white';
+      });
+    });
+  });
+</script>

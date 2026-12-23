@@ -43,7 +43,7 @@ const catalogEmpty = catalog.works.length === 0;
 
   {
     hasContent ? (
-      <div class:list={['relative z-20 pb-8', hasHero ? '-mt-12 sm:-mt-20 lg:-mt-28' : 'pt-2']}>
+      <div class:list={['relative z-20 pb-10', hasHero ? 'pt-2 sm:pt-4' : 'pt-2']}>
         {rows.map((row) => <MediaRow row={row} lang={lang} />)}
       </div>
     ) : (
@@ -52,7 +52,7 @@ const catalogEmpty = catalog.works.length === 0;
           icon="film-reel"
           title={t(lang, catalogEmpty ? 'emptyCatalogTitle' : 'emptyRegionTitle')}
           body={t(lang, catalogEmpty ? 'emptyCatalogBody' : 'emptyRegionBody')}
-          accent="#e50914"
+          accent="#38bdf8"
           accent2="#f5b544"
         />
       </div>

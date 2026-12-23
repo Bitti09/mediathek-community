@@ -1,6 +1,10 @@
 packages:
   - "."
 
+# Require newly published packages to be at least 6 hours old (360 min) instead
+# of pnpm's 24h default, balancing supply-chain safety with patch velocity.
+minimumReleaseAge: 360
+
 allowBuilds:
   esbuild: true
   sharp: true

@@ -1,9 +1,9 @@
 rows:
+  - trending
   - newest
-  - collection:picks
   - leaving-soon
   - section:movies
   - section:series
-  - section:music
   - section:documentary
+  - section:music
   - section:culture

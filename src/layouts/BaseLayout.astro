@@ -4,10 +4,13 @@ import type { Lang } from '../lib/types';
 import type { SectionKey } from '../lib/sections';
 import type { StatTargetType } from '../lib/stats';
 import { t } from '../lib/i18n';
+import { getImageCdnOrigin } from '../lib/images';
+import { isDemoMode } from '../lib/catalog';
 import Header from '../components/Header.astro';
 import Footer from '../components/Footer.astro';
 import TrailerDialog from '../components/TrailerDialog.astro';
 import WatchDialog from '../components/WatchDialog.astro';
+import DemoLinkDialog from '../components/DemoLinkDialog.astro';
 import CardPreviewPortal from '../components/CardPreviewPortal.astro';
 
 type ActiveNav = 'home' | SectionKey | 'live' | 'search' | 'suggest' | 'about' | 'imprint' | 'privacy' | null;
@@ -43,17 +46,26 @@ const fullTitle = title === 'Mediathek.community' ? title : `${title} — Mediat
 const canonical = new URL(Astro.url.pathname, site).href;
 const alternateDe = new URL(lang === 'de' ? Astro.url.pathname : altHref, site).href;
 const alternateEn = new URL(lang === 'en' ? Astro.url.pathname : altHref, site).href;
+const imageCdnOrigin = getImageCdnOrigin();
 ---
 
 <!doctype html>
-<html lang={lang} data-theme="mediathek">
+<html lang={lang} data-theme="mediathek" data-accent="blue">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <script is:inline>
+      try {
+        const saved = localStorage.getItem('mc-accent');
+        if (saved === 'blue' || saved === 'amber' || saved === 'coral') {
+          document.documentElement.dataset.accent = saved;
+        }
+      } catch {}
+    </script>
     <title>{fullTitle}</title>
     <meta name="description" content={description} />
     <meta name="generator" content={Astro.generator} />
-    <meta name="theme-color" content="#141414" />
+    <meta name="theme-color" content="#0c0f15" />
     <meta name="color-scheme" content="dark" />
     {noindex && <meta name="robots" content="noindex, nofollow" />}
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
@@ -68,7 +80,7 @@ const alternateEn = new URL(lang === 'en' ? Astro.url.pathname : altHref, site).
     <meta property="og:url" content={canonical} />
     <meta property="og:locale" content={lang === 'de' ? 'de_DE' : 'en_GB'} />
     <meta name="twitter:card" content="summary_large_image" />
-    <link rel="preconnect" href="https://image.tmdb.org" crossorigin />
+    <link rel="preconnect" href={imageCdnOrigin} crossorigin />
   </head>
   <body class="min-h-screen bg-base-100 font-sans text-base-content antialiased">
     <a
@@ -100,6 +112,7 @@ const alternateEn = new URL(lang === 'en' ? Astro.url.pathname : altHref, site).
 
     <CardPreviewPortal lang={lang} />
     <WatchDialog lang={lang} />
+    {isDemoMode() && <DemoLinkDialog lang={lang} />}
     <TrailerDialog lang={lang} />
 
     <script>

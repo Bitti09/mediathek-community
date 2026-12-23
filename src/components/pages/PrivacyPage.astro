@@ -73,6 +73,13 @@ const email = readRuntimeEnv('PUBLIC_CONTACT_EMAIL') || 'kontakt@mediathek.commu
           einzelne Personen zu.
         </p>
 
+        <h2>Lokale Farbeinstellung (optional)</h2>
+        <p>
+          Wenn du im Footer eine eigene Akzentfarbe wählst (Signalblau, Warmes Amber oder Koralle), speichern wir
+          ausschließlich diesen Wert lokal im Browser (<code>localStorage</code>). Er wird niemals an unsere Server
+          übertragen und lässt sich jederzeit im Browser löschen.
+        </p>
+
         <h2>Vorschlagsformular</h2>
         <p>
           Über das Formular „Titel vorschlagen“ kannst du fehlende Titel melden. Verarbeitet werden nur die Felder,
@@ -169,6 +176,13 @@ const email = readRuntimeEnv('PUBLIC_CONTACT_EMAIL') || 'kontakt@mediathek.commu
           visitor hashes, profiles or full browser user agents are stored. External referrer domains (without paths or
           query parameters), coarse country codes and coarse device categories (desktop/mobile/tablet) are counted in
           separate aggregate tables and cannot be linked back to any individual.
+        </p>
+
+        <h2>Local accent preference (optional)</h2>
+        <p>
+          If you choose a custom accent color in the footer (Signal Blue, Warm Amber, or Soft Coral), only that
+          selection is stored locally in your browser (<code>localStorage</code>). It is never sent to our servers
+          and can be cleared in your browser at any time.
         </p>
 
         <h2>Suggestion form</h2>

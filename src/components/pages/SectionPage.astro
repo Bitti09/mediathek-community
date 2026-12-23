@@ -30,23 +30,23 @@ const hasSectionContent = catalog.works.some((work) => sectionMatches(section, w
 
 const EMPTY_THEME = {
   movies: {
-    icon: 'film-reel', accent: '#e50914', accent2: '#f5b544',
+    icon: 'film-reel', accent: '#38bdf8', accent2: '#f5b544',
     title: 'emptyMoviesTitle', regionTitle: 'emptyMoviesRegionTitle', body: 'emptyMoviesBody',
   },
   series: {
-    icon: 'tv', accent: '#e50914', accent2: '#8ab7f0',
+    icon: 'tv', accent: '#38bdf8', accent2: '#8ab7f0',
     title: 'emptySeriesTitle', regionTitle: 'emptySeriesRegionTitle', body: 'emptySeriesBody',
   },
   music: {
-    icon: 'music', accent: '#e50914', accent2: '#d87093',
+    icon: 'music', accent: '#38bdf8', accent2: '#d87093',
     title: 'emptyMusicTitle', regionTitle: 'emptyMusicRegionTitle', body: 'emptyMusicBody',
   },
   documentary: {
-    icon: 'compass', accent: '#e50914', accent2: '#64b5f6',
+    icon: 'compass', accent: '#38bdf8', accent2: '#64b5f6',
     title: 'emptyDocumentaryTitle', regionTitle: 'emptyDocumentaryRegionTitle', body: 'emptyDocumentaryBody',
   },
   culture: {
-    icon: 'book', accent: '#e50914', accent2: '#f5b544',
+    icon: 'book', accent: '#38bdf8', accent2: '#f5b544',
     title: 'emptyCultureTitle', regionTitle: 'emptyCultureRegionTitle', body: 'emptyCultureBody',
   },
 } as const;
@@ -69,7 +69,7 @@ const emptyTheme = EMPTY_THEME[section];
 
   {
     hasContent ? (
-      <div class:list={['relative z-20 pb-8', hasHero ? '-mt-12 sm:-mt-20 lg:-mt-28' : 'pt-2']}>
+      <div class:list={['relative z-20 pb-10', hasHero ? 'pt-2 sm:pt-4' : 'pt-2']}>
         {rows.map((row) => <MediaRow row={row} lang={lang} />)}
       </div>
     ) : (

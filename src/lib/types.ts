@@ -14,7 +14,7 @@ export type AudioKind = 'original' | 'dubbed' | 'voice-over' | 'audio-descriptio
 export interface AudioTrack {
   language: string;
   kind: AudioKind;
-  /** Raw broadcaster tag, e.g. Rai "VO" = Versione Originale. */
+  /** Raw broadcaster audio tag (e.g. "VO" = original version). */
   sourceTag?: string;
 }
 
@@ -44,6 +44,8 @@ export interface Images {
 export interface TrailerRef {
   provider: string;
   key: string;
+  name?: string;
+  type?: string;
   language?: string;
   official?: boolean;
 }
@@ -88,6 +90,20 @@ export interface Credits {
   crew?: CreditPerson[];
 }
 
+export interface Person {
+  id: number;
+  name: string;
+  biography?: LocalizedText;
+  birthday?: string;
+  deathday?: string;
+  placeOfBirth?: string;
+  knownForDepartment?: string;
+  profilePath?: string;
+  imdbId?: string;
+  homepage?: string;
+  tmdbFetchedAt?: string;
+}
+
 export interface Work {
   id: string;
   kind: 'movie' | 'series';
@@ -95,8 +111,12 @@ export interface Work {
   description?: LocalizedText;
   year?: number;
   firstAirYear?: number;
+  totalSeasons?: number;
+  totalEpisodes?: number;
+  ageRating?: string;
   runtimeMinutes?: number;
   themes: Theme[];
+  genres?: string[];
   tags?: string[];
   originCountries: string[];
   highlight?: number;
@@ -104,6 +124,7 @@ export interface Work {
   tmdb?: TmdbRef;
   images?: Images;
   trailer?: TrailerRef;
+  trailers?: TrailerRef[];
   credits?: Credits;
   broadcasterSeriesIds?: Record<string, string>;
 }

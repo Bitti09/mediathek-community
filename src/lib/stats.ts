@@ -253,6 +253,33 @@ export function emptyYearStats(year: number): YearInReviewStats {
   };
 }
 
+export async function getTrendingWorkIds(
+  db: Database,
+  days = 14,
+  limit = 10,
+  minWorks = 3,
+): Promise<string[]> {
+  const fromDate = new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10);
+  const res = await db
+    .prepare(
+      `SELECT target_id AS targetId,
+              SUM(CASE WHEN event = 'view' THEN count ELSE 0 END) AS views,
+              SUM(CASE WHEN event = 'watch' THEN count ELSE 0 END) AS watches
+       FROM daily_stats
+       WHERE day >= ? AND target_type = 'work'
+       GROUP BY target_id
+       HAVING (views + watches * 2) > 0
+       ORDER BY (views + watches * 2) DESC, views DESC
+       LIMIT ?`,
+    )
+    .bind(fromDate, limit)
+    .all<{ targetId: string; views: number; watches: number }>();
+
+  const rows = res ?? [];
+  if (rows.length < minWorks) return [];
+  return rows.map((row) => row.targetId);
+}
+
 export async function getYearInReviewStats(db: Database, year: number): Promise<YearInReviewStats> {
   const from = `${year}-01-01`;
   const to = `${year + 1}-01-01`;

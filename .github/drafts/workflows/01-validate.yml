@@ -1,11 +1,11 @@
 # DRAFT — promote to .github/workflows/01-validate.yml when ready.
-# Pin third-party actions to full commit SHAs before enabling.
 name: Validate catalog and build
 
 on:
   pull_request:
     paths:
       - "catalog/**"
+      - "i18n/**"
       - "src/**"
       - "public/**"
       - "scripts/**"
@@ -28,15 +28,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v5 # TODO: pin to current SHA
+        uses: actions/checkout@v5
 
       - name: Set up pnpm
-        uses: pnpm/action-setup@v4 # TODO: pin to current SHA; version comes from packageManager or set explicitly
+        uses: pnpm/action-setup@v4
         with:
           version: 10
 
       - name: Set up Node.js
-        uses: actions/setup-node@v5 # TODO: pin to current SHA
+        uses: actions/setup-node@v5
         with:
           node-version: 24
           cache: pnpm

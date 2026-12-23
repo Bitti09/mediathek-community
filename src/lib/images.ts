@@ -1,4 +1,9 @@
-const TMDB_BASE = 'https://image.tmdb.org/t/p';
+import { readRuntimeEnv } from './runtime-env';
+
+export function getImageCdnOrigin(): string {
+  const configured = readRuntimeEnv('PUBLIC_IMAGE_CDN_BASE');
+  return (configured || 'https://image.tmdb.org').replace(/\/+$/, '');
+}
 
 export interface ImageSource {
   src: string;
@@ -7,12 +12,13 @@ export interface ImageSource {
   remote: boolean;
 }
 
-type ImageVariant = 'backdrop' | 'poster' | 'still';
+type ImageVariant = 'backdrop' | 'poster' | 'still' | 'profile';
 
 /**
  * Image paths in the catalog are either:
  *  - local paths like `/demo/art/…` (our own demo artwork), or
- *  - TMDB paths like `/abc.jpg`, which are loaded from TMDB's image CDN.
+ *  - TMDB paths like `/abc.jpg`, loaded via `PUBLIC_IMAGE_CDN_BASE` (e.g. Bunny
+ *    Pull Zone `https://mediathek-img.b-cdn.net`) or TMDB directly.
  * Full URLs are passed through unchanged.
  */
 export function imageSource(
@@ -25,11 +31,20 @@ export function imageSource(
     return { src: path, remote: /^https?:\/\//i.test(path) };
   }
 
-  const widths = variant === 'poster' ? [342, 500, 780] : variant === 'still' ? [500, 780] : [780, 1280, 1920];
-  const fallbackWidth = variant === 'poster' ? 500 : variant === 'still' ? 780 : 1280;
+  const base = `${getImageCdnOrigin()}/t/p`;
+  const widths =
+    variant === 'profile'
+      ? [185]
+      : variant === 'poster'
+        ? [342, 500, 780]
+        : variant === 'still'
+          ? [500, 780]
+          : [780, 1280, 1920];
+  const fallbackWidth =
+    variant === 'profile' ? 185 : variant === 'poster' ? 500 : variant === 'still' ? 780 : 1280;
   return {
-    src: `${TMDB_BASE}/w${fallbackWidth}${path}`,
-    srcSet: widths.map((w) => `${TMDB_BASE}/w${w}${path} ${w}w`).join(', '),
+    src: `${base}/w${fallbackWidth}${path}`,
+    srcSet: widths.length > 1 ? widths.map((w) => `${base}/w${w}${path} ${w}w`).join(', ') : undefined,
     sizes,
     remote: true,
   };

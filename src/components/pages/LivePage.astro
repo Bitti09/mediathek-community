@@ -29,6 +29,17 @@ const TOPICS: Record<string, Record<Lang, string>> = {
   sport: { de: 'Sport', en: 'Sport' },
 };
 const topicLabel = (topic: string) => TOPICS[topic]?.[lang] ?? topic;
+
+const broadcasterBg = (key: string) => {
+  const normalized = key.trim().toLowerCase() || 'live';
+  let hash = 0;
+  for (let i = 0; i < normalized.length; i += 1) {
+    hash = (hash * 31 + normalized.charCodeAt(i)) >>> 0;
+  }
+  const hue = hash % 360;
+  const hue2 = (hue + 28) % 360;
+  return `radial-gradient(circle at 80% 20%, hsla(${hue}, 78%, 58%, 0.42), transparent 56%), linear-gradient(135deg, hsla(${hue2}, 42%, 18%, 0.96), #12151c)`;
+};
 ---
 
 <BaseLayout
@@ -41,13 +52,13 @@ const topicLabel = (topic: string) => TOPICS[topic]?.[lang] ?? topic;
   countrySource={viewer.countrySource}
   statTarget={{ type: 'live', id: 'live:directory' }}
 >
-  <header class="relative overflow-hidden border-b border-white/[0.08] bg-[#141414]">
-    <div class="pointer-events-none absolute inset-0 bg-[radial-gradient(65%_130%_at_22%_0%,rgba(229,9,20,0.16),transparent_58%)]"></div>
-    <div class="relative mx-auto max-w-[1760px] px-4 pb-8 pt-9 sm:px-6 sm:pb-10 sm:pt-11 lg:px-12">
-      <p class="eyebrow flex items-center gap-2 text-primary">
+  <header class="relative overflow-hidden bg-base-100">
+    <div class="pointer-events-none absolute inset-0" style="background: radial-gradient(65% 120% at 18% 0%, rgba(239,68,68,0.14), transparent 58%);"></div>
+    <div class="relative mx-auto max-w-[1760px] px-4 pb-6 pt-9 sm:px-6 sm:pb-8 sm:pt-11 lg:px-12">
+      <p class="eyebrow flex items-center gap-2 text-error">
         <span class="relative flex h-2 w-2" aria-hidden="true">
-          <span class="absolute inline-flex h-full w-full animate-ping rounded-full bg-primary opacity-75"></span>
-          <span class="relative inline-flex h-2 w-2 rounded-full bg-primary"></span>
+          <span class="absolute inline-flex h-full w-full animate-ping rounded-full bg-error opacity-75"></span>
+          <span class="relative inline-flex h-2 w-2 rounded-full bg-error"></span>
         </span>
         {t(lang, 'liveTitle')}
       </p>
@@ -64,46 +75,47 @@ const topicLabel = (topic: string) => TOPICS[topic]?.[lang] ?? topic;
 
   <section class="mx-auto max-w-[1760px] px-4 pb-14 pt-6 sm:px-6 lg:px-12">
     {entries.length === 0 ? (
-      <EmptyState icon="live" title={t(lang, 'liveNoEntries')} accent="#e50914" accent2="#f5b544" />
+      <EmptyState icon="live" title={t(lang, 'liveNoEntries')} accent="#38bdf8" accent2="#f5b544" />
     ) : (
       <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {entries.map((entry) => (
-          <article class="glass-panel flex flex-col rounded-lg p-5 transition-colors hover:border-white/25">
-            <div class="flex items-start justify-between gap-4">
-              <div class="min-w-0">
-                <p class="eyebrow flex items-center gap-2 text-primary">
-                  <span class="h-1.5 w-1.5 rounded-full bg-primary"></span>
+          <article class="glass-panel flex flex-col overflow-hidden rounded-2xl transition-colors hover:border-white/25">
+            <div class="relative flex aspect-video flex-col justify-between p-5" style={`background: ${broadcasterBg(entry.broadcaster)};`}>
+              <div class="flex items-center justify-between gap-2">
+                <span class="inline-flex items-center gap-1.5 rounded-full bg-error/90 px-2.5 py-0.5 text-[0.62rem] font-bold uppercase tracking-wider text-white">
+                  <span class="h-1.5 w-1.5 rounded-full bg-white" aria-hidden="true"></span>
                   Live
-                </p>
-                <h2 class="mt-1.5 font-display text-2xl font-bold tracking-[-0.02em] text-white">
+                </span>
+                {entry.originCountry && (
+                  <span class="inline-flex items-center gap-1.5 rounded-full bg-black/50 px-2.5 py-0.5 text-[0.68rem] font-semibold text-white/85 backdrop-blur-md">
+                    <CountryFlag code={entry.originCountry} lang={lang} class="h-3 w-auto" decorative />
+                    {countryName(entry.originCountry, lang)}
+                  </span>
+                )}
+              </div>
+              <div>
+                <h2 class="font-display text-3xl font-black tracking-[-0.03em] text-white drop-shadow">
                   {entry.channel}
                 </h2>
-                <p class="mt-1 flex flex-wrap items-center gap-2 text-[0.72rem] text-white/50">
-                  <span>{entry.broadcaster.toUpperCase()}</span>
-                  {entry.originCountry && (
-                    <span class="inline-flex items-center gap-1.5">
-                      <CountryFlag code={entry.originCountry} lang={lang} class="h-3 w-auto" decorative />
-                      {countryName(entry.originCountry, lang)}
-                    </span>
-                  )}
+                <p class="mt-0.5 text-[0.72rem] font-semibold uppercase tracking-[0.12em] text-white/65">
+                  {entry.broadcaster}
                 </p>
               </div>
-              <span class="grid h-10 w-10 shrink-0 place-items-center rounded-md border border-white/10 bg-white/[0.04] text-primary">
-                <Icon name="live" class="h-5 w-5" />
-              </span>
             </div>
 
-            {entry.topics && entry.topics.length > 0 && (
-              <div class="mt-4 flex flex-wrap gap-1.5">
-                {entry.topics.map((topic) => (
-                  <span class="rounded border border-white/10 bg-white/[0.04] px-2 py-0.5 text-[0.65rem] font-semibold text-white/65">
-                    {topicLabel(topic)}
-                  </span>
-                ))}
+            <div class="flex flex-1 items-center justify-between gap-3 p-4">
+              <div class="flex min-w-0 flex-wrap gap-1.5">
+                {entry.topics && entry.topics.length > 0 ? (
+                  entry.topics.map((topic) => (
+                    <span class="rounded-full border border-white/10 bg-white/[0.05] px-2.5 py-0.5 text-[0.66rem] font-medium text-white/70">
+                      {topicLabel(topic)}
+                    </span>
+                  ))
+                ) : (
+                  <span class="text-[0.74rem] text-white/50">{entry.broadcaster.toUpperCase()}</span>
+                )}
               </div>
-            )}
 
-            <div class="mt-auto pt-6">
               <a
                 href={entry.officialUrl}
                 target="_blank"
@@ -112,11 +124,11 @@ const topicLabel = (topic: string) => TOPICS[topic]?.[lang] ?? topic;
                 data-stat-watch-id={entry.id}
                 data-stat-channel={entry.channel}
                 title={t(lang, 'liveCaption', { channel: entry.channel })}
-                class="btn-nf-play inline-flex h-10 w-full items-center justify-center gap-2 rounded-md text-[0.84rem] font-bold"
+                class="btn-nf-play inline-flex h-9 shrink-0 items-center gap-1.5 px-4 text-[0.78rem] font-bold"
               >
                 <Icon name="play" class="h-3.5 w-3.5" />
                 {t(lang, 'liveOpen')}
-                <Icon name="external" class="h-3.5 w-3.5 opacity-65" />
+                <Icon name="external" class="h-3 w-3 opacity-75" />
               </a>
             </div>
           </article>

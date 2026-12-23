@@ -14,29 +14,23 @@ function normalizeCountry(value: unknown): string | undefined {
   if (typeof value !== 'string') return undefined;
   const code = value.trim().toUpperCase();
   if (!/^[A-Z]{2}$/.test(code)) return undefined;
-  // Hosts use XX for unknown; Cloudflare also uses T1 for Tor.
-  if (code === 'XX' || code === 'T1') return undefined;
+  // Edge hosts use XX for unknown.
+  if (code === 'XX') return undefined;
   return code;
 }
 
 /**
  * Determine the viewer's country inside a request.
  *
- * Both supported edge hosts put the request's IP country on the request:
- * - Cloudflare Workers: `request.cf.country`
- * - bunny.net Edge Scripting: the `CDN-RequestCountryCode` header
- *
- * In local dev / preview no edge host is present, so GEO_FALLBACK_COUNTRY
- * (default "DE" during `astro dev`) is used. Never set a fallback in production
- * unless you explicitly want unknown-country visitors to see one region.
+ * bunny.net Edge Scripting supplies the visitor's country in the
+ * `CDN-RequestCountryCode` header. During local dev (`astro dev`), where no
+ * edge host is present, `'DE'` is used as a convenience fallback.
  */
 export function resolveViewerCountry(
-  request: Request & { cf?: { country?: string } },
+  request: Request,
   options: { dev: boolean; fallback?: string; now?: Date } = { dev: false },
 ): { country?: string; source: CountrySource } {
-  const edgeCountry =
-    normalizeCountry(request.cf?.country) ??
-    normalizeCountry(request.headers.get('CDN-RequestCountryCode'));
+  const edgeCountry = normalizeCountry(request.headers.get('CDN-RequestCountryCode'));
   if (edgeCountry) return { country: edgeCountry, source: 'edge' };
 
   const fallback = normalizeCountry(options.fallback) ?? (options.dev ? 'DE' : undefined);
@@ -46,7 +40,7 @@ export function resolveViewerCountry(
 
 export function makeViewer(
   lang: Lang,
-  request: Request & { cf?: { country?: string } },
+  request: Request,
   options: { dev: boolean; fallback?: string; now?: Date } = { dev: false },
 ): Viewer {
   const { country, source } = resolveViewerCountry(request, options);
@@ -54,13 +48,11 @@ export function makeViewer(
 }
 
 /**
- * Build the viewer for an Astro request. The fallback is only used where
- * the edge host does not supply a country (local dev / preview); keep
- * GEO_FALLBACK_COUNTRY unset in production for the generic fallback there.
+ * Build the viewer for an Astro request. In production bunny.net always sends
+ * `CDN-RequestCountryCode`; local dev falls back to `'DE'`.
  */
 export function viewerFromRequest(lang: Lang, request: Request): Viewer {
-  return makeViewer(lang, request as Request & { cf?: { country?: string } }, {
+  return makeViewer(lang, request, {
     dev: import.meta.env.DEV,
-    fallback: import.meta.env.GEO_FALLBACK_COUNTRY as string | undefined,
   });
 }

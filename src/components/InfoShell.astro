@@ -31,11 +31,15 @@ if (noindex) {
   active={active}
   country={viewer.country}
   countrySource={viewer.countrySource}
+  overlayHeader={true}
   noindex={noindex}
 >
-  <header class="relative overflow-hidden border-b border-white/[0.08] bg-[#141414]">
-    <div class="pointer-events-none absolute inset-0 bg-[radial-gradient(65%_120%_at_18%_0%,rgba(229,9,20,0.12),transparent_60%)]"></div>
-    <div class="relative mx-auto max-w-[1760px] px-4 pb-8 pt-9 sm:px-6 sm:pb-10 sm:pt-11 lg:px-12">
+  <header class="relative overflow-hidden bg-base-100">
+    <div
+      class="pointer-events-none absolute inset-0"
+      style="background: radial-gradient(65% 135% at 18% 0%, rgba(var(--accent-rgb), 0.22), transparent 62%);"
+    ></div>
+    <div class="relative mx-auto max-w-4xl px-4 pb-5 pt-24 sm:px-6 sm:pb-6 sm:pt-28 lg:px-8">
       <p class="eyebrow text-primary">{eyebrow}</p>
       <h1 class="mt-2.5 max-w-4xl text-balance font-display text-[2.3rem] font-extrabold leading-[1.02] tracking-[-0.03em] text-white sm:text-5xl">
         {title}
@@ -43,9 +47,11 @@ if (noindex) {
     </div>
   </header>
 
-  <div class="mx-auto max-w-3xl px-4 py-10 sm:px-6 lg:px-0 lg:py-14">
-    <div class="legal-prose">
-      <slot />
+  <div class="mx-auto max-w-4xl px-4 pb-16 pt-4 sm:px-6 lg:px-8">
+    <div class="glass-panel rounded-2xl p-6 sm:p-8 lg:p-10">
+      <div class="legal-prose">
+        <slot />
+      </div>
     </div>
   </div>
 </BaseLayout>

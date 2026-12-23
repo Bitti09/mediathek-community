@@ -11,6 +11,7 @@ import type {
   Link,
   LiveEntry,
   PageConfig,
+  Person,
   Technical,
   Theme,
   Work,
@@ -24,6 +25,23 @@ export interface CatalogParts {
   collections: Collection[];
   pages: Map<PageKey, PageConfig>;
   live: LiveEntry[];
+  people?: Person[];
+  demoMode?: boolean;
+}
+
+interface PersonRow {
+  id: number;
+  name: string;
+  biography_de: string | null;
+  biography_en: string | null;
+  birthday: string | null;
+  deathday: string | null;
+  place_of_birth: string | null;
+  known_for_department: string | null;
+  profile_path: string | null;
+  imdb_id: string | null;
+  homepage: string | null;
+  tmdb_fetched_at: string | null;
 }
 
 interface WorkRow {
@@ -35,6 +53,9 @@ interface WorkRow {
   description_en: string | null;
   year: number | null;
   first_air_year: number | null;
+  total_seasons?: number | null;
+  total_episodes?: number | null;
+  age_rating?: string | null;
   runtime_minutes: number | null;
   highlight: number | null;
   added_at: string;
@@ -216,6 +237,22 @@ interface TagRow {
   tag: string;
 }
 
+interface GenreRow {
+  work_id: string;
+  genre: string;
+}
+
+interface WorkTrailerRow {
+  work_id: string;
+  position: number;
+  provider: string;
+  key: string;
+  name: string | null;
+  type: string | null;
+  language: string | null;
+  official: number | null;
+}
+
 interface CountryRow {
   work_id: string;
   country: string;
@@ -322,6 +359,24 @@ export async function readCatalogParts(db: Database): Promise<CatalogParts> {
   const topicsByLive = groupByParent(liveTopicsResult.rows, (r) => r.live_id);
   const regionsByLive = groupByParent(liveRegionsResult.rows, (r) => r.live_id);
 
+  let genresByWork = new Map<string, GenreRow[]>();
+  try {
+    const genreRows = await db.prepare<GenreRow>('SELECT work_id, genre FROM work_genres ORDER BY work_id, position').all();
+    genresByWork = groupByParent(genreRows ?? [], (r) => r.work_id);
+  } catch {
+    // Table may not be migrated yet; omit genres cleanly.
+  }
+
+  let trailersByWork = new Map<string, WorkTrailerRow[]>();
+  try {
+    const trailerRows = await db.prepare<WorkTrailerRow>(
+      'SELECT work_id, position, provider, key, name, type, language, official FROM work_trailers ORDER BY work_id, position',
+    ).all();
+    trailersByWork = groupByParent(trailerRows ?? [], (r) => r.work_id);
+  } catch {
+    // Table may not be migrated yet; fall back to single work.trailer cleanly.
+  }
+
   const works: Work[] = worksResult.rows.map((row) => {
     const work: Work = {
       id: row.id,
@@ -333,10 +388,14 @@ export async function readCatalogParts(db: Database): Promise<CatalogParts> {
     };
     const description = localized(row.description_de, row.description_en);
     const year = row.year ?? undefined;
+    if (row.total_seasons != null) work.totalSeasons = row.total_seasons;
+    if (row.total_episodes != null) work.totalEpisodes = row.total_episodes;
+    if (row.age_rating) work.ageRating = row.age_rating;
     const firstAirYear = row.first_air_year ?? undefined;
     const runtimeMinutes = row.runtime_minutes ?? undefined;
     const highlight = row.highlight ?? undefined;
     const tags = (tagsByWork.get(row.id) ?? []).map((r) => r.tag);
+    const genres = (genresByWork.get(row.id) ?? []).map((r) => r.genre);
     const images = imagesFrom(row.backdrop_path, row.poster_path, row.still_path);
     const trailer = trailerFrom(row.trailer_provider, row.trailer_key, row.trailer_language, row.trailer_official);
     if (description !== undefined) work.description = description;
@@ -344,6 +403,7 @@ export async function readCatalogParts(db: Database): Promise<CatalogParts> {
     if (firstAirYear !== undefined) work.firstAirYear = firstAirYear;
     if (runtimeMinutes !== undefined) work.runtimeMinutes = runtimeMinutes;
     if (highlight !== undefined) work.highlight = highlight;
+    if (genres.length > 0) work.genres = genres;
     if (tags.length > 0) work.tags = tags;
     if (row.tmdb_type != null && row.tmdb_id != null) {
       work.tmdb = {
@@ -354,7 +414,21 @@ export async function readCatalogParts(db: Database): Promise<CatalogParts> {
       };
     }
     if (images !== undefined) work.images = images;
-    if (trailer !== undefined) work.trailer = trailer;
+    const workTrailers = (trailersByWork.get(row.id) ?? []).map((t) => ({
+      provider: t.provider || 'youtube',
+      key: t.key,
+      ...(t.name ? { name: t.name } : {}),
+      ...(t.type ? { type: t.type } : {}),
+      ...(t.language ? { language: t.language } : {}),
+      ...(t.official === 1 ? { official: true } : {}),
+    }));
+    if (workTrailers.length > 0) {
+      work.trailers = workTrailers;
+      work.trailer = workTrailers[0];
+    } else if (trailer !== undefined) {
+      work.trailer = trailer;
+      work.trailers = [trailer];
+    }
 
     const creditRows = creditsByWork.get(row.id) ?? [];
     if (creditRows.length > 0) {
@@ -484,5 +558,36 @@ export async function readCatalogParts(db: Database): Promise<CatalogParts> {
     return entry;
   });
 
-  return { works, episodes, links, collections, pages, live };
+  let people: Person[] = [];
+  try {
+    const peopleRows = await db.prepare<PersonRow>('SELECT * FROM people').all();
+    people = (peopleRows ?? []).map((row) => ({
+      id: row.id,
+      name: row.name,
+      biography: localized(row.biography_de, row.biography_en),
+      birthday: row.birthday ?? undefined,
+      deathday: row.deathday ?? undefined,
+      placeOfBirth: row.place_of_birth ?? undefined,
+      knownForDepartment: row.known_for_department ?? undefined,
+      profilePath: row.profile_path ?? undefined,
+      imdbId: row.imdb_id ?? undefined,
+      homepage: row.homepage ?? undefined,
+      tmdbFetchedAt: row.tmdb_fetched_at ?? undefined,
+    }));
+  } catch {
+    // Table may not be migrated yet; PersonPage falls back to credit info cleanly.
+  }
+
+  let demoMode = true;
+  try {
+    const metaRows = await db.prepare<{ value: string }>('SELECT value FROM catalog_meta WHERE key = ?').bind('demo_mode').all();
+    const raw = metaRows?.[0]?.value;
+    if (raw !== undefined && raw !== null) {
+      demoMode = !['false', '0', 'off', 'no'].includes(String(raw).trim().toLowerCase());
+    }
+  } catch {
+    // Default safely to true if catalog_meta cannot be read yet.
+  }
+
+  return { works, episodes, links, collections, pages, live, people, demoMode };
 }

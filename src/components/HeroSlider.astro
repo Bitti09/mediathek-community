@@ -23,7 +23,7 @@ const pad = (value: number) => String(value).padStart(2, '0');
     </section>
   ) : (
     <section
-      class="relative isolate overflow-hidden bg-[#141414]"
+      class="relative isolate overflow-hidden bg-base-100"
       data-hero
       data-hero-interval="8000"
       data-paused="false"
@@ -71,7 +71,7 @@ const pad = (value: number) => String(value).padStart(2, '0');
 
             return (
               <article
-                class="hero-embla-slide relative min-h-[43rem] min-w-0 flex-[0_0_100%] sm:min-h-[45rem] lg:h-[clamp(44rem,84vh,54rem)] lg:min-h-[44rem]"
+                class="hero-embla-slide relative min-h-[38rem] min-w-0 flex-[0_0_100%] sm:min-h-[40rem] lg:h-[clamp(40rem,78vh,50rem)] lg:min-h-[40rem]"
                 data-hero-slide
                 data-active={active ? 'true' : 'false'}
                 aria-hidden={active ? 'false' : 'true'}
@@ -79,14 +79,14 @@ const pad = (value: number) => String(value).padStart(2, '0');
                 aria-label={`${index + 1} / ${slides.length}`}
                 inert={!active ? true : undefined}
               >
-                <div class="absolute inset-0 overflow-hidden bg-[#0b0b0b]">
+                <div class="absolute inset-0 overflow-hidden bg-base-100">
                   {card.image ? (
                     <img
                       src={card.image.src}
                       srcset={card.image.srcSet}
                       sizes={card.image.srcSet ? '100vw' : undefined}
                       alt=""
-                      class="h-full w-full scale-[1.02] object-cover object-center select-none"
+                      class="h-full w-full object-cover object-top select-none"
                       draggable="false"
                       loading={active ? 'eager' : 'lazy'}
                       fetchpriority={active ? 'high' : 'low'}
@@ -96,20 +96,17 @@ const pad = (value: number) => String(value).padStart(2, '0');
                     <div class="media-card-art h-full w-full"></div>
                   )}
                   <div class="hero-scrim absolute inset-0"></div>
-                  <div class="ambient-noise pointer-events-none absolute inset-0 opacity-[0.1] mix-blend-soft-light"></div>
+                  <div class="ambient-noise pointer-events-none absolute inset-0 opacity-[0.04] mix-blend-soft-light"></div>
                 </div>
 
-                <div class="relative mx-auto flex h-full min-h-[43rem] max-w-[1760px] flex-col justify-end px-4 pb-24 pt-40 sm:min-h-[45rem] sm:px-6 sm:pb-32 sm:pt-36 lg:min-h-0 lg:px-12 lg:pb-44">
+                <div class="relative mx-auto flex h-full min-h-[38rem] max-w-[1760px] flex-col justify-end px-4 pb-16 pt-44 sm:min-h-[40rem] sm:px-6 sm:pb-20 sm:pt-36 lg:min-h-0 lg:px-12 lg:pb-24">
                   <div class="max-w-[44rem]">
                     <div class="flex flex-wrap items-center gap-2">
-                      <span class="inline-flex items-center gap-1.5 rounded-sm bg-primary px-2 py-0.5 text-[0.64rem] font-extrabold uppercase tracking-[0.14em] text-white">
-                        {t(lang, 'heroFeatured')}
+                      <span class="eyebrow text-primary">
+                        {card.themes.length > 0
+                          ? card.themes.map((theme) => themeLabel(theme, lang)).join(' · ')
+                          : t(lang, 'heroFeatured')}
                       </span>
-                      {card.themes.length > 0 && (
-                        <span class="eyebrow text-white/80">
-                          {card.themes.map((theme) => themeLabel(theme, lang)).join(' · ')}
-                        </span>
-                      )}
                     </div>
 
                     <h1 class="mt-3 max-w-[42rem] text-balance font-display text-[2.45rem] font-extrabold leading-[1.02] tracking-[-0.03em] text-white drop-shadow-[0_4px_24px_rgba(0,0,0,0.72)] sm:text-5xl lg:text-[4rem] xl:text-[4.5rem]">
@@ -154,7 +151,7 @@ const pad = (value: number) => String(value).padStart(2, '0');
                           href={isSeries ? `${card.href}#episodes-heading` : card.href}
                           data-watch-open
                           data-watch-payload={JSON.stringify(watchPayload)}
-                          class="btn-nf-play inline-flex h-11 items-center gap-2 rounded-md px-5 text-[0.9rem] font-bold shadow-[0_8px_28px_rgba(0,0,0,0.45)] sm:h-12 sm:px-6 sm:text-[0.96rem]"
+                          class="btn-nf-play inline-flex h-11 items-center gap-2 px-6 text-[0.9rem] font-bold shadow-lg sm:h-12 sm:text-[0.95rem]"
                         >
                           <Icon name="play" class="h-4 w-4" />
                           {isSeries
@@ -174,16 +171,16 @@ const pad = (value: number) => String(value).padStart(2, '0');
                             channel: primary.link.channel,
                             broadcaster: primary.link.broadcaster.toUpperCase(),
                           })}
-                          class="btn-nf-play inline-flex h-11 items-center gap-2 rounded-md px-5 text-[0.9rem] font-bold shadow-[0_8px_28px_rgba(0,0,0,0.45)] sm:h-12 sm:px-6 sm:text-[0.96rem]"
+                          class="btn-nf-play inline-flex h-11 items-center gap-2 px-6 text-[0.9rem] font-bold shadow-lg sm:h-12 sm:text-[0.95rem]"
                         >
                           <Icon name="play" class="h-4 w-4" />
                           {watchButtonLabel(lang, primary.link.channel)}
-                          <Icon name="external" class="h-3.5 w-3.5 opacity-65" />
+                          <Icon name="external" class="h-3.5 w-3.5 opacity-75" />
                         </a>
                       ) : null}
                       <a
                         href={card.href}
-                        class="btn-nf-info inline-flex h-11 items-center gap-2 rounded-md px-5 text-[0.9rem] font-semibold sm:h-12 sm:px-6 sm:text-[0.96rem]"
+                        class="btn-nf-info inline-flex h-11 items-center gap-2 px-6 text-[0.9rem] font-semibold sm:h-12 sm:text-[0.95rem]"
                       >
                         <Icon name="info" class="h-4 w-4" />
                         {t(lang, 'details')}
@@ -191,10 +188,11 @@ const pad = (value: number) => String(value).padStart(2, '0');
                       {trailer && (
                         <button
                           type="button"
-                          class="inline-flex h-11 items-center gap-2 rounded-md border border-white/20 bg-black/45 px-4 text-[0.86rem] font-semibold text-white/90 backdrop-blur-sm transition-colors hover:border-white/45 hover:bg-black/65 hover:text-white sm:h-12 sm:text-[0.92rem]"
+                          class="btn-nf-info inline-flex h-11 items-center gap-2 px-5 text-[0.86rem] font-semibold sm:h-12 sm:text-[0.92rem]"
                           data-trailer-open
                           data-trailer-provider={trailer.provider}
                           data-trailer-key={trailer.key}
+                          data-trailer-list={card.trailers && card.trailers.length > 0 ? JSON.stringify(card.trailers) : undefined}
                           data-trailer-title={card.title}
                         >
                           <Icon name="play" class="h-3.5 w-3.5" />
@@ -211,20 +209,9 @@ const pad = (value: number) => String(value).padStart(2, '0');
       </div>
 
       {multiple && (
-        <div class="pointer-events-none absolute inset-x-0 bottom-16 z-20 sm:bottom-24 lg:bottom-36">
+        <div class="pointer-events-none absolute inset-x-0 bottom-8 z-20 sm:bottom-12 lg:bottom-16">
           <div class="mx-auto flex max-w-[1760px] items-center justify-end gap-2 px-4 sm:px-6 lg:px-12">
-            <span class="pointer-events-auto mr-1 font-mono text-[0.68rem] tracking-[0.12em] text-white/60" data-hero-counter aria-hidden="true">
-              {pad(1)} / {pad(slides.length)}
-            </span>
-            <button
-              type="button"
-              class="pointer-events-auto grid h-8 w-8 place-items-center rounded-full border border-white/20 bg-black/55 text-white/85 backdrop-blur-md transition-colors hover:border-white/60 hover:text-white"
-              data-hero-prev
-              aria-label={lang === 'de' ? 'Vorheriger Titel' : 'Previous featured title'}
-            >
-              <Icon name="chevron-left" class="h-4 w-4" />
-            </button>
-            <div class="pointer-events-auto flex items-center gap-1.5 px-1" role="tablist" aria-label={lang === 'de' ? 'Empfohlene Titel' : 'Featured titles'}>
+            <div class="pointer-events-auto flex items-center gap-1.5" role="tablist" aria-label={lang === 'de' ? 'Empfohlene Titel' : 'Featured titles'}>
               {slides.map((_, index) => (
                 <button
                   type="button"
@@ -236,14 +223,6 @@ const pad = (value: number) => String(value).padStart(2, '0');
                 />
               ))}
             </div>
-            <button
-              type="button"
-              class="pointer-events-auto grid h-8 w-8 place-items-center rounded-full border border-white/20 bg-black/55 text-white/85 backdrop-blur-md transition-colors hover:border-white/60 hover:text-white"
-              data-hero-next
-              aria-label={lang === 'de' ? 'Nächster Titel' : 'Next featured title'}
-            >
-              <Icon name="chevron-right" class="h-4 w-4" />
-            </button>
           </div>
         </div>
       )}

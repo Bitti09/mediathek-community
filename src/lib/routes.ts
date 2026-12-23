@@ -10,6 +10,7 @@ export const SEGMENTS = {
   imprint: { de: 'impressum', en: 'imprint' },
   privacy: { de: 'datenschutz', en: 'privacy' },
   year: { de: 'jahr', en: 'year' },
+  person: { de: 'person', en: 'person' },
 } as const;
 
 export function homePath(lang: Lang): string {
@@ -61,6 +62,10 @@ export function yearReviewPath(lang: Lang, year: number): string {
   return `/${lang}/${SEGMENTS.year[lang]}/${year}/`;
 }
 
+export function personPath(lang: Lang, id: number): string {
+  return `/${lang}/${SEGMENTS.person[lang]}/${id}/`;
+}
+
 /** Build the equivalent path in the other language from the current pathname. */
 export function alternateLangPath(pathname: string, targetLang: Lang): string {
   const parts = pathname.split('/').filter(Boolean);
@@ -78,7 +83,7 @@ export function alternateLangPath(pathname: string, targetLang: Lang): string {
     return `/${targetLang}/${sectionSlug(targetLang, sectionSlugMatch)}/${rest.slice(1).join('/')}${pathname.endsWith('/') ? '/' : ''}`;
   }
 
-  for (const kind of ['title', 'collection', 'search', 'suggest', 'about', 'imprint', 'privacy', 'year'] as const) {
+  for (const kind of ['title', 'collection', 'search', 'suggest', 'about', 'imprint', 'privacy', 'year', 'person'] as const) {
     if (rest[0] === SEGMENTS[kind][sourceLang]) {
       const mapped = `/${targetLang}/${SEGMENTS[kind][targetLang]}/${rest.slice(1).join('/')}`;
       return `${mapped}${pathname.endsWith('/') && !mapped.endsWith('/') ? '/' : ''}`;

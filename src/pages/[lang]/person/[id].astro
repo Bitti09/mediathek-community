@@ -1,0 +1,9 @@
+---
+import PersonPage from '../../../components/pages/PersonPage.astro';
+import { isLang } from '../../../lib/i18n';
+
+const lang = isLang(Astro.params.lang) ? Astro.params.lang : 'de';
+const personId = Number(Astro.params.id);
+---
+
+<PersonPage lang={lang} personId={personId} />
