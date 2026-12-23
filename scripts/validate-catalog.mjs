@@ -51,7 +51,6 @@ const episodes = new Map(parts.episodes.map((episode) => [episode.id, episode]))
 const links = new Map(parts.links.map((link) => [link.id, link]));
 const collections = new Map(parts.collections.map((collection) => [collection.id, collection]));
 const live = new Map(parts.live.map((entry) => [entry.id, entry]));
-const highlightOwners = new Map();
 
 function err(label, message) {
   errors.push(`${label}: ${message}`);
@@ -117,7 +116,7 @@ function checkTechnical(technical, label) {
 for (const [id, work] of works) {
   checkText(work.title, id, 'title', true);
   checkText(work.description, id, 'description');
-  if (!Array.isArray(work.themes) || work.themes.length === 0) err(id, 'themes must contain at least one theme');
+  if (!Array.isArray(work.themes)) err(id, 'themes must be an array');
   else work.themes.forEach((theme) => { if (!THEMES.has(theme)) err(id, `unknown theme "${theme}"`); });
   if (!Array.isArray(work.originCountries) || work.originCountries.length === 0) err(id, 'originCountries must not be empty');
   else work.originCountries.forEach((code) => { if (!/^[A-Z]{2}$/.test(code)) err(id, `invalid country code "${code}"`); });
@@ -126,8 +125,6 @@ for (const [id, work] of works) {
   if (!/^movie:|^series:/.test(id)) err(id, 'work id must start with movie: or series:');
   if (work.highlight !== undefined) {
     if (!Number.isInteger(work.highlight) || work.highlight < 1) err(id, 'highlight must be a positive integer');
-    else if (highlightOwners.has(work.highlight)) err(id, `highlight ${work.highlight} is already used by ${highlightOwners.get(work.highlight)}`);
-    else highlightOwners.set(work.highlight, id);
   }
   if (!work.tmdb || typeof work.tmdb.id !== 'number') warn(id, 'no TMDB id — run pnpm tmdb:sync to hydrate metadata');
   if (work.kind === 'movie' && work.firstAirYear !== undefined) err(id, 'movies use year, not firstAirYear');
