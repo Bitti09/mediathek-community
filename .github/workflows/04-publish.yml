@@ -50,6 +50,9 @@ jobs:
 
       - name: Validate catalog
         run: pnpm validate
+        env:
+          BUNNY_DATABASE_URL: ${{ secrets.BUNNY_DATABASE_URL }}
+          BUNNY_DATABASE_AUTH_TOKEN: ${{ secrets.BUNNY_DATABASE_AUTH_TOKEN }}
 
       - name: Type-check
         run: pnpm check
