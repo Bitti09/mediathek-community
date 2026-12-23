@@ -7,7 +7,6 @@ on:
   push:
     branches: [main]
     paths:
-      - "catalog/**"
       - "i18n/**"
       - "src/**"
       - "public/**"
@@ -16,6 +15,7 @@ on:
       - "bunny.config.ts"
       - "package.json"
       - "pnpm-lock.yaml"
+      - "migrations/**"
   workflow_dispatch:
 
 permissions:
@@ -48,6 +48,44 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      # Detect migration files in this push (added/modified) or on manual dispatch.
+      # Any failure stops the job (continue-on-error is false), so validate,
+      # build and deploy never proceed past an unsuccessful migration.
+      - name: Check for database migrations
+        id: migrations
+        shell: bash
+        run: |
+          set -euo pipefail
+          changed=0
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            changed=1
+          else
+            before="${{ github.event.before }}"
+            if [ -n "$before" ] && [ "$before" != "0000000000000000000000000000000000000000" ]; then
+              if git diff --name-only "$before" "${{ github.sha }}" -- 'migrations/' | grep -q .; then
+                changed=1
+              fi
+            else
+              if find migrations -maxdepth 1 -name '*.sql' | grep -q .; then
+                changed=1
+              fi
+            fi
+          fi
+          if [ "$changed" = "1" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+            echo "migrations changed - running pnpm db:migrate"
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"
+            echo "no migration changes - skipping pnpm db:migrate"
+          fi
+
+      - name: Apply database migrations
+        if: steps.migrations.outputs.run == 'true'
+        run: pnpm db:migrate
+        env:
+          BUNNY_DATABASE_URL: ${{ secrets.BUNNY_DATABASE_URL }}
+          BUNNY_DATABASE_AUTH_TOKEN: ${{ secrets.BUNNY_DATABASE_AUTH_TOKEN }}
+
       - name: Validate catalog
         run: pnpm validate
         env:
@@ -59,7 +97,7 @@ jobs:
 
       - name: Build
         run: pnpm build
-        # TMDB keys are build-time only (pnpm tmdb:sync hydrates catalog YAML
+        # TMDB keys are build-time only (pnpm tmdb:sync hydrates catalog rows
         # from TMDB). They are inlined nowhere and never reach the Edge Script.
         env:
           TMDB_READ_ACCESS_TOKEN: ${{ secrets.TMDB_READ_ACCESS_TOKEN }}
