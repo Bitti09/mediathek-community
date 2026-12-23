@@ -29,8 +29,8 @@ const email = readRuntimeEnv('PUBLIC_CONTACT_EMAIL') || 'kontakt@mediathek.commu
       <>
         <p>
           Diese Seite kommt mit wenigen Diensten aus: Es gibt keine Benutzerkonten, keine Kommentare, keine Werbung,
-          kein Tracking und keine eigenen Cookies. Trotzdem werden beim Aufruf einige Daten verarbeitet. Hier steht,
-          welche das sind und warum.
+          kein Tracking und keine Tracking- oder Werbe-Cookies. Trotzdem werden beim Aufruf einige Daten verarbeitet.
+          Hier steht, welche das sind und warum.
         </p>
 
         <h2>Verantwortlicher</h2>
@@ -44,94 +44,108 @@ const email = readRuntimeEnv('PUBLIC_CONTACT_EMAIL') || 'kontakt@mediathek.commu
 
         <h2>Hosting und Auslieferung über bunny.net</h2>
         <p>
-          Die Seite wird über das Content-Netzwerk von bunny.net ausgeliefert und in einem Edge-Script von bunny.net
-          gerendert. Dabei verarbeitet bunny.net technisch notwendige Verbindungsdaten wie IP-Adresse, Zeitpunkt,
-          aufgerufene Adresse, Browserkennung und Statuscode. Das brauchen wir, um die Seite sicher und schnell
-          bereitzustellen (Art. 6 Abs. 1 lit. f DSGVO). bunny.net handelt dabei als Auftragsverarbeiter; mehr dazu
-          steht in der Datenschutzerklärung von bunny.net. Protokolle bewahren wir nur so lange auf, wie es für einen
-          sicheren Betrieb und die Fehlersuche nötig ist.
+          Die Seite wird über das Content-Netzwerk von bunny.net (BunnyWay d.o.o., Slowenien) ausgeliefert und in einem
+          Edge-Script von bunny.net gerendert. Dabei verarbeitet bunny.net technisch notwendige Verbindungsdaten wie
+          IP-Adresse, Zeitpunkt, aufgerufene Adresse, Browserkennung und Statuscode. Das brauchen wir, um die Seite
+          sicher und schnell bereitzustellen (Art. 6 Abs. 1 lit. f DSGVO). bunny.net handelt dabei als
+          Auftragsverarbeiter; mehr dazu steht in der Datenschutzerklärung von bunny.net. Server-Protokolle werden nur
+          für den sicheren Betrieb und die Fehlersuche gespeichert und nach [X Tagen] automatisch gelöscht.
         </p>
 
         <h2>Regionserkennung</h2>
         <p>
-          Unser CDN von bunny.net übermittelt unserer Anwendung das ungefähre Land des aufrufenden Netzwerks (z. B. „DE“). Diese Angabe
-          nutzen wir nur im Moment des Aufrufs, um Links und Hinweise für die passende Region zusammenzustellen. Sie
-          wird keinem Konto zugeordnet, nicht dauerhaft in einer eigenen Datenbank gespeichert und nicht verwendet, um
-          Besuche wiederzuerkennen. Rechtsgrundlage ist unser berechtigtes Interesse, die Seite passend zur Region
-          darzustellen (Art. 6 Abs. 1 lit. f DSGVO). Die Erkennung ist ungefähr und kann bei VPN-Diensten oder
-          besonderen Netzwerken vom tatsächlichen Aufenthaltsort abweichen.
+          Unser CDN von bunny.net übermittelt unserer Anwendung das ungefähre Land des aufrufenden Netzwerks (z. B.
+          „DE“). Diese Angabe nutzen wir nur im Moment des Aufrufs, um Links und Hinweise für die passende Region
+          zusammenzustellen. Sie wird keinem Konto zugeordnet, nicht dauerhaft in einer eigenen Datenbank gespeichert
+          und nicht verwendet, um Besuche wiederzuerkennen. Rechtsgrundlage ist unser berechtigtes Interesse, die Seite
+          passend zur Region darzustellen (Art. 6 Abs. 1 lit. f DSGVO). Die Erkennung ist ungefähr und kann bei
+          VPN-Diensten oder besonderen Netzwerken vom tatsächlichen Aufenthaltsort abweichen.
         </p>
 
         <h2>Anonyme, cookie-freie Gesamtzahlen</h2>
         <p>
-          Um zu verstehen, welche Rubriken, Titel und Sender im Katalog besonders hilfreich sind (und für einen jährlichen
-          Rückblick), zählen wir Seitenaufrufe und Klicks auf offizielle Sender-Links rein als anonyme Tages-Gesamtzahlen
-          in einer europäischen Datenbank bei bunny.net. Dabei werden keine Cookies gesetzt, kein lokaler Speicher im
-          Browser verwendet und weder IP-Adressen noch Fingerprints, Nutzerprofile oder vollständige Browserkennungen
-          gespeichert. Herkunftsdomains (ohne Pfade oder Suchparameter), grobe Länderkürzel und grobe Gerätekategorien
-          (Desktop/Mobil/Tablet) werden ausschließlich getrennt als Summen gezählt und lassen keinen Rückschluss auf
-          einzelne Personen zu.
+          Um zu verstehen, welche Rubriken, Titel und Sender im Katalog besonders hilfreich sind (und für einen
+          jährlichen Rückblick), zählen wir Seitenaufrufe und Klicks auf offizielle Sender-Links rein als anonyme
+          Tages-Gesamtzahlen in einer europäischen Datenbank bei bunny.net. Dabei werden keine Cookies gesetzt, kein
+          lokaler Speicher im Browser verwendet und weder IP-Adressen noch Fingerprints, Nutzerprofile oder
+          vollständige Browserkennungen gespeichert. Herkunftsdomains (ohne Pfade oder Suchparameter), grobe
+          Länderkürzel und grobe Gerätekategorien (Desktop/Mobil/Tablet) werden ausschließlich getrennt als Summen
+          gezählt und lassen keinen Rückschluss auf einzelne Personen zu.
         </p>
 
         <h2>Lokale Farbeinstellung (optional)</h2>
         <p>
           Wenn du im Footer eine eigene Akzentfarbe wählst (Signalblau, Warmes Amber oder Koralle), speichern wir
           ausschließlich diesen Wert lokal im Browser (<code>localStorage</code>). Er wird niemals an unsere Server
-          übertragen und lässt sich jederzeit im Browser löschen.
+          übertragen und lässt sich jederzeit im Browser löschen. Der Zugriff auf den lokalen Speicher ist unbedingt
+          erforderlich, um die von dir ausdrücklich gewählte Darstellung bereitzustellen (§ 25 Abs. 2 Nr. 2 TDDDG).
         </p>
 
         <h2>Vorschlagsformular</h2>
         <p>
           Über das Formular „Titel vorschlagen“ kannst du fehlende Titel melden. Verarbeitet werden nur die Felder,
           die du ausfüllst: Titel, optional Sender, offizieller Link und Notiz sowie eine freiwillige Kontaktadresse.
-          Die Angaben werden in unserem privaten Repository bei GitHub als interne Aufgabe gespeichert und
-          ausschließlich zur Prüfung und Bearbeitung deines Vorschlags verwendet (Art. 6 Abs. 1 lit. f DSGVO; bei
-          Angabe einer Kontaktadresse zusätzlich Art. 6 Abs. 1 lit. b DSGVO). IP-Adressen, Nutzerkennungen und Cookies
-          werden dabei nicht gespeichert. Vor dem Absenden gleichen wir Titel und Link nur gegen unseren Katalog und
-          unsere bisherigen Vorschläge ab, damit nichts doppelt erfasst wird. Deine Angaben löschen wir, sobald dein
-          Vorschlag erledigt ist und keine Aufbewahrungspflichten entgegenstehen.
+          Die Angaben werden in unserem privaten Repository bei GitHub (GitHub, Inc., USA) als interne Aufgabe
+          gespeichert und ausschließlich zur Prüfung und Bearbeitung deines Vorschlags verwendet. Rechtsgrundlage ist
+          unser berechtigtes Interesse an der Pflege des Katalogs (Art. 6 Abs. 1 lit. f DSGVO) sowie – sofern du eine
+          Kontaktadresse angibst – deine Einwilligung (Art. 6 Abs. 1 lit. a DSGVO). GitHub, Inc. ist nach dem EU-US
+          Data Privacy Framework zertifiziert; ergänzend gelten Standardvertragsklauseln. IP-Adressen, Nutzerkennungen
+          und Cookies werden dabei nicht gespeichert. Vor dem Absenden gleichen wir Titel und Link nur gegen unseren
+          Katalog und unsere bisherigen Vorschläge ab, damit nichts doppelt erfasst wird. Deine Angaben (einschließlich
+          der zugehörigen GitHub-Aufgabe bzw. Kontaktadresse) löschen wir dauerhaft, sobald dein Vorschlag erledigt ist
+          und keine gesetzlichen Aufbewahrungspflichten entgegenstehen.
         </p>
 
         <h2>Bilder, Beschreibungen und Trailer</h2>
         <p>
-          Beschreibungen, Poster und Hintergrundbilder stammen von TMDB. Bilder laden wir erst, wenn sie auf der Seite
-          sichtbar werden. Dabei wird deine IP-Adresse an den Bildserver von TMDB übertragen. Trailer werden erst
-          geladen, wenn du auf die Trailer-Schaltfläche klickst. Dann wird ein Video von YouTube im Datenschutzmodus
-          „youtube-nocookie.com“ eingebunden. Dabei werden Daten wie deine IP-Adresse an Google übertragen, und
-          möglicherweise setzt Google Cookies. Ohne deinen Klick wird keine Verbindung zu YouTube hergestellt.
-          Rechtsgrundlage ist deine Einwilligung durch den Klick beziehungsweise unser berechtigtes Interesse an einer
-          funktionierenden Darstellung (Art. 6 Abs. 1 lit. a bzw. f DSGVO).
+          Beschreibungen, Poster und Hintergrundbilder stammen von The Movie Database (TMDB). Die Bilder werden jedoch
+          über unsere Infrastruktur bei bunny.net in der EU zwischengespeichert und von dort ausgeliefert. Dein Browser
+          baut beim Besuch der Seite keine direkte Verbindung zu TMDB auf, und es wird keine IP-Adresse an TMDB
+          übertragen.
+        </p>
+        <p>
+          Trailer werden erst geladen, wenn du ausdrücklich auf die Trailer-Schaltfläche klickst. Erst dann wird ein
+          Video von YouTube (Google Ireland Limited / Google LLC, USA) im erweiterten Datenschutzmodus
+          (<code>youtube-nocookie.com</code>) eingebunden. Dabei werden Daten wie deine IP-Adresse an Google übertragen
+          – auch in die USA (Google LLC ist nach dem EU-US Data Privacy Framework zertifiziert) – und möglicherweise
+          Cookies oder lokaler Speicher genutzt. Ohne deinen Klick wird keine Verbindung zu YouTube hergestellt.
+          Rechtsgrundlage ist deine Einwilligung durch den Klick (Art. 6 Abs. 1 lit. a DSGVO i. V. m. § 25 Abs. 1
+          TDDDG), die du jederzeit mit Wirkung für die Zukunft widerrufen kannst.
         </p>
 
         <h2>Kontakt per E-Mail und Post</h2>
         <p>
-          Schreibst du uns per E-Mail, verarbeiten wir deine E-Mail-Adresse und den Inhalt deiner Nachricht, um dein
-          Anliegen zu beantworten (Art. 6 Abs. 1 lit. b oder f DSGVO). Post wird von einem beauftragten Zustellservice
-          entgegengenommen und an uns weitergeleitet. Auch die dabei anfallenden Daten nutzen wir nur, um dein Anliegen
-          zu bearbeiten. Wir löschen Nachrichten, sobald sie erledigt sind und keine gesetzlichen Aufbewahrungspflichten
-          entgegenstehen.
+          Schreibst du uns per E-Mail, verarbeiten wir deine E-Mail-Adresse und den Inhalt deiner Nachricht über
+          unseren E-Mail-Dienstleister, um dein Anliegen zu beantworten (Art. 6 Abs. 1 lit. b oder f DSGVO). Post wird
+          von einem beauftragten Zustellservice entgegengenommen und an uns weitergeleitet. Auch die dabei anfallenden
+          Daten nutzen wir nur, um dein Anliegen zu bearbeiten. Wir löschen Nachrichten, sobald sie erledigt sind und
+          keine gesetzlichen Aufbewahrungspflichten entgegenstehen.
         </p>
 
         <h2>Keine Weitergabe zu Werbezwecken</h2>
         <p>
           Wir verkaufen keine Daten und nutzen keine Werbe- oder Profiling-Dienste. Daten geben wir nur an die genannten
-          technischen Dienstleister weiter (bunny.net, GitHub, TMDB, YouTube/Google, E-Mail- und Zustellservice) oder wenn wir
-          gesetzlich dazu verpflichtet sind.
+          technischen Dienstleister weiter (bunny.net, GitHub, YouTube/Google, E-Mail- und Zustellservice) oder wenn
+          wir gesetzlich dazu verpflichtet sind.
         </p>
 
         <h2>Deine Rechte</h2>
         <p>
-          Du hast das Recht auf Auskunft, Berichtigung, Löschung, Einschränkung der Verarbeitung, Datenübertragbarkeit
-          und Widerspruch gegen die Verarbeitung deiner personenbezogenen Daten. Außerdem kannst du dich bei einer
-          Datenschutzaufsichtsbehörde beschweren. Für Anfragen schreib uns an <ObfuscatedText value={email} kind="email" />.
+          Du hast das Recht auf Auskunft, Berichtigung, Löschung, Einschränkung der Verarbeitung und
+          Datenübertragbarkeit deiner personenbezogenen Daten. Erteilte Einwilligungen kannst du jederzeit mit Wirkung
+          für die Zukunft widerrufen; die Rechtmäßigkeit der bis zum Widerruf erfolgten Verarbeitung bleibt davon
+          unberührt. Außerdem kannst du dich bei einer Datenschutzaufsichtsbehörde beschweren. Für Anfragen schreib uns
+          an <ObfuscatedText value={email} kind="email" />.
+        </p>
+        <p>
+          <strong>
+            Widerspruchsrecht (Art. 21 DSGVO): Soweit wir deine personenbezogenen Daten auf Grundlage berechtigter
+            Interessen (Art. 6 Abs. 1 lit. f DSGVO) verarbeiten, hast du das Recht, aus Gründen, die sich aus deiner
+            besonderen Situation ergeben, jederzeit Widerspruch gegen diese Verarbeitung einzulegen.
+          </strong>
         </p>
 
-        <h2>Stand und Hinweis</h2>
-        <p class="!text-[0.8rem] !text-base-content/45">
-          Stand: Dezember 2026. Diese Datenschutzerklärung ist eine technische Vorlage und keine Rechtsberatung. Vor
-          der Veröffentlichung muss sie an die tatsächlichen Gegebenheiten angepasst (Verantwortlicher, Dienstleister,
-          Aufbewahrungsfristen) und rechtlich geprüft werden.
-        </p>
+        <p class="!text-[0.8rem] !text-base-content/45">Stand: Dezember 2026</p>
       </>
     ) : (
       <>
@@ -151,11 +165,12 @@ const email = readRuntimeEnv('PUBLIC_CONTACT_EMAIL') || 'kontakt@mediathek.commu
 
         <h2>Hosting and delivery via bunny.net</h2>
         <p>
-          The site is delivered through bunny.net’s content delivery network and rendered in a bunny.net Edge Script. In
-          doing so, bunny.net processes technically necessary connection data such as IP address, time, requested URL,
-          browser identifier and status code. This is required to provide the site securely and quickly (Art. 6(1)(f)
-          GDPR). bunny.net processes this data as a processor; further details are available in bunny.net’s privacy
-          policy. Logs are kept only as long as necessary for secure operation and error analysis.
+          The site is delivered through bunny.net’s content delivery network (BunnyWay d.o.o., Slovenia) and rendered in
+          a bunny.net Edge Script. In doing so, bunny.net processes technically necessary connection data such as IP
+          address, time, requested URL, browser identifier and status code. This is required to provide the site securely
+          and quickly (Art. 6(1)(f) GDPR). bunny.net acts as a processor; further details are available in bunny.net’s
+          privacy policy. Server logs are stored only for secure operation and troubleshooting and automatically deleted
+          after [X days].
         </p>
 
         <h2>Region detection</h2>
@@ -182,28 +197,37 @@ const email = readRuntimeEnv('PUBLIC_CONTACT_EMAIL') || 'kontakt@mediathek.commu
         <p>
           If you choose a custom accent color in the footer (Signal Blue, Warm Amber, or Soft Coral), only that
           selection is stored locally in your browser (<code>localStorage</code>). It is never sent to our servers
-          and can be cleared in your browser at any time.
+          and can be cleared in your browser at any time. Access to local storage is strictly necessary to provide the
+          display preference you explicitly chose (§ 25(2) no. 2 TDDDG).
         </p>
 
         <h2>Suggestion form</h2>
         <p>
           The “Suggest a title” form lets you report missing titles. Only the fields you fill in are processed:
           title, optionally broadcaster, official link and a note, plus a voluntary contact address. The details are
-          kept as an internal task in our private repository at GitHub and used solely to review and handle your
-          suggestion (Art. 6(1)(f) GDPR; with a contact address also Art. 6(1)(b) GDPR). IP addresses, user
-          identifiers and cookies are not stored. Before submitting, we compare title and link against our catalog
-          and our earlier suggestions so nothing is recorded twice. We delete your details once your suggestion is
-          resolved and no statutory retention obligations apply.
+          kept as an internal task in our private repository at GitHub (GitHub, Inc., USA) and used solely to review
+          and handle your suggestion. The legal basis is our legitimate interest in maintaining the catalog
+          (Art. 6(1)(f) GDPR) and — if you provide a contact address — your consent (Art. 6(1)(a) GDPR). GitHub, Inc.
+          is certified under the EU-US Data Privacy Framework; standard contractual clauses apply additionally. IP
+          addresses, user identifiers and cookies are not stored. Before submitting, we compare title and link against
+          our catalog and earlier suggestions so nothing is recorded twice. We permanently delete your details
+          (including the associated GitHub issue and contact address) once your suggestion is resolved and no statutory
+          retention obligations apply.
         </p>
 
         <h2>Images, descriptions and trailers</h2>
         <p>
-          Descriptions, posters and backdrops come from TMDB. Images are loaded when they become visible on the page; in
-          doing so, your IP address is transmitted to TMDB’s image server. Trailers are loaded only when you click a
-          trailer button. A video from YouTube (privacy-enhanced “youtube-nocookie.com” mode) is then embedded, and
-          data such as your IP address is transmitted to Google and cookies may be set. Without a click, no connection
-          to YouTube is made. The legal basis is your consent given by clicking or our legitimate interest in a
-          functioning presentation (Art. 6(1)(a) or (f) GDPR).
+          Descriptions, posters and backdrops come from The Movie Database (TMDB). Images are cached and delivered
+          through our EU infrastructure at bunny.net. Your browser makes no direct connection to TMDB when visiting
+          this site, and no IP address is transmitted to TMDB.
+        </p>
+        <p>
+          Trailers are loaded only when you explicitly click a trailer button. Only then is a video from YouTube
+          (Google Ireland Limited / Google LLC, USA) embedded in privacy-enhanced mode
+          (<code>youtube-nocookie.com</code>). Data such as your IP address is transmitted to Google — including to the
+          USA (Google LLC is certified under the EU-US Data Privacy Framework) — and cookies or local storage may be
+          used. Without a click, no connection to YouTube is made. The legal basis is your consent given by clicking
+          (Art. 6(1)(a) GDPR in conjunction with § 25(1) TDDDG), which you may withdraw at any time with future effect.
         </p>
 
         <h2>Contact by email and post</h2>
@@ -217,23 +241,26 @@ const email = readRuntimeEnv('PUBLIC_CONTACT_EMAIL') || 'kontakt@mediathek.commu
         <h2>No disclosure for advertising</h2>
         <p>
           We do not sell data and do not use advertising or profiling services. Data is disclosed only to the technical
-          service providers named above (bunny.net, GitHub, TMDB, YouTube/Google, email and mail forwarding services) or where
+          service providers named above (bunny.net, GitHub, YouTube/Google, email and mail forwarding services) or where
           we are legally obliged to do so.
         </p>
 
         <h2>Your rights</h2>
         <p>
-          You have the right to information, rectification, erasure, restriction of processing, data portability and to
-          object to the processing of your personal data. You may also lodge a complaint with a data protection
+          You have the right to information, rectification, erasure, restriction of processing and data portability of
+          your personal data. You may withdraw consent at any time with future effect; the lawfulness of processing
+          based on consent before withdrawal remains unaffected. You may also lodge a complaint with a data protection
           supervisory authority. For requests, contact <ObfuscatedText value={email} kind="email" />.
         </p>
-
-        <h2>Status and note</h2>
-        <p class="!text-[0.8rem] !text-base-content/45">
-          Status: December 2026. This privacy notice is a technical template, not legal advice. Before publishing, it
-          must be adapted to the actual circumstances (controller, service providers, retention periods) and reviewed
-          legally.
+        <p>
+          <strong>
+            Right to object (Art. 21 GDPR): Where we process your personal data on the basis of legitimate interests
+            (Art. 6(1)(f) GDPR), you have the right to object to such processing at any time on grounds relating to your
+            particular situation.
+          </strong>
         </p>
+
+        <p class="!text-[0.8rem] !text-base-content/45">Status: December 2026</p>
       </>
     )
   }
