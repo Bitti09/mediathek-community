@@ -47,6 +47,8 @@ const channelCoverage = workCard?.channelCoverage ?? [];
 const needsWatchModal = eligibleLinks.length >= 2 && workCard !== null;
 const watchPayload = needsWatchModal && workCard ? buildWatchPayload(workCard, lang) : null;
 const title = work ? localized(work.title, lang, work.id) : '';
+const originalTitle = work ? (work.title?.en ?? '').trim() : '';
+const showOriginalTitle = originalTitle.length > 0 && originalTitle !== title;
 const description = work ? localized(work.description, lang) : '';
 const backdrop = work ? imageSource(work.images?.backdropPath, 'backdrop', '100vw') : null;
 const trailer = work?.trailer?.provider === 'youtube' ? work.trailer : undefined;
@@ -203,6 +205,12 @@ const hasPeople = cast.length > 0 || crew.length > 0;
                 <h1 class="mt-2.5 text-balance font-display text-[2.45rem] font-extrabold leading-[1.02] tracking-[-0.03em] text-white drop-shadow-[0_4px_24px_rgba(0,0,0,0.65)] sm:text-5xl lg:text-[4rem]">
                   {title}
                 </h1>
+
+                {showOriginalTitle && (
+                  <p class="mt-2 text-[0.92rem] font-medium text-white/70">
+                    <span class="text-white/45">{t(lang, 'originalTitle')}:</span> {originalTitle}
+                  </p>
+                )}
 
                 <div class="mt-4 flex flex-wrap items-center gap-x-2.5 gap-y-2 text-[0.84rem] font-medium text-white/78">
                   {yearLabel && <span>{yearLabel}</span>}
