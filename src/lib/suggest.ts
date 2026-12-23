@@ -1,15 +1,17 @@
+import type { Database } from '@bunny.net/database-client';
 import { workSlug, type Catalog } from './catalog';
+import { getHitWriteDb } from './db';
 import { searchPath, titlePath } from './routes';
-import { readRuntimeEnv } from './runtime-env';
 import type { Lang } from './types';
 
 /**
  * Suggestion form ("Ein Titel fehlt?" / "Missing a title?").
  *
- * GDPR posture: the form fields are the only data collected. No IP address,
- * no user agent, no account and no cookie ever lands in the suggestion or in
- * the created GitHub issue. Duplicate checks run server-side so the visitor's
- * browser never talks to GitHub directly.
+ * Pure DB intake: a submission becomes one `suggestions` row (status
+ * `pending`), reviewed in the admin Studio. GDPR posture: the typed form
+ * fields are the only data stored — no IP address, no user agent, no account
+ * and no cookie ever lands in the row. Duplicate checks run server-side
+ * against the catalog and earlier pending suggestions.
  */
 
 export interface SuggestInput {
@@ -22,19 +24,16 @@ export interface SuggestInput {
   date: string;
 }
 
-export type SuggestDuplicate = { kind: 'catalog' | 'issue'; href: string };
+export type SuggestDuplicate = { kind: 'catalog' | 'suggestion'; href: string };
 
 const LIMITS = { title: 200, channel: 80, url: 500, note: 2000, contact: 160 };
 
+/** The form is active as soon as a writable suggestions DB is available. */
 export function isSuggestConfigured(): boolean {
-  return Boolean(readRuntimeEnv('SUGGEST_GITHUB_REPO') && readRuntimeEnv('SUGGEST_GITHUB_TOKEN'));
+  return getHitWriteDb() !== null;
 }
 
-function clip(value: string, max: number): string {
-  return value.length > max ? value.slice(0, max) : value;
-}
-
-function normalizeText(value: string): string {
+export function normalizeText(value: string): string {
   return value
     .normalize('NFKD')
     .replace(/[\u0300-\u036f]/g, '')
@@ -116,107 +115,70 @@ export function findCatalogDuplicate(
   return null;
 }
 
-function githubHeaders(): Record<string, string> {
-  return {
-    accept: 'application/vnd.github+json',
-    authorization: `Bearer ${readRuntimeEnv('SUGGEST_GITHUB_TOKEN')}`,
-    'user-agent': 'mediathek-community-suggestions (https://mediathek.community)',
-    'x-github-api-version': '2022-11-28',
-  };
-}
-
 /**
- * Has this entry been submitted before? Searches the repo's issues for the
- * official URL (preferred) or the title. Fails open: when GitHub cannot be
- * reached we let the suggestion through and rely on maintainer triage.
+ * Has this entry already been suggested? Looks at pending suggestions in the
+ * database by normalized URL (preferred) or normalized title. Fails open:
+ * when the database cannot be reached we let the suggestion through and rely
+ * on maintainer review.
  */
-export async function findExistingSuggestion(input: Pick<SuggestInput, 'title' | 'url'>): Promise<SuggestDuplicate | null> {
-  const repo = readRuntimeEnv('SUGGEST_GITHUB_REPO');
-  if (!repo) return null;
-  const needleRaw = input.url || input.title;
-  const needle = needleRaw.trim().replace(/"/g, '');
-  if (needle.length < 4) return null;
+export async function findExistingSuggestion(
+  input: Pick<SuggestInput, 'title' | 'url'> & { lang?: Lang },
+): Promise<SuggestDuplicate | null> {
+  const db = getHitWriteDb();
+  if (!db) return null;
+  const normalizedUrl = input.url ? normalizeUrl(input.url) : '';
+  const normalizedTitle = normalizeText(input.title);
 
   try {
-    const query = `repo:${repo} is:issue in:title,body "${needle}"`;
-    const res = await fetch(`https://api.github.com/search/issues?q=${encodeURIComponent(query)}&per_page=1`, {
-      headers: githubHeaders(),
-    });
-    if (!res.ok) return null;
-    const data = (await res.json()) as { items?: Array<{ html_url?: string }> };
-    const hit = data.items?.[0]?.html_url;
-    return hit ? { kind: 'issue', href: hit } : null;
+    let row: { id?: string } | null = null;
+    if (normalizedUrl) {
+      row = await db
+        .prepare("SELECT id FROM suggestions WHERE status = 'pending' AND url_norm = ? LIMIT 1")
+        .bind(normalizedUrl)
+        .first();
+    }
+    if (!row && normalizedTitle) {
+      row = await db
+        .prepare("SELECT id FROM suggestions WHERE status = 'pending' AND title_norm = ? LIMIT 1")
+        .bind(normalizedTitle)
+        .first();
+    }
+    if (!row?.id) return null;
+    const lang = input.lang ?? 'de';
+    return { kind: 'suggestion', href: `${searchPath(lang)}?q=${encodeURIComponent(input.title)}` };
   } catch {
     return null;
   }
 }
 
-function quoteBlock(value: string): string {
-  const clipped = clip(value.trim(), LIMITS.note);
-  return clipped
-    .split('\n')
-    .map((line) => `> ${line}`)
-    .join('\n');
-}
-
-/**
- * Create the suggestion as a GitHub issue. The token decides the creator:
- * a bot account's token makes the bot the author; a GitHub App's installation
- * token makes it `app-name[bot]`.
- */
-export async function createSuggestionIssue(input: SuggestInput): Promise<string | null> {
-  const body = [
-    '## Vorschlag aus dem Formular',
-    '',
-    `**Titel**`,
-    '',
-    quoteBlock(input.title),
-    '',
-    `**Sender**`,
-    '',
-    quoteBlock(input.channel || '—'),
-    '',
-    `**Offizieller Link**`,
-    '',
-    quoteBlock(input.url || '—'),
-    '',
-    `**Kontakt (freiwillig)**`,
-    '',
-    quoteBlock(input.contact || '—'),
-    '',
-    `**Hinweis**`,
-    '',
-    quoteBlock(input.note || '—'),
-    '',
-    '---',
-    `Eingereicht am ${input.date} über das Formular (Sprache: ${input.lang}).`,
-    'Gespeichert sind ausschließlich die Formularfelder — keine IP-Adresse, kein Nutzerkonto.',
-  ].join('\n');
-
-  const payload = {
-    title: `Vorschlag: ${clip(input.title.replace(/\s+/g, ' '), 100)}`,
-    body,
-    labels: ['intake:pending', 'quelle:formular'],
-  };
-
+/** Store one pending suggestion row. Returns the new row id, or null on failure. */
+export async function createSuggestion(input: SuggestInput): Promise<string | null> {
+  const db: Database | null = getHitWriteDb();
+  if (!db) return null;
+  const id = `sug_${crypto.randomUUID().replace(/-/g, '').slice(0, 16)}`;
+  const now = new Date().toISOString();
   try {
-    const repo = readRuntimeEnv('SUGGEST_GITHUB_REPO');
-    let res = await fetch(`https://api.github.com/repos/${repo}/issues`, {
-      method: 'POST',
-      headers: { ...githubHeaders(), 'content-type': 'application/json' },
-      body: JSON.stringify(payload),
-    });
-    if (res.status === 422) {
-      // Labels may not exist in the repo yet; retry without them.
-      res = await fetch(`https://api.github.com/repos/${repo}/issues`, {
-        method: 'POST',
-        headers: { ...githubHeaders(), 'content-type': 'application/json' },
-        body: JSON.stringify({ ...payload, labels: [] }),
-      });
-    }
-    if (!res.ok) return null;
-    const data = (await res.json()) as { html_url?: string };
-    return data.html_url ?? null;
+    const result = await db
+      .prepare(
+        `INSERT INTO suggestions
+          (id, status, title, title_norm, channel, official_url, url_norm, note, contact, lang, submitted_at, updated_at)
+         VALUES (?, 'pending', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .bind(
+        id,
+        input.title,
+        normalizeText(input.title),
+        input.channel,
+        input.url,
+        input.url ? normalizeUrl(input.url) : '',
+        input.note,
+        input.contact || null,
+        input.lang,
+        now,
+        now,
+      )
+      .run();
+    return result?.rowsAffected === 1 ? id : null;
   } catch {
     return null;
   }

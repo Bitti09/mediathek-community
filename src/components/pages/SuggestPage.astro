@@ -2,6 +2,7 @@
 import type { Lang } from '../../lib/types';
 import { t } from '../../lib/i18n';
 import { readRuntimeEnv } from '../../lib/runtime-env';
+import { isSuggestConfigured } from '../../lib/suggest';
 import { suggestPath } from '../../lib/routes';
 import InfoShell from '../InfoShell.astro';
 
@@ -22,8 +23,8 @@ const state = params.get('ok')
         : '';
 const dupHref = params.get('href') ?? '';
 const dupHrefSafe =
-  dupHref.startsWith('/') || dupHref.startsWith('https://github.com/') ? dupHref : '';
-const configured = Boolean(readRuntimeEnv('SUGGEST_GITHUB_REPO') && readRuntimeEnv('SUGGEST_GITHUB_TOKEN'));
+  dupHref.startsWith('/') ? dupHref : '';
+const configured = isSuggestConfigured();
 const contactEmail = readRuntimeEnv('PUBLIC_CONTACT_EMAIL') || 'kontakt@mediathek.community';
 ---
 
@@ -250,7 +251,7 @@ const contactEmail = readRuntimeEnv('PUBLIC_CONTACT_EMAIL') || 'kontakt@mediathe
         if (submit) submit.disabled = false;
         if (data.duplicate && dupBanner) {
           dupBanner.classList.remove('hidden');
-          if (dupLink && (data.href.startsWith('/') || data.href.startsWith('https://github.com/'))) {
+          if (dupLink && (data.href.startsWith('/'))) {
             dupLink.href = data.href;
             dupLink.classList.remove('hidden');
           }

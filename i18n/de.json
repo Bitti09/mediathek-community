@@ -95,7 +95,7 @@
   "privacyTitle": "Datenschutz",
   "suggestTitle": "Titel vorschlagen",
   "suggestIntro": "Ein Film, eine Serie oder ein Konzert fehlt im Katalog? Schick uns den Titel und – wenn du ihn hast – den offiziellen Link zur Mediathek des Senders. Wir prüfen jede Einreichung von Hand und nehmen nur Titel mit offiziellen Mediathek-Links auf.",
-  "suggestPrivacyNote": "Wir speichern nur, was du unten in die Felder schreibst: kein Konto, kein Cookie, keine IP-Adresse. Dein Vorschlag wird als interne Aufgabe in unserem privaten Repository bei GitHub abgelegt. Deine Kontaktdaten sind freiwillig, dienen nur Rückfragen zu diesem Vorschlag und werden gelöscht, sobald erledigt. Mehr dazu in der Datenschutzerklärung.",
+  "suggestPrivacyNote": "Wir speichern nur, was du unten in die Felder schreibst: kein Konto, kein Cookie, keine IP-Adresse. Dein Vorschlag wird als interner Eintrag in unserer bunny.net-Datenbank gespeichert. Deine Kontaktdaten sind freiwillig, dienen nur Rückfragen zu diesem Vorschlag und werden gelöscht, sobald erledigt. Mehr dazu in der Datenschutzerklärung.",
   "suggestFieldTitle": "Titel",
   "suggestFieldTitleHint": "Name des Films, der Serie oder der Sendung – so, wie er im Katalog stehen soll.",
   "suggestFieldChannel": "Sender",

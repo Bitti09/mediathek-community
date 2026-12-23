@@ -5,7 +5,7 @@
  *
  *   - the site loader (src/lib/catalog-db.ts) rebuilds domain entities from rows;
  *   - the admin Studio DB store (admin/lib/store-db.mjs) writes entities as rows;
- *   - the GitHub intake bot (scripts/github/intake.mjs) writes rows directly.
+ *   - the admin Studio writes rows through the shared writer.
  *
  * Pure module: no imports, no I/O. The domain shapes are the YAML catalog
  * entities (src/lib/types.ts); the SQL side is exactly the schema columns.

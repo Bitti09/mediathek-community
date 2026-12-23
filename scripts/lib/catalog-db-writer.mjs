@@ -1,7 +1,6 @@
 /**
  * Write statements for the normalized catalog schema. Shared by the admin
- * Studio DB store (admin/lib/store-db.mjs) and the GitHub intake bot
- * (scripts/github/intake.mjs).
+ * Studio DB store (admin/lib/store-db.mjs) and its suggestion review flow.
  *
  * Every entity write is ONE batch (transaction):
  *

@@ -3,7 +3,7 @@ import { getCatalog } from '../../lib/catalog';
 import { isLang } from '../../lib/i18n';
 import { suggestPath } from '../../lib/routes';
 import {
-  createSuggestionIssue,
+  createSuggestion,
   findCatalogDuplicate,
   findExistingSuggestion,
   isSuggestConfigured,
@@ -52,8 +52,8 @@ function redirectWith(lang: 'de' | 'en', params: Record<string, string>): Respon
 async function checkDuplicate(input: { title: string; url: string; lang: 'de' | 'en' }): Promise<{ duplicate: boolean; kind: string; href: string }> {
   const catalogHit = findCatalogDuplicate(getCatalog(), input);
   if (catalogHit) return { duplicate: true, kind: catalogHit.kind, href: catalogHit.href };
-  const issueHit = await findExistingSuggestion(input);
-  if (issueHit) return { duplicate: true, kind: issueHit.kind, href: issueHit.href };
+  const suggestionHit = await findExistingSuggestion(input);
+  if (suggestionHit) return { duplicate: true, kind: suggestionHit.kind, href: suggestionHit.href };
   return { duplicate: false, kind: '', href: '' };
 }
 
@@ -130,8 +130,8 @@ export const POST: APIRoute = async ({ request, url, clientAddress }) => {
     return redirectWith(lang, { doppelt: '1', art: existing.kind, href: existing.href });
   }
 
-  const issueUrl = await createSuggestionIssue(input);
-  if (!issueUrl) return redirectWith(lang, { fehler: '1' });
+  const suggestionId = await createSuggestion(input);
+  if (!suggestionId) return redirectWith(lang, { fehler: '1' });
 
   return redirectWith(lang, { ok: '1' });
 };

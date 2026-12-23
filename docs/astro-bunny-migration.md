@@ -110,12 +110,14 @@ references, no big JSON/YAML column; GitHub keeps only the collection/review que
   good catalog; an empty database is served as empty (the database is the truth).
   All downstream view logic is untouched.
 - Done: `catalog/` and the YAML glob are gone; the admin Studio is a DB store
-  (`admin/lib/store.mjs`, CAS-guarded writes via `scripts/lib/catalog-db-writer.mjs`);
-  `scripts/github/intake.mjs` + `update.mjs`/`refresh.mjs`/`cleanup.mjs` write the DB
-  and comment on the issue (no branches, no PRs, no file diffs).
+  (`admin/lib/store.mjs`, CAS-guarded writes via `scripts/lib/catalog-db-writer.mjs`).
+- Suggestion form: pure DB intake (`suggestions` table, `migrations/0008_suggestions.sql`),
+  reviewed manually in the admin Studio (`/suggestions`) — no GitHub issues, no automatic
+  TMDB check. The GitHub intake/update/refresh/cleanup bots and their workflow drafts were
+  removed.
 
-Next steps, in order: promote the workflows/issue forms per `.github/drafts/README.md`,
-then seed the first real broadcaster links through the suggestion form.
+Next steps, in order: apply `migrations/0008_suggestions.sql` via `pnpm db:migrate`,
+then seed the first real broadcaster links through the admin suggestion review.
 
 ## Open items
 

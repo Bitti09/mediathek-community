@@ -2,7 +2,7 @@
 
 An independent, non-commercial, bilingual (German/English) guide to films, series, documentaries, concerts and culture programmes in Europe's public-service Mediathek. The site looks and feels like a cinematic streaming catalog, but **hosts no video**: every “Watch” button leads to the broadcaster's official page. No ads, no accounts, no trackers, no comments, no uploads.
 
-Built with **Astro 7**, **daisyUI 5 / Tailwind CSS 4** and **[astro-adapter-bunny](https://github.com/voorhoede/astro-adapter-bunny)** (bunny.net Edge Scripting). The catalog lives in a bunny.net Database (normalized tables); GitHub only collects and reviews suggestions.
+Built with **Astro 7**, **daisyUI 5 / Tailwind CSS 4** and **[astro-adapter-bunny](https://github.com/voorhoede/astro-adapter-bunny)** (bunny.net Edge Scripting). The catalog lives in a bunny.net Database (normalized tables). Suggestions from the public form are stored in the same database and reviewed in the local admin Studio.
 
 ## Quick start
 
@@ -19,7 +19,7 @@ pnpm dev
 
 Open <http://127.0.0.1:4321>. In local development no CDN edge is in front, so `GEO_FALLBACK_COUNTRY=DE` is used and the header shows a small **Demo** region marker. This lets you test region filtering locally without pretending to be at the CDN edge.
 
-The catalog starts **empty**: content enters through the admin editor (`admin/`), the GitHub suggestion form or `pnpm tmdb:sync` hydration of existing rows. Without a TMDB key, entries show the local demo artwork and short editorial descriptions. To load real posters, backdrops, descriptions and trailer references from TMDB:
+The catalog starts **empty**: content enters through the admin editor (`admin/`), the suggestion form (reviewed in the admin) or `pnpm tmdb:sync` hydration of existing rows. Without a TMDB key, entries show the local demo artwork and short editorial descriptions. To load real posters, backdrops, descriptions and trailer references from TMDB:
 
 ```bash
 pnpm tmdb:sync   # reads TMDB_READ_ACCESS_TOKEN / TMDB_API_KEY from .env
@@ -57,10 +57,8 @@ Copy `.env.example` to `.env`; `.env` is ignored by Git. Every value except the 
 | `PUBLIC_OPERATOR_ADDRESS` | Impressum / privacy | Real delivery address (e.g. `c/o mail forwarding service, Street, Postcode City`). |
 | `PUBLIC_CONTACT_EMAIL` | Impressum / privacy | Contact address; defaults to `kontakt@mediathek.community`. |
 | `PUBLIC_HIDE_DEMO_NOTE` | Footer | `true` hides the example-data note. |
-| `BUNNY_DATABASE_URL` | Site, admin, CLIs, bots | bunny.net Database connection URL — **required for the catalog** (`pnpm validate`, `pnpm tmdb:sync`, the admin and the GitHub bots all read/write it). Without it the site reports "catalog not loaded" and stats stay off. |
+| `BUNNY_DATABASE_URL` | Site, admin, CLIs | bunny.net Database connection URL — **required for the catalog** (`pnpm validate`, `pnpm tmdb:sync`, the admin and the suggestion form all read/write it). Without it the site reports "catalog not loaded" and stats stay off. |
 | `BUNNY_DATABASE_AUTH_TOKEN` | Site, admin, CLIs, bots | bunny.net Database auth token (optional if the URL embeds the credentials). |
-| `SUGGEST_GITHUB_REPO` | Suggestion form (server) | `owner/repo` receiving suggestions as issues. Optional — without it the form shows its inactive state. |
-| `SUGGEST_GITHUB_TOKEN` | Suggestion form (server) | Token of the bot account (or GitHub App installation token) that creates the issues. Never used in the browser. |
 
 The TMDB key is never used in the browser and is not needed at runtime on bunny.net. Site content comes from the catalog database, not from files in the repository.
 
@@ -70,8 +68,8 @@ The TMDB key is never used in the browser and is not needed at runtime on bunny.
 - Region flow: edge country → eligibility filter for links, hero, rows, collections, search and live entries. Unknown/`XX`/`T1`/missing country gets the generic view (all active links with declared regions). Local dev falls back to `GEO_FALLBACK_COUNTRY` (default `DE`) and labels it “Demo”.
 - No stream URLs, manifests, DRM data or broadcaster descriptions/artwork are stored. TMDB supplies descriptions, images and trailer references. The broadcaster supplies official URL, channel, availability window, regions and technical facts.
 - Trailer embeds are click-to-load (`youtube-nocookie.com`), loaded only when a visitor opens the trailer dialog.
-- **Catalog storage:** the source of truth is the bunny.net Database — normalized tables with references (`works`, `episodes`, `links`, `collections`, `live_entries` + child tables, see `migrations/0002_catalog.sql`). `pnpm db:migrate` applies the schema; content enters through the admin editor or the intake bot (never an import file). The middleware re-reads the DB per isolate at most every 60s. GitHub is (and stays) only the intake queue — see `docs/astro-bunny-migration.md`.
-- **Suggestion form** (`/[lang]/schlage-vor/` + `/[lang]/suggest/`): GDPR-minimal form — only the typed fields reach the server and the created GitHub issue (no IP, no account, no cookies). The endpoint `/api/suggest` checks the title/link against the catalog and existing issues **before** submitting (probe API + server-side re-check), then creates the issue as the configured bot account and labels it `intake:pending`. Unconfigured → inactive state with a mailto fallback.
+- **Catalog storage:** the source of truth is the bunny.net Database — normalized tables with references (`works`, `episodes`, `links`, `collections`, `live_entries` + child tables, see `migrations/0002_catalog.sql`). `pnpm db:migrate` applies the schema; content enters through the admin editor (never an import file). The middleware re-reads the DB per isolate at most every 60s.
+- **Suggestion form** (`/[lang]/schlage-vor/` + `/[lang]/suggest/`): GDPR-minimal form — only the typed fields reach the server and the `suggestions` row (no IP, no account, no cookies). The endpoint `/api/suggest` checks the title/link against the catalog and pending suggestions **before** submitting (probe API + server-side re-check), then stores one `suggestions` row (`status = 'pending'`) in the bunny.net Database. Review happens manually in the admin Studio under **Vorschläge** — no automatic TMDB lookup. Unconfigured → inactive state with a mailto fallback.
 - **Cast & crew boxes:** title pages show two boxes — Besetzung/Cast and Stab/Crew — from the work's `credits` snapshot (populated by `pnpm tmdb:sync` / admin sync). Each person opens the search page filtered by that TMDB person id (`/de/suche/?q=Name&person=123`); free-text search also matches credit names. The admin preserves existing credits when saving a work.
 - **Dynamic 404:** the 404 stage reads the URL and switches its background, palette, large shapes and wording by type — film reel + perforation strips for movie/title routes, TV for series, notes for music, compass/globe for documentary, book for culture, signal rings for live, sparkle for collections, magnifier for search and a mixed “lost” scene otherwise.
 - Cards show a single channel-logo countdown badge only when exactly **one** link is eligible for the visitor and ends within 14 days. With **two or more** eligible links, the desktop hover/focus panel expands with a compact `Channel / Time left` table. Touch devices open the detail page instead.
@@ -153,8 +151,8 @@ src/
 
 ## Local admin and GitHub flow drafts
 
-- **Local admin:** `admin/` is a separate repository/package (ignored by this repository via `admin/` in `.gitignore`). It is a local-only editor for the catalog database (works, episodes, links, collections, live entries, page rows), with TMDB search/sync, a **Texte** tab for editing `i18n/de.json` + `i18n/en.json` and Git status/commit/push for those texts. Start it with `cd admin && pnpm install && cp .env.example .env && pnpm dev` → <http://127.0.0.1:4310/>. It is never deployed. See `admin/README.md`.
-- **GitHub flow drafts:** `.github/drafts/` contains non-active drafts for validation, issue intake, update issues/commands, publish and optional refresh/cleanup, plus issue forms. Nothing in `.github/drafts/` runs automatically; see `.github/drafts/README.md` for the promotion checklist, labels, secrets and security rules. The bot scripts exist under `scripts/github/` and write directly into the catalog database (no PRs, no file diffs) — do not promote the workflows before the secrets exist.
+- **Local admin:** `admin/` is a separate repository/package (ignored by this repository via `admin/` in `.gitignore`). It is a local-only editor for the catalog database (works, episodes, links, collections, live entries, page rows, suggestions), with TMDB search/sync, a **Texte** tab for editing `i18n/de.json` + `i18n/en.json` and Git status/commit/push for those texts. Start it with `cd admin && pnpm install && cp .env.example .env && pnpm dev` → <http://127.0.0.1:4310/>. It is never deployed. See `admin/README.md`.
+- **GitHub flow drafts:** `.github/drafts/` now contains only the validation and publish workflow drafts. The former issue-based intake/update/refresh/cleanup bots and their workflows were removed — suggestions live in the database and are reviewed in the admin.
 
 ## Not included in this first slice
 

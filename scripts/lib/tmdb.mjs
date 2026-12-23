@@ -1,6 +1,6 @@
 /**
  * TMDB client shared by the admin Studio (admin/lib/tmdb.mjs re-exports this)
- * and the GitHub intake/update bots (scripts/github/). Pure HTTP: reads
+ * and the scripts that hydrate rows (tmdb-sync, Studio). Pure HTTP: reads
  * TMDB_READ_ACCESS_TOKEN or TMDB_API_KEY from the env object passed in.
  */
 export class TmdbError extends Error {
