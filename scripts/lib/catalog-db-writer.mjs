@@ -46,12 +46,6 @@ export function assertWritten(result, message) {
   }
 }
 
-function insertStatement(db, table, row) {
-  const columns = Object.keys(row);
-  const sql = `INSERT INTO ${table} (${columns.join(', ')}) VALUES (${columns.map(() => '?').join(', ')})`;
-  return db.prepare(sql).bind(...columns.map((c) => row[c]));
-}
-
 function deleteChildren(db, table, column, parentTable, parentId, parentKeyColumn, token) {
   // Only clear the child rows when the guarded parent write actually landed
   // (same token), so a lost race deletes nothing.

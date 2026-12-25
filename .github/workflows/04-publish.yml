@@ -129,9 +129,9 @@ jobs:
             BUNNY_DATABASE_URL=${{ secrets.BUNNY_DATABASE_URL }}
             BUNNY_DATABASE_AUTH_TOKEN=${{ secrets.BUNNY_DATABASE_AUTH_TOKEN }}
             BUNNY_DATABASE_WRITE_AUTH_TOKEN=${{ secrets.BUNNY_DATABASE_WRITE_AUTH_TOKEN }}
+            PUBLIC_OPERATOR_NAME=${{ secrets.PUBLIC_OPERATOR_NAME }}
+            PUBLIC_OPERATOR_ADDRESS=${{ secrets.PUBLIC_OPERATOR_ADDRESS }}
           variables: |
-            PUBLIC_OPERATOR_NAME=${{ vars.PUBLIC_OPERATOR_NAME }}
-            PUBLIC_OPERATOR_ADDRESS=${{ vars.PUBLIC_OPERATOR_ADDRESS }}
             PUBLIC_CONTACT_EMAIL=${{ vars.PUBLIC_CONTACT_EMAIL }}
 
       # Every deploy makes a new release (storage zone + Edge Script + pull
