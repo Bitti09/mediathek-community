@@ -499,7 +499,7 @@ if (portal && previewLabelsEl) {
 
     const imageHtml = data.image
       ? `<img src="${escapeHtml(data.image)}" alt="" class="h-full w-full object-cover object-center" />`
-      : `<div class="media-card-art flex h-full w-full items-center justify-center"><span class="text-xs font-semibold uppercase tracking-widest text-white/35">${escapeHtml(data.title)}</span></div>`;
+      : `<div class="media-card-art flex h-full w-full items-center justify-center"><span class="text-xs font-semibold uppercase tracking-widest text-white/55">${escapeHtml(data.title)}</span></div>`;
 
     const primaryBtn = data.watchPayload
       ? `<button type="button" data-portal-watch-modal
