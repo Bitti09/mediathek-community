@@ -14,5 +14,5 @@ The catalog lives in the **bunny.net Database**. Suggestions from the public for
 ## Promotion
 
 1. Copy `workflows/*.yml` to `.github/workflows/`.
-2. Add repository/environment secrets `BUNNYNET_API_KEY`, `BUNNY_DATABASE_URL`, `BUNNY_DATABASE_AUTH_TOKEN`, `BUNNY_DATABASE_WRITE_AUTH_TOKEN` and variables `PUBLIC_OPERATOR_NAME`, `PUBLIC_OPERATOR_ADDRESS`, `PUBLIC_CONTACT_EMAIL`, `PUBLIC_IMAGE_CDN_BASE` as needed for deployment.
+2. Add repository/environment secrets `BUNNYNET_API_KEY`, `BUNNY_DATABASE_URL`, `BUNNY_DATABASE_AUTH_TOKEN`, `BUNNY_DATABASE_WRITE_AUTH_TOKEN` and variables `PUBLIC_OPERATOR_NAME`, `PUBLIC_OPERATOR_ADDRESS`, `PUBLIC_CONTACT_EMAIL` as needed for deployment.
 3. Set `BUNNYNET_DEPLOY_ENABLED=true` only after verifying the account.

@@ -121,7 +121,6 @@ jobs:
             PUBLIC_OPERATOR_NAME=${{ vars.PUBLIC_OPERATOR_NAME }}
             PUBLIC_OPERATOR_ADDRESS=${{ vars.PUBLIC_OPERATOR_ADDRESS }}
             PUBLIC_CONTACT_EMAIL=${{ vars.PUBLIC_CONTACT_EMAIL }}
-            PUBLIC_IMAGE_CDN_BASE=${{ vars.PUBLIC_IMAGE_CDN_BASE }}
 
       - name: Deployment skipped notice
         if: ${{ vars.BUNNYNET_DEPLOY_ENABLED != 'true' }}

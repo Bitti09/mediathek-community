@@ -1,8 +1,11 @@
-import { readRuntimeEnv } from './runtime-env';
+/**
+ * Image origin: a bunny.net Pull Zone proxying https://image.tmdb.org.
+ * Fixed on purpose — no environment variable.
+ */
+export const IMAGE_CDN_ORIGIN = 'https://img.mediathek.community';
 
 export function getImageCdnOrigin(): string {
-  const configured = readRuntimeEnv('PUBLIC_IMAGE_CDN_BASE');
-  return (configured || 'https://image.tmdb.org').replace(/\/+$/, '');
+  return IMAGE_CDN_ORIGIN;
 }
 
 export interface ImageSource {
@@ -17,8 +20,8 @@ type ImageVariant = 'backdrop' | 'poster' | 'still' | 'profile';
 /**
  * Image paths in the catalog are either:
  *  - local paths like `/demo/art/…` (our own demo artwork), or
- *  - TMDB paths like `/abc.jpg`, loaded via `PUBLIC_IMAGE_CDN_BASE` (e.g. Bunny
- *    Pull Zone `https://mediathek-img.b-cdn.net`) or TMDB directly.
+ *  - TMDB paths like `/abc.jpg`, loaded via the image CDN
+ *    (`https://img.mediathek.community`, a bunny.net Pull Zone proxying TMDB).
  * Full URLs are passed through unchanged.
  */
 export function imageSource(
