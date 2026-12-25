@@ -213,7 +213,7 @@ const hasPeople = cast.length > 0 || crew.length > 0;
 
                 {showOriginalTitle && (
                   <p class="mt-2 text-[0.92rem] font-medium text-white/70">
-                    <span class="text-white/45">{t(lang, 'originalTitle')}:</span> {originalTitle}
+                    <span class="text-white/60">{t(lang, 'originalTitle')}:</span> {originalTitle}
                   </p>
                 )}
 
@@ -360,7 +360,7 @@ const hasPeople = cast.length > 0 || crew.length > 0;
                 </p>
                 {episodes.length > 0 && cast.length > 0 && (
                   <p class="mt-3 text-[0.82rem] text-white/55">
-                    <span class="text-white/40">{castHeadingLabel}: </span>
+                    <span class="text-white/55">{castHeadingLabel}: </span>
                     <a href="#credits-section" class="text-primary hover:underline">
                       {cast.slice(0, 3).map((person) => person.name).join(', ')}
                       {cast.length > 3 ? '…' : ''}
@@ -510,7 +510,7 @@ const hasPeople = cast.length > 0 || crew.length > 0;
                       class="scroll-mt-24 py-5 first:pt-4"
                     >
                       <div class="grid items-start gap-4 sm:grid-cols-[2.2rem_12.5rem_minmax(0,1fr)] sm:gap-5">
-                        <div class="hidden pt-2 text-center font-display text-2xl font-bold tabular-nums text-white/40 sm:block">
+                        <div class="hidden pt-2 text-center font-display text-2xl font-bold tabular-nums text-white/55 sm:block">
                           {episode.episode}
                         </div>
 
@@ -543,7 +543,7 @@ const hasPeople = cast.length > 0 || crew.length > 0;
                               {localized(episode.title, lang, episode.id)}
                             </h3>
                             {episode.airDate && (
-                              <span class="text-[0.72rem] font-medium text-white/45">
+                              <span class="text-[0.72rem] font-medium text-white/60">
                                 {formatAddedDate(episode.airDate, lang)}
                               </span>
                             )}

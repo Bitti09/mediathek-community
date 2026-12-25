@@ -212,7 +212,7 @@ if (watchDialog && watchLabelsEl) {
                     ${escapeHtml(link.timeLeft)}
                   </span>
                 </div>
-                <p class="mt-1 text-[0.72rem] text-white/45">${escapeHtml(dateLine)}</p>
+                <p class="mt-1 text-[0.72rem] text-white/60">${escapeHtml(dateLine)}</p>
                 ${techBits ? `<div class="mt-2 flex flex-wrap items-center gap-1.5 text-[0.7rem]">${techBits}</div>` : ''}
               </div>
               <a
@@ -267,7 +267,7 @@ if (watchDialog && watchLabelsEl) {
                       ${escapeHtml(link.timeLeft)}
                     </span>
                   </div>
-                  ${tech ? `<p class="mt-0.5 truncate text-[0.68rem] text-white/45">${escapeHtml(tech)}</p>` : ''}
+                  ${tech ? `<p class="mt-0.5 truncate text-[0.68rem] text-white/60">${escapeHtml(tech)}</p>` : ''}
                 </div>
                 <a
                   href="${escapeHtml(link.url)}"
@@ -293,7 +293,7 @@ if (watchDialog && watchLabelsEl) {
                 <span class="shrink-0 rounded bg-white/10 px-1.5 py-0.5 font-mono text-[0.64rem] font-bold text-white/85">${escapeHtml(ep.code)}</span>
                 <span class="truncate font-display text-[0.92rem] font-bold text-white">${escapeHtml(ep.title)}</span>
               </div>
-              ${ep.airDate ? `<span class="shrink-0 text-[0.68rem] text-white/45">${escapeHtml(ep.airDate)}</span>` : ''}
+              ${ep.airDate ? `<span class="shrink-0 text-[0.68rem] text-white/60">${escapeHtml(ep.airDate)}</span>` : ''}
             </div>
             <div class="divide-y divide-white/[0.06]">${rows}</div>
           </div>`;
@@ -545,7 +545,7 @@ if (portal && previewLabelsEl) {
     if (data.seriesCoverage && data.seriesCoverage.length > 0) {
       const rows = data.seriesCoverage
         .map((row) => {
-          const timeColor = !row.endsAt ? 'text-white/40' : row.urgent ? 'text-warning font-bold' : 'text-white/75';
+          const timeColor = !row.endsAt ? 'text-white/55' : row.urgent ? 'text-warning font-bold' : 'text-white/75';
           const timeAttr = row.endsAt ? ` data-ends-at="${escapeHtml(row.endsAt)}"` : '';
           const epCountText = row.episodeCount === 1
             ? labels.episodeShortCount.replace('{count}', '1')
@@ -568,7 +568,7 @@ if (portal && previewLabelsEl) {
           <table class="w-full table-fixed border-collapse text-[0.69rem] leading-tight">
             <colgroup><col class="w-[38%]" /><col class="w-[28%]" /><col class="w-[34%]" /></colgroup>
             <thead>
-              <tr class="text-[0.55rem] uppercase tracking-[0.12em] text-white/45">
+              <tr class="text-[0.55rem] uppercase tracking-[0.12em] text-white/60">
                 <th class="px-2.5 pb-1 pt-1.5 text-left font-bold">${escapeHtml(labels.tableChannel)} ${extraBadge}</th>
                 <th class="px-2 pb-1 pt-1.5 text-left font-bold">${escapeHtml(labels.tableEpisodes)}</th>
                 <th class="px-2.5 pb-1 pt-1.5 text-right font-bold">${escapeHtml(labels.tableTime)}</th>
@@ -580,10 +580,10 @@ if (portal && previewLabelsEl) {
     } else if (data.tableLinks && data.tableLinks.length >= 2) {
       const rows = data.tableLinks
         .map((row) => {
-          const timeColor = !row.endsAt ? 'text-white/40' : row.urgent ? 'text-warning font-bold' : 'text-white/75';
+          const timeColor = !row.endsAt ? 'text-white/55' : row.urgent ? 'text-warning font-bold' : 'text-white/75';
           const timeAttr = row.endsAt ? ` data-ends-at="${escapeHtml(row.endsAt)}"` : '';
           const epTag = row.episodeLabel
-            ? `<span class="ml-1.5 font-mono text-[0.6rem] text-white/45">${escapeHtml(row.episodeLabel)}</span>`
+            ? `<span class="ml-1.5 font-mono text-[0.6rem] text-white/60">${escapeHtml(row.episodeLabel)}</span>`
             : '';
           return `
             <tr class="border-t border-white/[0.07]">
@@ -602,7 +602,7 @@ if (portal && previewLabelsEl) {
           <table class="w-full table-fixed border-collapse text-[0.7rem] leading-tight">
             <colgroup><col class="w-[58%]" /><col class="w-[42%]" /></colgroup>
             <thead>
-              <tr class="text-[0.56rem] uppercase tracking-[0.12em] text-white/45">
+              <tr class="text-[0.56rem] uppercase tracking-[0.12em] text-white/60">
                 <th class="px-2.5 pb-1 pt-1.5 text-left font-bold">${escapeHtml(labels.tableChannel)} ${extraBadge}</th>
                 <th class="px-2.5 pb-1 pt-1.5 text-right font-bold">${escapeHtml(labels.tableTime)}</th>
               </tr>

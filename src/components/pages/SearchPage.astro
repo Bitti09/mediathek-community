@@ -64,7 +64,7 @@ const labels = {
 
       <form id="search-form" class="relative mt-5 max-w-2xl" role="search" action={searchPath(lang)} method="get">
         <label for="search-input" class="sr-only">{t(lang, 'searchTitle')}</label>
-        <span class="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-white/45">
+        <span class="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-white/60">
           <Icon name="search" class="h-5 w-5" />
         </span>
         <input
@@ -73,7 +73,7 @@ const labels = {
           type="search"
           autocomplete="off"
           spellcheck="false"
-          class="h-12 w-full rounded-full border border-white/15 bg-white/[0.06] pl-12 pr-5 text-[0.95rem] text-white placeholder:text-white/40 backdrop-blur-xl transition-colors focus:border-primary focus:bg-white/[0.09] focus:outline-none sm:h-13"
+          class="h-12 w-full rounded-full border border-white/15 bg-white/[0.06] pl-12 pr-5 text-[0.95rem] text-white placeholder:text-white/55 backdrop-blur-xl transition-colors focus:border-primary focus:bg-white/[0.09] focus:outline-none sm:h-13"
           placeholder={t(lang, 'searchPlaceholder')}
           aria-describedby="search-status"
         />
@@ -123,7 +123,7 @@ const labels = {
 
       {availableGenres.length > 0 && (
         <div id="genre-filters" class="mt-2.5 flex flex-wrap items-center gap-1.5" aria-label={lang === 'de' ? 'Genres filtern' : 'Filter by genre'}>
-          <span class="mr-1 text-[0.68rem] font-bold uppercase tracking-[0.12em] text-white/45">Genres</span>
+          <span class="mr-1 text-[0.68rem] font-bold uppercase tracking-[0.12em] text-white/60">Genres</span>
           {availableGenres.map((genre) => (
             <button
               type="button"
@@ -366,7 +366,7 @@ const labels = {
                 <h2 class="line-clamp-1 font-display text-[0.9rem] font-semibold leading-snug tracking-[-0.01em] text-white/95 group-hover:text-white">${escapeHtml(item.title)}</h2>
                 <div class="mt-1 flex items-center gap-1.5 text-[0.72rem] text-white/55">
                   ${channelLabel ? `<span class="h-1.5 w-1.5 shrink-0 rounded-full bg-primary" aria-hidden="true"></span><span class="truncate">${escapeHtml(channelLabel)}</span>` : ''}
-                  ${item.year ? `<span class="ml-auto shrink-0 tabular-nums text-white/45">${item.year}</span>` : ''}
+                  ${item.year ? `<span class="ml-auto shrink-0 tabular-nums text-white/60">${item.year}</span>` : ''}
                 </div>
               </div>
             </a>`;
