@@ -24,6 +24,9 @@ concurrency:
 jobs:
   cleanup:
     runs-on: ubuntu-latest
+    environment:
+      name: production
+      deployment: false
     steps:
       - uses: voorhoede/astro-adapter-bunny/actions/clean-up-orphans@v0.5.0
         with:
