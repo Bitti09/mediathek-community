@@ -1134,7 +1134,7 @@ document.querySelectorAll<HTMLElement>('[data-obf]').forEach((el) => {
       a.textContent = text;
       el.appendChild(a);
     } else if (kind === 'multiline') {
-      const lines = text.split(/\r?\n/);
+      const lines = text.replace(/\\r?\\n/g, '\n').split(/\r?\n/);
       lines.forEach((line, idx) => {
         if (idx > 0) el.appendChild(document.createElement('br'));
         el.appendChild(document.createTextNode(line));

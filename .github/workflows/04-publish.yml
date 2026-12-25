@@ -119,6 +119,19 @@ jobs:
       # repository/environment secret BUNNYNET_API_KEY (scoped API key with
       # CDN Pull Zones / Storage Zones / Edge Scripts read+write) and the
       # BUNNYNET_DEPLOY_ENABLED=true variable after verifying the account.
+      - name: Encode multiline operator address
+        id: operator_env
+        if: ${{ vars.BUNNYNET_DEPLOY_ENABLED == 'true' }}
+        env:
+          RAW_ADDRESS: ${{ secrets.PUBLIC_OPERATOR_ADDRESS }}
+        run: |
+          node -e "
+            const fs = require('node:fs');
+            const escaped = (process.env.RAW_ADDRESS || '').replace(/\r?\n/g, '\\\\n');
+            if (escaped) console.log('::add-mask::' + escaped);
+            fs.appendFileSync(process.env.GITHUB_OUTPUT, 'address=' + escaped + '\n');
+          "
+
       - name: Deploy to bunny.net
         id: deploy
         if: ${{ vars.BUNNYNET_DEPLOY_ENABLED == 'true' }}
@@ -130,7 +143,7 @@ jobs:
             BUNNY_DATABASE_AUTH_TOKEN=${{ secrets.BUNNY_DATABASE_AUTH_TOKEN }}
             BUNNY_DATABASE_WRITE_AUTH_TOKEN=${{ secrets.BUNNY_DATABASE_WRITE_AUTH_TOKEN }}
             PUBLIC_OPERATOR_NAME=${{ secrets.PUBLIC_OPERATOR_NAME }}
-            PUBLIC_OPERATOR_ADDRESS=${{ secrets.PUBLIC_OPERATOR_ADDRESS }}
+            PUBLIC_OPERATOR_ADDRESS=${{ steps.operator_env.outputs.address }}
           variables: |
             PUBLIC_CONTACT_EMAIL=${{ vars.PUBLIC_CONTACT_EMAIL }}
 

@@ -35,7 +35,7 @@ function toEntities(text: string): string {
 }
 
 function buildNoscriptHtml(text: string): string {
-  const lines = kind === 'multiline' ? text.split(/\r?\n/) : [text];
+  const lines = kind === 'multiline' ? text.replace(/\\r?\\n/g, '\n').split(/\r?\n/) : [text];
   return lines
     .map((line, lineIdx) => {
       const chars = Array.from(line);
