@@ -20,7 +20,7 @@ on:
 
 permissions:
   contents: read
-  deployments: read
+  deployments: write
 
 concurrency:
   group: publish-production
@@ -29,7 +29,11 @@ concurrency:
 jobs:
   publish:
     runs-on: ubuntu-latest
-    environment: production
+    # The environment's secrets, without a deployment of GitHub's own: the
+    # actions record the release in GitHub's Deployments.
+    environment:
+      name: production
+      deployment: false
     steps:
       - name: Checkout
         uses: actions/checkout@v5
@@ -109,6 +113,7 @@ jobs:
       # CDN Pull Zones / Storage Zones / Edge Scripts read+write) and the
       # BUNNYNET_DEPLOY_ENABLED=true variable after verifying the account.
       - name: Deploy to bunny.net
+        id: deploy
         if: ${{ vars.BUNNYNET_DEPLOY_ENABLED == 'true' }}
         uses: voorhoede/astro-adapter-bunny/actions/deploy@v0.5.0
         with:
@@ -121,6 +126,25 @@ jobs:
             PUBLIC_OPERATOR_NAME=${{ vars.PUBLIC_OPERATOR_NAME }}
             PUBLIC_OPERATOR_ADDRESS=${{ vars.PUBLIC_OPERATOR_ADDRESS }}
             PUBLIC_CONTACT_EMAIL=${{ vars.PUBLIC_CONTACT_EMAIL }}
+
+      # Every deploy makes a new release (storage zone + Edge Script + pull
+      # zone). Record it, then drop all but the newest two releases and their
+      # pull zones so builds do not pile up.
+      - name: Record deployment
+        if: ${{ vars.BUNNYNET_DEPLOY_ENABLED == 'true' }}
+        uses: voorhoede/astro-adapter-bunny/actions/create-deployment@v0.5.0
+        with:
+          release: ${{ steps.deploy.outputs.release }}
+          environment: production
+          url: ${{ steps.deploy.outputs.branch_url }}
+
+      - name: Clean up old releases
+        if: ${{ vars.BUNNYNET_DEPLOY_ENABLED == 'true' }}
+        uses: voorhoede/astro-adapter-bunny/actions/clean-up@v0.5.0
+        with:
+          bunny_api_key: ${{ secrets.BUNNYNET_API_KEY }}
+          environment: production
+          releases_to_keep: 2
 
       - name: Deployment skipped notice
         if: ${{ vars.BUNNYNET_DEPLOY_ENABLED != 'true' }}
