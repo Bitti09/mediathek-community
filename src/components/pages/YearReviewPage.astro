@@ -145,25 +145,25 @@ const isDevPreview = import.meta.env.DEV && now.getUTCMonth() !== 11;
             {/* Headline KPI Cards */}
             <section class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
               <div class="glass-panel rounded-lg p-5">
-                <p class="eyebrow text-white/50">{t(lang, 'yearReviewViews')}</p>
+                <p class="eyebrow text-white/65">{t(lang, 'yearReviewViews')}</p>
                 <p class="mt-2 font-display text-3xl font-extrabold tabular-nums text-white sm:text-4xl">
                   {fmt(stats.totalViews)}
                 </p>
               </div>
               <div class="glass-panel rounded-lg p-5">
-                <p class="eyebrow text-white/50">{t(lang, 'yearReviewWatches')}</p>
+                <p class="eyebrow text-white/65">{t(lang, 'yearReviewWatches')}</p>
                 <p class="mt-2 font-display text-3xl font-extrabold tabular-nums text-primary sm:text-4xl">
                   {fmt(stats.totalWatches)}
                 </p>
               </div>
               <div class="glass-panel rounded-lg p-5">
-                <p class="eyebrow text-white/50">{t(lang, 'yearReviewTitles')}</p>
+                <p class="eyebrow text-white/65">{t(lang, 'yearReviewTitles')}</p>
                 <p class="mt-2 font-display text-3xl font-extrabold tabular-nums text-white sm:text-4xl">
                   {fmt(stats.distinctWorksViewed)}
                 </p>
               </div>
               <div class="glass-panel rounded-lg p-5">
-                <p class="eyebrow text-white/50">{t(lang, 'yearReviewTopChannel')}</p>
+                <p class="eyebrow text-white/65">{t(lang, 'yearReviewTopChannel')}</p>
                 <p class="mt-2 truncate font-display text-2xl font-extrabold text-white sm:text-3xl">
                   {stats.topChannels[0]?.channel ?? '—'}
                 </p>
@@ -206,7 +206,7 @@ const isDevPreview = import.meta.env.DEV && now.getUTCMonth() !== 11;
                           )}
                         </div>
                       </div>
-                      <span class="text-[0.65rem] font-semibold text-white/50">{monthNames[bucket.month - 1]}</span>
+                      <span class="text-[0.65rem] font-semibold text-white/65">{monthNames[bucket.month - 1]}</span>
                     </div>
                   );
                 })}
@@ -320,7 +320,7 @@ const isDevPreview = import.meta.env.DEV && now.getUTCMonth() !== 11;
                           const pct = totalDevices > 0 ? Math.round((row.count / totalDevices) * 100) : 0;
                           return (
                             <div class="rounded-md border border-white/[0.08] bg-[#121212] p-3 text-center">
-                              <p class="text-[0.7rem] font-semibold uppercase tracking-wider text-white/50">
+                              <p class="text-[0.7rem] font-semibold uppercase tracking-wider text-white/65">
                                 {deviceLabels[row.device]?.[lang] ?? row.device}
                               </p>
                               <p class="mt-1 font-display text-2xl font-extrabold tabular-nums text-white">{pct}%</p>

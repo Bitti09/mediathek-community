@@ -194,7 +194,7 @@ if (watchDialog && watchLabelsEl) {
         const techBits = [
           link.quality ? `<span class="rounded bg-white/[0.06] px-1.5 py-0.5 font-semibold text-white/80">${escapeHtml(link.quality)}</span>` : '',
           link.audio.length > 0 ? `<span class="text-white/60">${escapeHtml(link.audio.join(' · '))}</span>` : '',
-          link.subtitles ? `<span class="text-white/50">${escapeHtml(wLabels.subtitles)}: ${escapeHtml(link.subtitles)}</span>` : '',
+          link.subtitles ? `<span class="text-white/65">${escapeHtml(wLabels.subtitles)}: ${escapeHtml(link.subtitles)}</span>` : '',
         ].filter(Boolean).join('<span class="text-white/25">·</span>');
 
         const dateLine = link.exactEnd
