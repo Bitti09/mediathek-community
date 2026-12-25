@@ -509,7 +509,15 @@ if (portal && previewLabelsEl) {
             <svg viewBox="0 0 24 24" class="h-3.5 w-3.5 opacity-65" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5.5 9.5 6.5 6.5 6.5-6.5"/></svg>
           </button>`
       : data.primaryUrl
-        ? `<a href="${escapeHtml(data.primaryUrl)}" target="_blank" rel="noopener noreferrer"
+        ? document.getElementById('demo-link-dialog')
+          ? `<button type="button" data-demo-watch
+                data-stat-channel="${escapeHtml(data.primaryChannel ?? '')}"
+                class="btn-nf-play inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-[0.76rem] font-bold">
+                <svg viewBox="0 0 24 24" class="h-3.5 w-3.5" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5L8 5.5Z"/></svg>
+                <span>${escapeHtml(labels.watchShort)}</span>
+                <svg viewBox="0 0 24 24" class="h-3 w-3 opacity-60" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6"/><path d="M20 4 11 13"/><path d="M18 13v5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h5"/></svg>
+              </button>`
+          : `<a href="${escapeHtml(data.primaryUrl)}" target="_blank" rel="noopener noreferrer"
               data-stat-watch-type="work"
               data-stat-watch-id="${escapeHtml(data.workId)}"
               data-stat-channel="${escapeHtml(data.primaryChannel ?? '')}"
@@ -884,14 +892,14 @@ if (demoLinkDialog) {
     'click',
     (event) => {
       const target = event.target as HTMLElement | null;
-      const anchor = target?.closest<HTMLAnchorElement>(
-        'a[data-stat-watch-id], a[data-stat-watch-type], [data-watch-body] a[target="_blank"]',
+      const trigger = target?.closest<HTMLElement>(
+        '[data-demo-watch], a[data-stat-watch-id], a[data-stat-watch-type], [data-watch-body] a[target="_blank"]',
       );
-      if (!anchor) return;
+      if (!trigger) return;
       event.preventDefault();
       event.stopPropagation();
       if (demoLinkChannelEl) {
-        demoLinkChannelEl.textContent = anchor.dataset.statChannel || anchor.textContent?.trim() || '—';
+        demoLinkChannelEl.textContent = trigger.dataset.statChannel || trigger.textContent?.trim() || '—';
       }
       if (!demoLinkDialog.open) demoLinkDialog.showModal();
     },

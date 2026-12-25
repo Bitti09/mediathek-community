@@ -1,6 +1,7 @@
 ---
 import type { Lang } from '../lib/types';
 import type { LinkView } from '../lib/catalog';
+import { isDemoMode } from '../lib/catalog';
 import { channelLogo } from '../lib/channels';
 import { t, watchButtonLabel } from '../lib/i18n';
 import Icon from './Icon.astro';
@@ -17,6 +18,7 @@ interface Props {
 const { link, lang, size = 'md', caption = false, workId, class: className = '' } = Astro.props;
 const model = link.link;
 const logo = channelLogo(model.broadcaster);
+const demoMode = isDemoMode();
 const sizeClass = {
   sm: 'h-9 px-3.5 text-[0.78rem]',
   md: 'h-10 px-4 text-[0.84rem] sm:h-11 sm:px-5',
@@ -25,23 +27,40 @@ const sizeClass = {
 ---
 
 <div class:list={['flex flex-col gap-2', className]}>
-  <a
-    href={model.officialUrl}
-    target="_blank"
-    rel="noopener noreferrer"
-    data-stat-watch-type={workId ? 'work' : undefined}
-    data-stat-watch-id={workId}
-    data-stat-channel={workId ? model.channel : undefined}
-    class:list={[
-      'btn-nf-play inline-flex w-full items-center justify-center gap-2 rounded-md font-bold',
-      sizeClass,
-    ]}
-  >
-    <Icon name="play" class="h-3.5 w-3.5 shrink-0" />
-    {logo && <img src={logo} alt="" class="h-4 w-auto max-w-[4.5rem] object-contain" loading="lazy" decoding="async" />}
-    <span>{watchButtonLabel(lang, model.channel)}</span>
-    <Icon name="external" class="h-3.5 w-3.5 opacity-65" />
-  </a>
+  {demoMode ? (
+    <button
+      type="button"
+      data-demo-watch
+      data-stat-channel={model.channel}
+      class:list={[
+        'btn-nf-play inline-flex w-full items-center justify-center gap-2 rounded-md font-bold',
+        sizeClass,
+      ]}
+    >
+      <Icon name="play" class="h-3.5 w-3.5 shrink-0" />
+      {logo && <img src={logo} alt="" class="h-4 w-auto max-w-[4.5rem] object-contain" loading="lazy" decoding="async" />}
+      <span>{watchButtonLabel(lang, model.channel)}</span>
+      <Icon name="external" class="h-3.5 w-3.5 opacity-65" />
+    </button>
+  ) : (
+    <a
+      href={model.officialUrl}
+      target="_blank"
+      rel="noopener noreferrer"
+      data-stat-watch-type={workId ? 'work' : undefined}
+      data-stat-watch-id={workId}
+      data-stat-channel={model.channel}
+      class:list={[
+        'btn-nf-play inline-flex w-full items-center justify-center gap-2 rounded-md font-bold',
+        sizeClass,
+      ]}
+    >
+      <Icon name="play" class="h-3.5 w-3.5 shrink-0" />
+      {logo && <img src={logo} alt="" class="h-4 w-auto max-w-[4.5rem] object-contain" loading="lazy" decoding="async" />}
+      <span>{watchButtonLabel(lang, model.channel)}</span>
+      <Icon name="external" class="h-3.5 w-3.5 opacity-65" />
+    </a>
+  )}
   {
     caption && (
       <p class="max-w-[24rem] text-[0.68rem] leading-relaxed text-white/60">

@@ -14,6 +14,7 @@ import {
   getSeriesEpisodes,
   getWorkBySlug,
   getWorkCard,
+  isDemoMode,
   themeLabel,
   type RowView,
 } from '../../lib/catalog';
@@ -36,6 +37,7 @@ const { lang, slug } = Astro.props;
 const viewer = viewerFromRequest(lang, Astro.request);
 const gated = isOutOfScope(viewer.country);
 const catalog = gated ? null : getCatalog();
+const demoMode = catalog ? isDemoMode(catalog) : false;
 const work = catalog ? getWorkBySlug(catalog, slug) : undefined;
 
 if (!work && !gated) {
@@ -300,28 +302,50 @@ const hasPeople = cast.length > 0 || crew.length > 0;
                       <Icon name="chevron-down" class="h-4 w-4 opacity-70" />
                     </a>
                   ) : primaryLink ? (
-                    <a
-                      href={primaryLink.link.officialUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      data-stat-watch-type="work"
-                      data-stat-watch-id={work.id}
-                      data-stat-channel={primaryLink.link.channel}
-                      title={t(lang, 'watchButtonCaption', {
-                        channel: primaryLink.link.channel,
-                        broadcaster: primaryLink.link.broadcaster.toUpperCase(),
-                      })}
-                      class="btn-nf-play inline-flex h-11 items-center gap-2 px-6 text-[0.9rem] font-bold shadow-lg sm:h-12"
-                    >
-                      <Icon name="play" class="h-4 w-4" />
-                      {watchButtonLabel(lang, primaryLink.link.channel)}
-                      {primaryLink.episodeLabel && (
-                        <span class="rounded-full bg-black/15 px-1.5 py-0.5 font-mono text-[0.68rem] font-bold">
-                          {primaryLink.episodeLabel}
-                        </span>
-                      )}
-                      <Icon name="external" class="h-3.5 w-3.5 opacity-75" />
-                    </a>
+                    demoMode ? (
+                      <button
+                        type="button"
+                        data-demo-watch
+                        data-stat-channel={primaryLink.link.channel}
+                        title={t(lang, 'watchButtonCaption', {
+                          channel: primaryLink.link.channel,
+                          broadcaster: primaryLink.link.broadcaster.toUpperCase(),
+                        })}
+                        class="btn-nf-play inline-flex h-11 items-center gap-2 px-6 text-[0.9rem] font-bold shadow-lg sm:h-12"
+                      >
+                        <Icon name="play" class="h-4 w-4" />
+                        {watchButtonLabel(lang, primaryLink.link.channel)}
+                        {primaryLink.episodeLabel && (
+                          <span class="rounded-full bg-black/15 px-1.5 py-0.5 font-mono text-[0.68rem] font-bold">
+                            {primaryLink.episodeLabel}
+                          </span>
+                        )}
+                        <Icon name="external" class="h-3.5 w-3.5 opacity-75" />
+                      </button>
+                    ) : (
+                      <a
+                        href={primaryLink.link.officialUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        data-stat-watch-type="work"
+                        data-stat-watch-id={work.id}
+                        data-stat-channel={primaryLink.link.channel}
+                        title={t(lang, 'watchButtonCaption', {
+                          channel: primaryLink.link.channel,
+                          broadcaster: primaryLink.link.broadcaster.toUpperCase(),
+                        })}
+                        class="btn-nf-play inline-flex h-11 items-center gap-2 px-6 text-[0.9rem] font-bold shadow-lg sm:h-12"
+                      >
+                        <Icon name="play" class="h-4 w-4" />
+                        {watchButtonLabel(lang, primaryLink.link.channel)}
+                        {primaryLink.episodeLabel && (
+                          <span class="rounded-full bg-black/15 px-1.5 py-0.5 font-mono text-[0.68rem] font-bold">
+                            {primaryLink.episodeLabel}
+                          </span>
+                        )}
+                        <Icon name="external" class="h-3.5 w-3.5 opacity-75" />
+                      </a>
+                    )
                   ) : null}
                   {work.kind === 'series' && episodes.length > 0 && (
                     <a

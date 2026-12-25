@@ -1,7 +1,7 @@
 ---
 import type { Lang } from '../lib/types';
 import type { CardView } from '../lib/catalog';
-import { themeLabel } from '../lib/catalog';
+import { isDemoMode, themeLabel } from '../lib/catalog';
 import { t, watchButtonLabel } from '../lib/i18n';
 import { buildWatchPayload } from '../lib/watch-modal';
 import Icon from './Icon.astro';
@@ -12,6 +12,7 @@ interface Props {
 }
 
 const { slides, lang } = Astro.props;
+const demoMode = isDemoMode();
 const multiple = slides.length > 1;
 const pad = (value: number) => String(value).padStart(2, '0');
 ---
@@ -160,23 +161,40 @@ const pad = (value: number) => String(value).padStart(2, '0');
                           <Icon name="chevron-down" class="h-4 w-4 opacity-70" />
                         </a>
                       ) : primary ? (
-                        <a
-                          href={primary.link.officialUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          data-stat-watch-type="work"
-                          data-stat-watch-id={card.workId}
-                          data-stat-channel={primary.link.channel}
-                          title={t(lang, 'watchButtonCaption', {
-                            channel: primary.link.channel,
-                            broadcaster: primary.link.broadcaster.toUpperCase(),
-                          })}
-                          class="btn-nf-play inline-flex h-11 items-center gap-2 px-6 text-[0.9rem] font-bold shadow-lg sm:h-12 sm:text-[0.95rem]"
-                        >
-                          <Icon name="play" class="h-4 w-4" />
-                          {watchButtonLabel(lang, primary.link.channel)}
-                          <Icon name="external" class="h-3.5 w-3.5 opacity-75" />
-                        </a>
+                        demoMode ? (
+                          <button
+                            type="button"
+                            data-demo-watch
+                            data-stat-channel={primary.link.channel}
+                            title={t(lang, 'watchButtonCaption', {
+                              channel: primary.link.channel,
+                              broadcaster: primary.link.broadcaster.toUpperCase(),
+                            })}
+                            class="btn-nf-play inline-flex h-11 items-center gap-2 px-6 text-[0.9rem] font-bold shadow-lg sm:h-12 sm:text-[0.95rem]"
+                          >
+                            <Icon name="play" class="h-4 w-4" />
+                            {watchButtonLabel(lang, primary.link.channel)}
+                            <Icon name="external" class="h-3.5 w-3.5 opacity-75" />
+                          </button>
+                        ) : (
+                          <a
+                            href={primary.link.officialUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            data-stat-watch-type="work"
+                            data-stat-watch-id={card.workId}
+                            data-stat-channel={primary.link.channel}
+                            title={t(lang, 'watchButtonCaption', {
+                              channel: primary.link.channel,
+                              broadcaster: primary.link.broadcaster.toUpperCase(),
+                            })}
+                            class="btn-nf-play inline-flex h-11 items-center gap-2 px-6 text-[0.9rem] font-bold shadow-lg sm:h-12 sm:text-[0.95rem]"
+                          >
+                            <Icon name="play" class="h-4 w-4" />
+                            {watchButtonLabel(lang, primary.link.channel)}
+                            <Icon name="external" class="h-3.5 w-3.5 opacity-75" />
+                          </a>
+                        )
                       ) : null}
                       <a
                         href={card.href}
