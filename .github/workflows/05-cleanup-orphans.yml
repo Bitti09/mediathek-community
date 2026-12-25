@@ -32,3 +32,4 @@ jobs:
         with:
           bunny_api_key: ${{ secrets.BUNNYNET_API_KEY }}
           dry_run: ${{ inputs.dry_run || 'false' }}
+          min_age_hours: 0
