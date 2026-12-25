@@ -64,7 +64,7 @@ jobs:
           set -euo pipefail
           changed=0
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            before=$(git rev-parse HEAD^ 2>/dev/null || true)
+            before=$(git rev-parse --verify --quiet HEAD^ || true)
           else
             before="${{ github.event.before }}"
           fi
