@@ -1,0 +1,31 @@
+# Removes bunny.net releases no GitHub deployment refers to: releases made
+# before the publish workflow recorded deployments, and releases left behind
+# by a failed or cancelled deploy.
+name: Clean up orphaned releases
+
+on:
+  schedule:
+    - cron: "0 3 * * *"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: List what would be deleted without deleting it
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  deployments: read
+
+concurrency:
+  group: cleanup-orphans
+  cancel-in-progress: false
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: voorhoede/astro-adapter-bunny/actions/clean-up-orphans@v0.5.0
+        with:
+          bunny_api_key: ${{ secrets.BUNNYNET_API_KEY }}
+          dry_run: ${{ inputs.dry_run || 'false' }}
