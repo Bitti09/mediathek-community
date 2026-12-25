@@ -3,7 +3,9 @@ import type { Lang } from '../../lib/types';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import Icon from '../Icon.astro';
 import RegionBar from '../RegionBar.astro';
+import ScopeNotice from '../ScopeNotice.astro';
 import { buildSearchItems, getCatalog } from '../../lib/catalog';
+import { isOutOfScope } from '../../lib/geo-scope';
 import { otherLang, t } from '../../lib/i18n';
 import { alternateLangPath, searchPath } from '../../lib/routes';
 import { viewerFromRequest } from '../../lib/viewer';
@@ -14,8 +16,9 @@ interface Props {
 
 const { lang } = Astro.props;
 const viewer = viewerFromRequest(lang, Astro.request);
-const catalog = getCatalog();
-const items = buildSearchItems(catalog, viewer);
+const gated = isOutOfScope(viewer.country);
+const catalog = gated ? null : getCatalog();
+const items = catalog ? buildSearchItems(catalog, viewer) : [];
 const altHref = `${alternateLangPath(Astro.url.pathname, otherLang(lang))}${Astro.url.search}`;
 const availableChannels = Array.from(new Set(items.flatMap((item) => item.channels))).sort((a, b) => a.localeCompare(b));
 const availableGenres = Array.from(new Set(items.flatMap((item) => item.genres ?? []))).sort((a, b) => a.localeCompare(b));
@@ -36,6 +39,10 @@ const labels = {
 };
 ---
 
+{
+  gated ? (
+    <ScopeNotice lang={lang} pathname={Astro.url.pathname} search={Astro.url.search} active="search" />
+  ) : (
 <BaseLayout
   lang={lang}
   title={t(lang, 'searchTitle')}
@@ -153,6 +160,8 @@ const labels = {
   <script type="application/json" id="search-data" set:html={json(items)} />
   <script type="application/json" id="search-labels" set:html={json(labels)} />
 </BaseLayout>
+  )
+}
 
 <script>
   interface SearchItem {

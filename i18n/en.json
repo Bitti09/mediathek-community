@@ -188,5 +188,7 @@
   "yearReviewCountries": "Countries",
   "yearReviewDevices": "Devices",
   "suggestDemoDisabledTitle": "The form is disabled in demo mode.",
-  "suggestDemoDisabledBody": "The suggestion form is disabled in demo mode. Once the catalog goes live, you can suggest titles here."
+  "suggestDemoDisabledBody": "The suggestion form is disabled in demo mode. Once the catalog goes live, you can suggest titles here.",
+  "scopeTitle": "For visitors in Europe",
+  "scopeBody": "Mediathek.community curates titles and official broadcaster links from European public-service broadcasters — independent, ad-free, tracking-free. This site is aimed at visitors in Europe."
 }

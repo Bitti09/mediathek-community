@@ -5,6 +5,7 @@ import AvailabilityBox from '../AvailabilityBox.astro';
 import Icon from '../Icon.astro';
 import MediaRow from '../MediaRow.astro';
 import NotFoundPage from './NotFoundPage.astro';
+import ScopeNotice from '../ScopeNotice.astro';
 import {
   episodeSlug,
   getCatalog,
@@ -16,6 +17,7 @@ import {
   themeLabel,
   type RowView,
 } from '../../lib/catalog';
+import { isOutOfScope } from '../../lib/geo-scope';
 import { imageSource } from '../../lib/images';
 import { audioSummary, countryName, qualityLabel, subtitlesLabel } from '../../lib/countries';
 import { localized, otherLang, t, watchButtonLabel } from '../../lib/i18n';
@@ -32,15 +34,16 @@ interface Props {
 
 const { lang, slug } = Astro.props;
 const viewer = viewerFromRequest(lang, Astro.request);
-const catalog = getCatalog();
-const work = getWorkBySlug(catalog, slug);
+const gated = isOutOfScope(viewer.country);
+const catalog = gated ? null : getCatalog();
+const work = catalog ? getWorkBySlug(catalog, slug) : undefined;
 
-if (!work) {
+if (!work && !gated) {
   Astro.response.status = 404;
 }
 
 const altHref = alternateLangPath(Astro.url.pathname, otherLang(lang));
-const workCard = work ? getWorkCard(catalog, viewer, work) : null;
+const workCard = catalog && work ? getWorkCard(catalog, viewer, work) : null;
 const eligibleLinks = workCard?.eligibleLinks ?? [];
 const primaryLink = workCard?.primaryLink;
 const channelCoverage = workCard?.channelCoverage ?? [];
@@ -71,7 +74,7 @@ const primarySection: SectionKey =
         ? 'series'
         : 'movies';
 
-const episodes = work?.kind === 'series'
+const episodes = catalog && work?.kind === 'series'
   ? getSeriesEpisodes(catalog, work.id).map((episode) => {
       const links = getEligibleLinkViews(catalog, catalog.linksByTarget.get(episode.id) ?? [], viewer);
       return {
@@ -87,7 +90,7 @@ const episodes = work?.kind === 'series'
 const seasons = Array.from(new Set(episodes.map((entry) => entry.episode.season))).sort((a, b) => a - b);
 const availableEpisodeCount = episodes.filter((entry) => entry.links.length > 0).length;
 
-const relatedCards = work ? getRelatedCards(catalog, viewer, work, 8) : [];
+const relatedCards = catalog && work ? getRelatedCards(catalog, viewer, work, 8) : [];
 const relatedRow: RowView | null = relatedCards.length > 0
   ? {
       id: 'more-like-this',
@@ -149,7 +152,9 @@ const hasPeople = cast.length > 0 || crew.length > 0;
 ---
 
 {
-  !work ? (
+  gated ? (
+    <ScopeNotice lang={lang} pathname={Astro.url.pathname} />
+  ) : !work ? (
     <NotFoundPage lang={lang} />
   ) : (
     <BaseLayout

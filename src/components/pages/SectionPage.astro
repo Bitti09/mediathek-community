@@ -5,7 +5,9 @@ import EmptyState from '../EmptyState.astro';
 import HeroSlider from '../HeroSlider.astro';
 import MediaRow from '../MediaRow.astro';
 import RegionBar from '../RegionBar.astro';
+import ScopeNotice from '../ScopeNotice.astro';
 import { getCatalog, getHeroCards, getPageRows } from '../../lib/catalog';
+import { isOutOfScope } from '../../lib/geo-scope';
 import { otherLang, t } from '../../lib/i18n';
 import { alternateLangPath } from '../../lib/routes';
 import { SECTION_META, pageBlurb, sectionMatches, type SectionKey } from '../../lib/sections';
@@ -18,15 +20,16 @@ interface Props {
 
 const { lang, section } = Astro.props;
 const viewer = viewerFromRequest(lang, Astro.request);
-const catalog = getCatalog();
-const hero = getHeroCards(catalog, viewer, section);
-const rows = getPageRows(catalog, viewer, section);
+const gated = isOutOfScope(viewer.country);
+const catalog = gated ? null : getCatalog();
+const hero = catalog ? getHeroCards(catalog, viewer, section) : [];
+const rows = catalog ? getPageRows(catalog, viewer, section) : [];
 const altHref = alternateLangPath(Astro.url.pathname, otherLang(lang));
 const title = SECTION_META[section].title[lang];
 const description = pageBlurb(lang, section);
 const hasContent = hero.length > 0 || rows.length > 0;
 const hasHero = hero.length > 0;
-const hasSectionContent = catalog.works.some((work) => sectionMatches(section, work));
+const hasSectionContent = catalog ? catalog.works.some((work) => sectionMatches(section, work)) : false;
 
 const EMPTY_THEME = {
   movies: {
@@ -53,6 +56,10 @@ const EMPTY_THEME = {
 const emptyTheme = EMPTY_THEME[section];
 ---
 
+{
+  gated ? (
+    <ScopeNotice lang={lang} pathname={Astro.url.pathname} active={section} />
+  ) : (
 <BaseLayout
   lang={lang}
   title={title}
@@ -85,3 +92,5 @@ const emptyTheme = EMPTY_THEME[section];
     )
   }
 </BaseLayout>
+  )
+}

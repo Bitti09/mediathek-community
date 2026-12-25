@@ -4,7 +4,9 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
 import Icon from '../Icon.astro';
 import MediaCard from '../MediaCard.astro';
 import NotFoundPage from './NotFoundPage.astro';
+import ScopeNotice from '../ScopeNotice.astro';
 import { getCatalog, getPersonView } from '../../lib/catalog';
+import { isOutOfScope } from '../../lib/geo-scope';
 import { imageSource } from '../../lib/images';
 import { localized, otherLang } from '../../lib/i18n';
 import { alternateLangPath } from '../../lib/routes';
@@ -17,10 +19,11 @@ interface Props {
 
 const { lang, personId } = Astro.props;
 const viewer = viewerFromRequest(lang, Astro.request);
-const catalog = getCatalog();
-const result = Number.isFinite(personId) && personId > 0 ? getPersonView(catalog, viewer, personId) : null;
+const gated = isOutOfScope(viewer.country);
+const catalog = gated ? null : getCatalog();
+const result = catalog && Number.isFinite(personId) && personId > 0 ? getPersonView(catalog, viewer, personId) : null;
 
-if (!result) {
+if (!result && !gated) {
   Astro.response.status = 404;
 }
 
@@ -54,7 +57,9 @@ const lifeLine = birthYear
 ---
 
 {
-  !person ? (
+  gated ? (
+    <ScopeNotice lang={lang} pathname={Astro.url.pathname} />
+  ) : !person ? (
     <NotFoundPage lang={lang} />
   ) : (
     <BaseLayout

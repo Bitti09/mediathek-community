@@ -188,5 +188,7 @@
   "yearReviewCountries": "Länder",
   "yearReviewDevices": "Geräte",
   "suggestDemoDisabledTitle": "Das Formular ist in der Demo-Ansicht deaktiviert.",
-  "suggestDemoDisabledBody": "Das Vorschlagsformular ist in der Demo-Ansicht deaktiviert. Sobald der Katalog live ist, kannst du hier Titel vorschlagen."
+  "suggestDemoDisabledBody": "Das Vorschlagsformular ist in der Demo-Ansicht deaktiviert. Sobald der Katalog live ist, kannst du hier Titel vorschlagen.",
+  "scopeTitle": "Für Besucherinnen und Besucher in Europa",
+  "scopeBody": "Mediathek.community kuratiert Titel und offizielle Mediathek-Links öffentlich-rechtlicher Sender in Europa – unabhängig, werbefrei, ohne Tracking. Dieses Angebot richtet sich an Besucherinnen und Besucher in Europa."
 }

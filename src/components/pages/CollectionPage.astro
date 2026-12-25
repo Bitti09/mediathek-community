@@ -5,7 +5,9 @@ import EmptyState from '../EmptyState.astro';
 import MediaCard from '../MediaCard.astro';
 import RegionBar from '../RegionBar.astro';
 import NotFoundPage from './NotFoundPage.astro';
+import ScopeNotice from '../ScopeNotice.astro';
 import { getCatalog, getCollectionView } from '../../lib/catalog';
+import { isOutOfScope } from '../../lib/geo-scope';
 import { localized, otherLang, t } from '../../lib/i18n';
 import { alternateLangPath } from '../../lib/routes';
 import { viewerFromRequest } from '../../lib/viewer';
@@ -17,10 +19,11 @@ interface Props {
 
 const { lang, id } = Astro.props;
 const viewer = viewerFromRequest(lang, Astro.request);
-const catalog = getCatalog();
-const result = getCollectionView(catalog, viewer, id);
+const gated = isOutOfScope(viewer.country);
+const catalog = gated ? null : getCatalog();
+const result = catalog ? getCollectionView(catalog, viewer, id) : null;
 
-if (!result) {
+if (!result && !gated) {
   Astro.response.status = 404;
 }
 
@@ -30,7 +33,9 @@ const description = result ? localized(result.collection.description, lang) : ''
 ---
 
 {
-  !result ? (
+  gated ? (
+    <ScopeNotice lang={lang} pathname={Astro.url.pathname} />
+  ) : !result ? (
     <NotFoundPage lang={lang} />
   ) : (
     <BaseLayout

@@ -3,7 +3,9 @@ import type { Lang } from '../../lib/types';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import EmptyState from '../EmptyState.astro';
 import NotFoundPage from './NotFoundPage.astro';
+import ScopeNotice from '../ScopeNotice.astro';
 import { getCatalog, workSlug } from '../../lib/catalog';
+import { isOutOfScope } from '../../lib/geo-scope';
 import { countryName } from '../../lib/countries';
 import { localized, otherLang, t } from '../../lib/i18n';
 import { alternateLangPath, titlePath, yearReviewPath } from '../../lib/routes';
@@ -30,10 +32,11 @@ if (!validYear) {
 }
 
 const viewer = viewerFromRequest(lang, Astro.request);
+const gated = isOutOfScope(viewer.country);
 const altHref = alternateLangPath(Astro.url.pathname, otherLang(lang));
-const catalog = validYear ? getCatalog() : null;
-const db = validYear ? getStatsDb() : null;
-const stats = validYear
+const catalog = validYear && !gated ? getCatalog() : null;
+const db = validYear && !gated ? getStatsDb() : null;
+const stats = validYear && !gated
   ? db
     ? await getYearInReviewStats(db, parsedYear).catch(() => emptyYearStats(parsedYear))
     : emptyYearStats(parsedYear)
@@ -69,7 +72,13 @@ const isDevPreview = import.meta.env.DEV && now.getUTCMonth() !== 11;
 ---
 
 {
-  !validYear || !stats || !catalog ? (
+  gated ? (
+    validYear ? (
+      <ScopeNotice lang={lang} pathname={Astro.url.pathname} />
+    ) : (
+      <NotFoundPage lang={lang} />
+    )
+  ) : !validYear || !stats || !catalog ? (
     <NotFoundPage lang={lang} />
   ) : (
     <BaseLayout
