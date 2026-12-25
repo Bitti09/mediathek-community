@@ -125,12 +125,16 @@ jobs:
         env:
           RAW_ADDRESS: ${{ secrets.PUBLIC_OPERATOR_ADDRESS }}
         run: |
-          node -e "
-            const fs = require('node:fs');
-            const escaped = (process.env.RAW_ADDRESS || '').replace(/\r?\n/g, '\\\\n');
-            if (escaped) console.log('::add-mask::' + escaped);
-            fs.appendFileSync(process.env.GITHUB_OUTPUT, 'address=' + escaped + '\n');
-          "
+          node -e '
+            const fs = require("node:fs");
+            const lines = (process.env.RAW_ADDRESS || "")
+              .split(/\r?\n/)
+              .map((l) => l.trim())
+              .filter(Boolean);
+            const encoded = lines.join(" | ");
+            if (encoded) console.log("::add-mask::" + encoded);
+            fs.appendFileSync(process.env.GITHUB_OUTPUT, "address=" + encoded + "\n");
+          '
 
       - name: Deploy to bunny.net
         id: deploy
