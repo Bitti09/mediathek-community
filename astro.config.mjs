@@ -14,6 +14,11 @@ export default defineConfig({
   output: 'server',
   session: false,
   devToolbar: { enabled: false },
+  // Every page shares one global stylesheet. Inlining it removes the
+  // render-blocking CSS request on first paint (PSI: ~140 ms mobile).
+  build: {
+    inlineStylesheets: 'always',
+  },
   adapter: bunny(),
   vite: {
     plugins: [tailwindcss()],
