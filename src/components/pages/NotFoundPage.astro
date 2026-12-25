@@ -223,6 +223,7 @@ const altHref = alternateLangPath(Astro.url.pathname, otherLang(lang));
   country={viewer.country}
   countrySource={viewer.countrySource}
   noindex
+  preconnectImageCdn={false}
 >
   <section
     class:list={['nf-stage', `nf-${themeKey}`]}

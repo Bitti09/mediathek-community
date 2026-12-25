@@ -26,6 +26,8 @@ interface Props {
   overlayHeader?: boolean;
   statTarget?: { type: StatTargetType; id: string };
   noindex?: boolean;
+  /** Whether the page renders images from the image CDN (enables preconnect). */
+  preconnectImageCdn?: boolean;
 }
 
 const {
@@ -39,6 +41,7 @@ const {
   overlayHeader = false,
   statTarget,
   noindex = false,
+  preconnectImageCdn = true,
 } = Astro.props;
 
 const site = Astro.site ?? new URL('https://mediathek.community');
@@ -80,7 +83,7 @@ const imageCdnOrigin = getImageCdnOrigin();
     <meta property="og:url" content={canonical} />
     <meta property="og:locale" content={lang === 'de' ? 'de_DE' : 'en_GB'} />
     <meta name="twitter:card" content="summary_large_image" />
-    <link rel="preconnect" href={imageCdnOrigin} crossorigin />
+    {preconnectImageCdn && <link rel="preconnect" href={imageCdnOrigin} crossorigin />}
   </head>
   <body class="min-h-screen bg-base-100 font-sans text-base-content antialiased">
     <a
