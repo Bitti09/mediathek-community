@@ -1,0 +1,62 @@
+---
+import type { Lang } from '../lib/types';
+import { countryName } from '../lib/countries';
+import { t } from '../lib/i18n';
+import CountryFlag from './CountryFlag.astro';
+
+interface Props {
+  codes: string[];
+  lang: Lang;
+  variant?: 'card' | 'hero' | 'link';
+  max?: number;
+}
+
+const { codes, lang, variant = 'card', max = 3 } = Astro.props;
+const normalized = Array.from(
+  new Set(codes.map((c) => c.trim().toUpperCase()).filter((c) => c && c !== 'XX')),
+);
+const shown = normalized.slice(0, max);
+const extra = Math.max(0, normalized.length - shown.length);
+const countryList = normalized.map((c) => countryName(c, lang)).join(', ');
+const label = t(lang, 'playableIn', { countries: countryList });
+
+const styles = {
+  card: {
+    wrap: 'inline-flex shrink-0 items-center gap-1 rounded border border-white/15 bg-white/[0.08] px-1.5 py-0.5',
+    icon: 'h-3 w-3 shrink-0 text-white/70',
+    text: '',
+    flag: 'h-2.5 w-auto',
+    extra: 'text-[0.58rem] font-semibold text-white/75',
+    showText: false,
+  },
+  link: {
+    wrap: 'inline-flex items-center gap-1.5 rounded border border-white/15 bg-white/[0.06] px-1.5 py-0.5',
+    icon: 'h-3 w-3 shrink-0 text-white/70',
+    text: 'text-[0.62rem] font-medium text-white/65',
+    flag: 'h-2.5 w-auto',
+    extra: 'text-[0.58rem] font-semibold text-white/70',
+    showText: true,
+  },
+  hero: {
+    wrap: 'inline-flex items-center gap-1.5 rounded border border-white/25 bg-black/45 px-2 py-0.5',
+    icon: 'h-3.5 w-3.5 shrink-0 text-white/85',
+    text: 'text-[0.68rem] font-medium text-white/75',
+    flag: 'h-3 w-auto',
+    extra: 'text-[0.68rem] font-bold text-white/75',
+    showText: true,
+  },
+}[variant];
+---
+
+{shown.length > 0 && (
+  <span class={styles.wrap} title={label} aria-label={label}>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 12 12" class={styles.icon} aria-hidden="true" focusable="false">
+      <path d="M2.2 1.2v9.6L10.6 6 2.2 1.2Z" fill="currentColor" />
+    </svg>
+    {styles.showText && <span class={styles.text}>{t(lang, 'playableInShort')}</span>}
+    {shown.map((code) => (
+      <CountryFlag code={code} lang={lang} class={styles.flag} decorative />
+    ))}
+    {extra > 0 && <span class={styles.extra}>+{extra}</span>}
+  </span>
+)}

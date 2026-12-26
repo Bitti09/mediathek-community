@@ -41,6 +41,8 @@
   "cardMetaTheme": "Theme",
   "watchButtonCaption": "Opens the official {channel} page. Mediathek.community is not a {broadcaster} service.",
   "availabilityFor": "Availability for {country}",
+  "playableIn": "Playable in {countries}",
+  "playableInShort": "Playable in",
   "availableLinks": "Available links",
   "noLinksForRegion": "No official link is currently listed for your region.",
   "noLinksGeneric": "No active link is currently listed for this region.",

@@ -41,6 +41,8 @@
   "cardMetaTheme": "Thema",
   "watchButtonCaption": "Öffnet die offizielle Seite von {channel} in einem neuen Tab. Mediathek.community ist unabhängig und gehört nicht zu {broadcaster}.",
   "availabilityFor": "Verfügbarkeit in {country}",
+  "playableIn": "Abrufbar in {countries}",
+  "playableInShort": "Abrufbar in",
   "availableLinks": "Verfügbare Links",
   "noLinksForRegion": "Für deine Region gibt es gerade keinen offiziellen Link.",
   "noLinksGeneric": "Für diese Region gibt es gerade keinen aktiven Link.",
