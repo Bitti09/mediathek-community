@@ -1,10 +1,56 @@
 import { defineMiddleware } from 'astro:middleware';
 import { refreshCatalogFromDb } from './lib/catalog';
 import { getDb } from './lib/db';
+import { THEME_ACCENT_SCRIPT } from './lib/theme-script';
 
 const SKIP_REFRESH_PREFIXES = ['/api/hit', '/_image', '/favicon'];
 const NO_STORE_PATHS = new Set(['/', '/api/hit', '/api/suggest']);
 const NO_STORE_PREFIXES = ['/de/schlage-vor', '/en/suggest'];
+
+/** CSP hash of the one inline executable script (see `theme-script.ts`). */
+const THEME_ACCENT_HASH: Promise<string> = crypto.subtle
+  .digest('SHA-256', new TextEncoder().encode(THEME_ACCENT_SCRIPT))
+  .then((digest) => {
+    const bytes = new Uint8Array(digest);
+    let binary = '';
+    for (const byte of bytes) binary += String.fromCharCode(byte);
+    return `'sha256-${btoa(binary)}'`;
+  });
+
+const CONTENT_SECURITY_POLICY = (scriptHash: string): string => [
+  "default-src 'self'",
+  `script-src 'self' ${scriptHash}`,
+  // Inline stylesheets (build.inlineStylesheets), component <style> blocks, and
+  // style="" attributes.
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: https://img.mediathek.community",
+  "font-src 'self' data:",
+  "connect-src 'self'",
+  'frame-src https://www.youtube-nocookie.com',
+  "form-action 'self'",
+  "base-uri 'self'",
+  "object-src 'none'",
+  "frame-ancestors 'self'",
+  'upgrade-insecure-requests',
+].join('; ');
+
+async function securityHeaders(): Promise<Record<string, string>> {
+  const headers: Record<string, string> = {
+    'strict-transport-security': 'max-age=31536000; includeSubDomains',
+    'x-content-type-options': 'nosniff',
+    'x-frame-options': 'SAMEORIGIN',
+    'referrer-policy': 'strict-origin-when-cross-origin',
+    'permissions-policy':
+      'accelerometer=(), camera=(), geolocation=(), gyroscope=(), microphone=(), payment=(), usb=()',
+    'cross-origin-opener-policy': 'same-origin',
+  };
+  // The hash-based CSP only fits production: `astro dev` injects inline Vite
+  // module scripts that no static hash can cover.
+  if (!import.meta.env.DEV) {
+    headers['content-security-policy'] = CONTENT_SECURITY_POLICY(await THEME_ACCENT_HASH);
+  }
+  return headers;
+}
 
 function isNoStorePath(pathname: string): boolean {
   if (NO_STORE_PATHS.has(pathname)) return true;
@@ -31,6 +77,11 @@ export const onRequest = defineMiddleware(async (context, next) => {
   }
 
   const response = await next();
+
+  // Security headers on every response (HTML, API, images alike).
+  for (const [name, value] of Object.entries(await securityHeaders())) {
+    response.headers.set(name, value);
+  }
 
   // Only set CDN edge caching on public GET/HEAD HTML catalog pages
   const method = context.request.method;
