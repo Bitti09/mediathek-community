@@ -121,6 +121,8 @@ const previewPayload = {
             loading="lazy"
             decoding="async"
             class="media-card-img h-full w-full object-cover object-center"
+            data-vt-artwork={card.workId}
+            data-vt-layout={isPoster ? 'poster' : 'landscape'}
           />
         ) : (
           <div class="flex h-full w-full items-center justify-center">

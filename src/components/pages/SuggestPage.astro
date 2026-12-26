@@ -241,13 +241,17 @@ const contactEmail = readRuntimeEnv('PUBLIC_CONTACT_EMAIL') || 'kontakt@mediathe
 </InfoShell>
 
 <script>
+  document.addEventListener('astro:page-load', () => {
   const form = document.querySelector<HTMLFormElement>('[data-suggest-form]');
+  if (!form) return;
   const checking = document.querySelector<HTMLElement>('[data-checking]');
   const dupBanner = document.querySelector<HTMLElement>('[data-dup-banner]');
   const dupLink = document.querySelector<HTMLAnchorElement>('[data-dup-link]');
   const submit = document.querySelector<HTMLButtonElement>('[data-suggest-submit]');
+  const probeAbort = new AbortController();
+  document.addEventListener('astro:before-swap', () => probeAbort.abort(), { once: true });
 
-  form?.addEventListener('submit', (event) => {
+  form.addEventListener('submit', (event) => {
     const title = (form.querySelector<HTMLInputElement>('#title')?.value ?? '').trim();
     const url = (form.querySelector<HTMLInputElement>('#url')?.value ?? '').trim();
     if (!title && !url) return;
@@ -257,14 +261,15 @@ const contactEmail = readRuntimeEnv('PUBLIC_CONTACT_EMAIL') || 'kontakt@mediathe
     if (checking) checking.classList.remove('hidden');
 
     const probe = new URLSearchParams({ probe: '1', lang: form.dataset.lang ?? 'de', title, url });
-    fetch(`/api/suggest?${probe}`)
+    fetch(`/api/suggest?${probe}`, { signal: probeAbort.signal })
       .then((res) => res.json() as Promise<{ duplicate: boolean; kind: string; href: string }>)
       .then((data) => {
+        if (probeAbort.signal.aborted) return;
         if (checking) checking.classList.add('hidden');
         if (submit) submit.disabled = false;
         if (data.duplicate && dupBanner) {
           dupBanner.classList.remove('hidden');
-          if (dupLink && (data.href.startsWith('/'))) {
+          if (dupLink && (/^\/(?!\/)/.test(data.href))) {
             dupLink.href = data.href;
             dupLink.classList.remove('hidden');
           }
@@ -273,10 +278,13 @@ const contactEmail = readRuntimeEnv('PUBLIC_CONTACT_EMAIL') || 'kontakt@mediathe
         }
         form.submit();
       })
-      .catch(() => {
+      .catch((error: unknown) => {
+        if (error instanceof DOMException && error.name === 'AbortError') return;
+        if (probeAbort.signal.aborted) return;
         if (checking) checking.classList.add('hidden');
         if (submit) submit.disabled = false;
         form.submit();
       });
+  });
   });
 </script>

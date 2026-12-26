@@ -197,6 +197,7 @@ const labels = {
     clearPerson: string;
   }
 
+  document.addEventListener('astro:page-load', () => {
   const dataEl = document.getElementById('search-data');
   const labelsEl = document.getElementById('search-labels');
   const form = document.getElementById('search-form') as HTMLFormElement | null;
@@ -225,6 +226,16 @@ const labels = {
 
     const escapeHtml = (value: string) =>
       value.replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char] ?? char));
+
+    const safeHref = (raw: string): string => {
+      const trimmed = raw.trim();
+      if (/^\/(?!\/)/.test(trimmed)) return trimmed;
+      try {
+        const parsed = new URL(trimmed);
+        if (parsed.protocol === 'https:' || parsed.protocol === 'http:') return parsed.href;
+      } catch {}
+      return '#';
+    };
 
     const haystacks = items.map((item) =>
       normalize([
@@ -351,14 +362,14 @@ const labels = {
       resultsEl.innerHTML = matches
         .map((item) => {
           const image = item.image
-            ? `<img src="${escapeHtml(item.image)}" alt="" class="media-card-img h-full w-full object-cover" loading="lazy" decoding="async" />`
+            ? `<img src="${escapeHtml(item.image)}" alt="" class="media-card-img h-full w-full object-cover" loading="lazy" decoding="async" data-vt-artwork="${escapeHtml(item.id)}" data-vt-layout="landscape" />`
             : '';
           const channelLabel = item.channels.slice(0, 2).join(' · ') + (item.channels.length > 2 ? ` +${item.channels.length - 2}` : '');
           const leavingTag = item.leavingSoon && item.latestTimeLeftText
             ? `<span class="absolute left-2 top-2 rounded-full bg-error/90 px-2 py-0.5 text-[0.6rem] font-bold text-white backdrop-blur-md">${escapeHtml(item.latestTimeLeftText)}</span>`
             : '';
           return `
-            <a href="${escapeHtml(item.href)}" class="group block w-full focus-visible:outline-none">
+            <a href="${escapeHtml(safeHref(item.href))}" class="group block w-full focus-visible:outline-none">
               <div class="media-card-tile media-card-art relative aspect-video overflow-hidden rounded-xl ring-1 ring-white/10 group-focus-visible:ring-2 group-focus-visible:ring-primary">
                 ${image}
                 ${leavingTag}
@@ -437,6 +448,9 @@ const labels = {
     });
 
     let debounce: number | undefined;
+    document.addEventListener('astro:before-swap', () => {
+      window.clearTimeout(debounce);
+    }, { once: true });
     input.addEventListener('input', () => {
       window.clearTimeout(debounce);
       debounce = window.setTimeout(() => render(input.value, true), 90);
@@ -447,4 +461,5 @@ const labels = {
       render(input.value, true);
     });
   }
+  });
 </script>

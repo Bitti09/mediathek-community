@@ -223,6 +223,7 @@ const lifeLine = birthYear
 }
 
 <script>
+  document.addEventListener('astro:page-load', () => {
   const bio = document.getElementById('person-bio');
   const bioToggle = document.getElementById('person-bio-toggle');
   if (bio && bioToggle) {
@@ -251,5 +252,6 @@ const lifeLine = birthYear
           : 'rounded-full px-3 py-1 text-[0.72rem] font-semibold text-white/75 transition-colors hover:bg-white/[0.08] hover:text-white';
       });
     });
+  });
   });
 </script>

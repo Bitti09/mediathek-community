@@ -263,11 +263,20 @@ const pad = (value: number) => String(value).padStart(2, '0');
 
   const pad = (value: number) => String(value).padStart(2, '0');
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const heroCleanups: Array<() => void> = [];
 
-  document.querySelectorAll<HTMLElement>('[data-hero]').forEach((hero) => {
-    const viewport = hero.querySelector<HTMLElement>('[data-hero-viewport]');
-    const slides = Array.from(hero.querySelectorAll<HTMLElement>('[data-hero-slide]'));
-    if (!viewport || slides.length < 2) return;
+  const destroyHeroes = () => {
+    while (heroCleanups.length > 0) {
+      heroCleanups.pop()?.();
+    }
+  };
+
+  const initHeroes = () => {
+    destroyHeroes();
+    document.querySelectorAll<HTMLElement>('[data-hero]').forEach((hero) => {
+      const viewport = hero.querySelector<HTMLElement>('[data-hero-viewport]');
+      const slides = Array.from(hero.querySelectorAll<HTMLElement>('[data-hero-slide]'));
+      if (!viewport || slides.length < 2) return;
 
     const dots = Array.from(hero.querySelectorAll<HTMLButtonElement>('[data-hero-dot]'));
     const counter = hero.querySelector<HTMLElement>('[data-hero-counter]');
@@ -351,13 +360,23 @@ const pad = (value: number) => String(value).padStart(2, '0');
       }
     });
 
-    document.addEventListener('visibilitychange', () => {
+    const onVisibilityChange = () => {
       if (reduceMotion) return;
       if (document.hidden) autoplay.stop();
       else autoplay.play();
-    });
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
 
     setPaused(reduceMotion);
     syncUi();
-  });
+
+    heroCleanups.push(() => {
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      embla.destroy();
+    });
+    });
+  };
+
+  document.addEventListener('astro:before-swap', destroyHeroes);
+  document.addEventListener('astro:page-load', initHeroes);
 </script>

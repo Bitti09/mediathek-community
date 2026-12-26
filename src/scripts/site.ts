@@ -1,18 +1,45 @@
 import { formatTimeLeft, getTimeLeft } from '../lib/time';
 import type { WatchEpisodePayload, WatchLinkPayload, WatchPayload } from '../lib/watch-modal';
 
-const lang = document.documentElement.lang === 'en' ? 'en' : 'de';
+const getLang = (): 'en' | 'de' => (document.documentElement.lang === 'en' ? 'en' : 'de');
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const fineHoverQuery = window.matchMedia('(hover: hover) and (pointer: fine)');
 
 const escapeHtml = (value: string) =>
   value.replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char] ?? char));
 
+const safeHref = (raw: string): string => {
+  const trimmed = raw.trim();
+  if (/^\/(?!\/)/.test(trimmed)) return trimmed;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') return parsed.href;
+  } catch {}
+  return '#';
+};
+
+function applySavedAccent(doc: Document = document): void {
+  try {
+    const saved = localStorage.getItem('mc-accent');
+    if (saved === 'blue' || saved === 'amber' || saved === 'coral') {
+      doc.documentElement.dataset.accent = saved;
+    }
+  } catch {}
+}
+
+function clearActiveViewTransition(): void {
+  document.querySelectorAll<HTMLElement>('[data-vt-active]').forEach((el) => {
+    el.style.viewTransitionName = '';
+    delete el.dataset.vtActive;
+  });
+}
+
 // ---------------------------------------------------------------------------
 // Live countdowns (<span data-ends-at="…"> initial server text </span>)
 // ---------------------------------------------------------------------------
 function updateCountdowns(root: ParentNode = document): void {
   const now = new Date();
+  const lang = getLang();
   root.querySelectorAll<HTMLElement>('[data-ends-at]').forEach((element) => {
     const iso = element.dataset.endsAt;
     if (!iso) return;
@@ -20,8 +47,42 @@ function updateCountdowns(root: ParentNode = document): void {
     if (timeLeft) element.textContent = formatTimeLeft(timeLeft, lang);
   });
 }
-updateCountdowns();
 window.setInterval(() => updateCountdowns(), 30_000);
+
+let pageAbort: AbortController | null = null;
+let hidePortalNow = () => {};
+
+function initPage(): void {
+  pageAbort?.abort();
+  pageAbort = new AbortController();
+  const { signal } = pageAbort;
+  const lang = getLang();
+
+  clearActiveViewTransition();
+  updateCountdowns();
+
+  // Dynamic shared-element view-transition name on the exact clicked card image
+  document.addEventListener(
+    'click',
+    (event) => {
+      if (reduceMotion) return;
+      const target = event.target as HTMLElement | null;
+      const anchor = target?.closest<HTMLAnchorElement>('a[href]');
+      if (!anchor) return;
+      if (anchor.target === '_blank' || anchor.hasAttribute('data-watch-open') || anchor.hasAttribute('data-demo-watch')) return;
+      if (anchor.origin !== window.location.origin) return;
+      if (anchor.hash && anchor.pathname === window.location.pathname) return;
+      const container = anchor.closest<HTMLElement>('[data-media-card], #card-preview-portal') ?? anchor;
+      const img = container.querySelector<HTMLImageElement>('img[data-vt-artwork][data-vt-layout="landscape"]');
+      if (!img) return;
+      const workId = img.dataset.vtArtwork;
+      if (!workId || !/^[a-zA-Z0-9_-]+$/.test(workId)) return;
+      clearActiveViewTransition();
+      img.style.viewTransitionName = `hero-${workId}`;
+      img.dataset.vtActive = 'true';
+    },
+    { capture: true, signal },
+  );
 
 // ---------------------------------------------------------------------------
 // Scroll-aware floating glass header
@@ -36,7 +97,7 @@ const syncHeaderHeight = () => {
 };
 if (anyHeader) {
   syncHeaderHeight();
-  window.addEventListener('resize', syncHeaderHeight, { passive: true });
+  window.addEventListener('resize', syncHeaderHeight, { passive: true, signal });
 }
 
 const siteHeader = document.querySelector<HTMLElement>('[data-site-header][data-overlay="true"]');
@@ -45,7 +106,7 @@ if (siteHeader) {
     siteHeader.dataset.scrolled = window.scrollY > 36 ? 'true' : 'false';
   };
   syncHeader();
-  window.addEventListener('scroll', syncHeader, { passive: true });
+  window.addEventListener('scroll', syncHeader, { passive: true, signal });
 }
 
 // ---------------------------------------------------------------------------
@@ -56,12 +117,18 @@ if (headerSearch) {
   const toggle = headerSearch.querySelector<HTMLButtonElement>('[data-header-search-toggle]');
   const input = headerSearch.querySelector<HTMLInputElement>('input[name="q"]');
 
+  let focusTimer: number | undefined;
+  signal.addEventListener('abort', () => {
+    if (focusTimer !== undefined) window.clearTimeout(focusTimer);
+  }, { once: true });
+
   const setOpen = (open: boolean) => {
     headerSearch.dataset.open = open ? 'true' : 'false';
     toggle?.setAttribute('aria-expanded', open ? 'true' : 'false');
     if (input) {
       input.tabIndex = open ? 0 : -1;
-      if (open) window.setTimeout(() => input.focus(), 60);
+      if (focusTimer !== undefined) window.clearTimeout(focusTimer);
+      if (open) focusTimer = window.setTimeout(() => { if (!signal.aborted) input.focus(); }, 60);
     }
   };
 
@@ -85,7 +152,7 @@ if (headerSearch) {
     if (headerSearch.dataset.open !== 'true') return;
     if (headerSearch.contains(event.target as Node)) return;
     if (input && !input.value.trim()) setOpen(false);
-  });
+  }, { signal });
 
   input?.addEventListener('keydown', (event) => {
     if (event.key === 'Escape') {
@@ -138,7 +205,7 @@ document.querySelectorAll<HTMLElement>('[data-row]').forEach((row) => {
   prev?.addEventListener('click', () => scrollBy(-1));
   next?.addEventListener('click', () => scrollBy(1));
   scroller.addEventListener('scroll', sync, { passive: true });
-  window.addEventListener('resize', sync, { passive: true });
+  window.addEventListener('resize', sync, { passive: true, signal });
   sync();
 });
 
@@ -165,7 +232,6 @@ interface WatchDialogLabels {
 
 const watchDialog = document.getElementById('watch-dialog') as HTMLDialogElement | null;
 const watchLabelsEl = document.getElementById('watch-dialog-labels');
-let hidePortalNow = () => {};
 let openWatchModal = (_payload: WatchPayload) => {};
 
 if (watchDialog && watchLabelsEl) {
@@ -216,7 +282,7 @@ if (watchDialog && watchLabelsEl) {
                 ${techBits ? `<div class="mt-2 flex flex-wrap items-center gap-1.5 text-[0.7rem]">${techBits}</div>` : ''}
               </div>
               <a
-                href="${escapeHtml(link.url)}"
+                href="${escapeHtml(safeHref(link.url))}"
                 target="_blank"
                 rel="noopener noreferrer"
                 data-stat-watch-type="work"
@@ -270,7 +336,7 @@ if (watchDialog && watchLabelsEl) {
                   ${tech ? `<p class="mt-0.5 truncate text-[0.68rem] text-white/60">${escapeHtml(tech)}</p>` : ''}
                 </div>
                 <a
-                  href="${escapeHtml(link.url)}"
+                  href="${escapeHtml(safeHref(link.url))}"
                   target="_blank"
                   rel="noopener noreferrer"
                   data-stat-watch-type="work"
@@ -385,7 +451,7 @@ if (watchDialog && watchLabelsEl) {
     } catch {
       // Let native href fallback navigate normally.
     }
-  });
+  }, { signal });
 
   closeBtn?.addEventListener('click', closeWatch);
   watchDialog.addEventListener('click', (event) => {
@@ -498,7 +564,7 @@ if (portal && previewLabelsEl) {
     ].filter(Boolean) as string[];
 
     const imageHtml = data.image
-      ? `<img src="${escapeHtml(data.image)}" alt="" class="h-full w-full object-cover object-center" />`
+      ? `<img src="${escapeHtml(data.image)}" alt="" class="h-full w-full object-cover object-center" data-vt-artwork="${escapeHtml(data.workId)}" data-vt-layout="landscape" />`
       : `<div class="media-card-art flex h-full w-full items-center justify-center"><span class="text-xs font-semibold uppercase tracking-widest text-white/55">${escapeHtml(data.title)}</span></div>`;
 
     const primaryBtn = data.watchPayload
@@ -517,7 +583,7 @@ if (portal && previewLabelsEl) {
                 <span>${escapeHtml(labels.watchShort)}</span>
                 <svg viewBox="0 0 24 24" class="h-3 w-3 opacity-60" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6"/><path d="M20 4 11 13"/><path d="M18 13v5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h5"/></svg>
               </button>`
-          : `<a href="${escapeHtml(data.primaryUrl)}" target="_blank" rel="noopener noreferrer"
+          : `<a href="${escapeHtml(safeHref(data.primaryUrl))}" target="_blank" rel="noopener noreferrer"
               data-stat-watch-type="work"
               data-stat-watch-id="${escapeHtml(data.workId)}"
               data-stat-channel="${escapeHtml(data.primaryChannel ?? '')}"
@@ -542,7 +608,7 @@ if (portal && previewLabelsEl) {
           </button>`
       : '';
 
-    const detailsBtn = `<a href="${escapeHtml(data.href)}"
+    const detailsBtn = `<a href="${escapeHtml(safeHref(data.href))}"
           class="ml-auto grid h-9 w-9 shrink-0 place-items-center rounded-full border border-white/30 bg-white/[0.06] text-white transition-colors hover:border-white hover:bg-white/15"
           title="${escapeHtml(labels.details)}"
           aria-label="${escapeHtml(`${data.title} — ${labels.details}`)}">
@@ -637,7 +703,7 @@ if (portal && previewLabelsEl) {
     }
 
     portal.innerHTML = `
-      <a href="${escapeHtml(data.href)}" class="relative block aspect-video w-full overflow-hidden bg-[#0b0b0b]">
+      <a href="${escapeHtml(safeHref(data.href))}" class="relative block aspect-video w-full overflow-hidden bg-[#0b0b0b]">
         ${imageHtml}
         <div class="card-scrim pointer-events-none absolute inset-0"></div>
         <div class="pointer-events-none absolute inset-x-3 bottom-2.5">
@@ -759,14 +825,14 @@ if (portal && previewLabelsEl) {
   });
   portal.addEventListener('pointerleave', scheduleClose);
 
-  window.addEventListener('scroll', hidePortal, { passive: true });
-  window.addEventListener('resize', hidePortal, { passive: true });
+  window.addEventListener('scroll', hidePortal, { passive: true, signal });
+  window.addEventListener('resize', hidePortal, { passive: true, signal });
   document.querySelectorAll<HTMLElement>('[data-row-scroller]').forEach((scroller) => {
     scroller.addEventListener('scroll', hidePortal, { passive: true });
   });
   document.addEventListener('keydown', (event) => {
     if (event.key === 'Escape' && portal.dataset.open === 'true') hidePortal();
-  });
+  }, { signal });
 }
 
 // ---------------------------------------------------------------------------
@@ -876,7 +942,7 @@ if (demoToggle && demoPanel) {
   demoClose?.addEventListener('click', () => setDemoOpen(false));
   document.addEventListener('keydown', (event) => {
     if (event.key === 'Escape' && demoPanel.dataset.open === 'true') setDemoOpen(false);
-  });
+  }, { signal });
 }
 
 // ---------------------------------------------------------------------------
@@ -903,7 +969,7 @@ if (demoLinkDialog) {
       }
       if (!demoLinkDialog.open) demoLinkDialog.showModal();
     },
-    true,
+    { capture: true, signal },
   );
 }
 
@@ -1025,7 +1091,7 @@ if (dialog) {
     if (!trigger) return;
     event.preventDefault();
     openTrailer(trigger);
-  });
+  }, { signal });
 
   closeButton?.addEventListener('click', () => {
     if (typeof dialog.close === 'function') dialog.close();
@@ -1089,7 +1155,7 @@ if (statType && statId) {
   };
 
   if ((document.visibilityState as string) === 'prerender') {
-    document.addEventListener('prerenderingchange', fireView, { once: true });
+    document.addEventListener('prerenderingchange', fireView, { once: true, signal });
   } else {
     fireView();
   }
@@ -1110,7 +1176,7 @@ document.addEventListener('click', (event) => {
     channel,
     lang,
   });
-});
+}, { signal });
 
 // ---------------------------------------------------------------------------
 // Bot-obfuscated legal contact details (<ObfuscatedText />)
@@ -1145,4 +1211,24 @@ document.querySelectorAll<HTMLElement>('[data-obf]').forEach((el) => {
   } catch {
     // Keep noscript fallback untouched if decoding fails.
   }
+});
+}
+
+document.addEventListener('astro:before-swap', (event) => {
+  const newDoc = (event as Event & { newDocument?: Document }).newDocument;
+  if (newDoc) applySavedAccent(newDoc);
+  pageAbort?.abort();
+  pageAbort = null;
+  hidePortalNow();
+  hidePortalNow = () => {};
+  ['watch-dialog', 'trailer-dialog', 'demo-link-dialog'].forEach((id) => {
+    const dlg = document.getElementById(id) as HTMLDialogElement | null;
+    if (dlg?.open && typeof dlg.close === 'function') dlg.close();
+  });
+  const trailerFrame = document.querySelector<HTMLIFrameElement>('[data-trailer-frame]');
+  if (trailerFrame) trailerFrame.src = 'about:blank';
+});
+
+document.addEventListener('astro:page-load', () => {
+  initPage();
 });
