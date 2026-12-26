@@ -2,8 +2,10 @@
 import type { Lang } from '../lib/types';
 import type { CardView } from '../lib/catalog';
 import { isDemoMode, themeLabel } from '../lib/catalog';
+import { countryName } from '../lib/countries';
 import { t, watchButtonLabel } from '../lib/i18n';
 import { buildWatchPayload } from '../lib/watch-modal';
+import CountryFlag from './CountryFlag.astro';
 import Icon from './Icon.astro';
 
 interface Props {
@@ -44,10 +46,15 @@ const pad = (value: number) => String(value).padStart(2, '0');
             const watchPayload = needsWatchModal ? buildWatchPayload(card, lang) : null;
             const shownChannels = card.channelLabels.slice(0, 3);
             const extraChannels = Math.max(0, card.channelLabels.length - shownChannels.length);
+            const availableCountries = card.availableCountries ?? [];
+            const shownCountries = availableCountries.slice(0, 3);
+            const extraCountries = Math.max(0, availableCountries.length - shownCountries.length);
+            const countryTitle = availableCountries.map((c) => countryName(c, lang)).join(', ');
 
             type MetaPart =
               | { kind: 'text'; text: string }
-              | { kind: 'channels'; channels: string[]; extra: number };
+              | { kind: 'channels'; channels: string[]; extra: number }
+              | { kind: 'countries'; countries: string[]; extra: number; title: string };
 
             const metaParts: MetaPart[] = [];
             if (card.seriesTitle) {
@@ -68,6 +75,14 @@ const pad = (value: number) => String(value).padStart(2, '0');
             }
             if (shownChannels.length > 0) {
               metaParts.push({ kind: 'channels', channels: shownChannels, extra: extraChannels });
+            }
+            if (shownCountries.length > 0) {
+              metaParts.push({
+                kind: 'countries',
+                countries: shownCountries,
+                extra: extraCountries,
+                title: countryTitle,
+              });
             }
 
             return (
@@ -132,6 +147,19 @@ const pad = (value: number) => String(value).padStart(2, '0');
                                   <span class="rounded border border-white/15 bg-black/45 px-1.5 py-0.5 text-[0.68rem] font-bold text-white/75">
                                     +{part.extra}
                                   </span>
+                                )}
+                              </span>
+                            ) : part.kind === 'countries' ? (
+                              <span
+                                class="inline-flex items-center gap-1 rounded-full border border-white/20 bg-black/45 px-2 py-0.5"
+                                title={part.title}
+                                aria-label={part.title}
+                              >
+                                {part.countries.map((code) => (
+                                  <CountryFlag code={code} lang={lang} class="h-3 w-auto" decorative />
+                                ))}
+                                {part.extra > 0 && (
+                                  <span class="text-[0.68rem] font-bold text-white/75">+{part.extra}</span>
                                 )}
                               </span>
                             ) : (
