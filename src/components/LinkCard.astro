@@ -1,9 +1,10 @@
 ---
 import type { Lang } from '../lib/types';
 import type { LinkView } from '../lib/catalog';
-import { audioSummary, qualityLabel, subtitlesLabel } from '../lib/countries';
+import { audioSummary, countryName, qualityLabel, subtitlesLabel } from '../lib/countries';
 import { t } from '../lib/i18n';
 import { formatTimeLeft } from '../lib/time';
+import CountryFlag from './CountryFlag.astro';
 import Icon from './Icon.astro';
 import WatchButton from './WatchButton.astro';
 
@@ -20,6 +21,9 @@ const quality = qualityLabel(model.technical?.quality);
 const audio = audioSummary(model.technical, lang);
 const subtitles = subtitlesLabel(model.technical?.subtitles, lang);
 const urgent = link.remainingMs !== null && link.remainingMs > 0 && link.remainingMs < 2 * 86_400_000;
+const onlyRegions = (model.availability.regionMode === 'only' ? model.availability.regions ?? [] : [])
+  .map((c) => c.trim().toUpperCase())
+  .filter((c) => c && c !== 'XX');
 ---
 
 <div class="rounded-md border border-white/[0.09] bg-[#121212] p-3.5 transition-colors hover:border-white/25 sm:p-4">
@@ -27,6 +31,20 @@ const urgent = link.remainingMs !== null && link.remainingMs > 0 && link.remaini
     <div class="min-w-0">
       <p class="flex flex-wrap items-center gap-2 text-[0.88rem] font-bold text-white">
         <span>{model.channel}</span>
+        {onlyRegions.length > 0 && (
+          <span
+            class="inline-flex items-center gap-1 rounded-full border border-white/12 bg-white/[0.06] px-1.5 py-0.5"
+            title={onlyRegions.map((c) => countryName(c, lang)).join(', ')}
+            aria-label={onlyRegions.map((c) => countryName(c, lang)).join(', ')}
+          >
+            {onlyRegions.slice(0, 3).map((code) => (
+              <CountryFlag code={code} lang={lang} class="h-2.5 w-auto" decorative />
+            ))}
+            {onlyRegions.length > 3 && (
+              <span class="text-[0.58rem] font-semibold text-white/70">+{onlyRegions.length - 3}</span>
+            )}
+          </span>
+        )}
         {link.episodeLabel && (
           <span class="rounded border border-white/12 bg-white/[0.06] px-1.5 py-0.5 font-mono text-[0.6rem] font-semibold tracking-wide text-white/70">
             {link.episodeLabel}

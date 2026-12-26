@@ -222,7 +222,22 @@ export function isLinkActive(link: Link, now: Date): boolean {
 }
 
 export function isLinkEligible(link: Link, viewer: Pick<Viewer, 'country' | 'now'>): boolean {
-  return isLinkActive(link, viewer.now) && isRegionEligible(link.availability, viewer.country);
+  return isLinkActive(link, viewer.now);
+}
+
+/** Collect deduplicated, sorted ISO country codes from active links' availability. */
+export function collectAvailableCountries(views: LinkView[]): string[] {
+  const codes = new Set<string>();
+  for (const view of views) {
+    const mode = view.link.availability.regionMode ?? 'unknown';
+    if (mode === 'only') {
+      for (const region of view.link.availability.regions ?? []) {
+        const code = region.trim().toUpperCase();
+        if (code && code !== 'XX') codes.add(code);
+      }
+    }
+  }
+  return Array.from(codes).sort();
 }
 
 export interface LinkView {
@@ -322,6 +337,7 @@ export interface CardView {
   trailer?: Work['trailer'];
   trailers?: Work['trailers'];
   channelLabels: string[];
+  availableCountries: string[];
   eligibleLinks: LinkView[];
   primaryLink?: LinkView;
   badgeLink?: LinkView;
@@ -519,6 +535,7 @@ export function buildCardView(
       ? (episode.trailer ? [episode.trailer] : work.trailers)
       : (work.trailers && work.trailers.length > 0 ? work.trailers : (work.trailer ? [work.trailer] : undefined)),
     channelLabels: Array.from(new Set(eligible.map((view) => view.link.channel))),
+    availableCountries: collectAvailableCountries(eligible),
     eligibleLinks: eligible,
     primaryLink,
     badgeLink: singleCountdown ? eligible[0] : undefined,

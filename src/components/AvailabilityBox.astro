@@ -41,23 +41,8 @@ const Heading = headingLevel;
         {t(lang, 'playbackAtBroadcaster')}
       </p>
       <Heading class="mt-1.5 font-display text-lg font-bold tracking-[-0.015em] text-white sm:text-xl">
-        {viewer.country
-          ? t(lang, 'availabilityFor', { country: countryName(viewer.country, lang) })
-          : t(lang, 'genericView')}
+        {t(lang, 'availableLinks')}
       </Heading>
-      {viewer.country ? (
-        <p class="mt-1 inline-flex items-center gap-1.5 text-[0.72rem] text-white/55">
-          <CountryFlag code={viewer.country} lang={lang} class="h-3 w-auto" decorative />
-          {countryName(viewer.country, lang)}
-          {viewer.countrySource !== 'edge' && (
-            <span class="ml-1 rounded bg-warning/15 px-1.5 py-0.5 text-[0.56rem] font-bold uppercase tracking-[0.1em] text-warning">
-              {t(lang, 'regionDemo')}
-            </span>
-          )}
-        </p>
-      ) : (
-        <p class="mt-1.5 text-[0.74rem] leading-relaxed text-white/55">{t(lang, 'regionUnknownBody')}</p>
-      )}
     </div>
   </div>
 

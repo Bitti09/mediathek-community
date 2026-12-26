@@ -2,9 +2,11 @@
 import type { Lang } from '../lib/types';
 import type { CardView, RowLayout } from '../lib/catalog';
 import { themeLabel } from '../lib/catalog';
+import { countryName } from '../lib/countries';
 import { t, watchButtonLabel } from '../lib/i18n';
 import { formatTimeLeft } from '../lib/time';
 import { buildWatchPayload } from '../lib/watch-modal';
+import CountryFlag from './CountryFlag.astro';
 import Icon from './Icon.astro';
 
 interface Props {
@@ -25,6 +27,13 @@ const badge = card.badgeLink;
 const tableLinks = card.tableLinks;
 const shownChannels = card.channelLabels.slice(0, 2);
 const hiddenChannels = Math.max(0, card.channelLabels.length - shownChannels.length);
+const availableCountries = card.availableCountries ?? [];
+const shownCountries = availableCountries.slice(0, 3);
+const hiddenCountries = Math.max(0, availableCountries.length - shownCountries.length);
+const countryTitle = availableCountries.map((c) => countryName(c, lang)).join(', ');
+const wrapRemainingMs = badge?.remainingMs ?? null;
+const showExpiryWrap = Boolean(badge?.link.availability.endsAt && wrapRemainingMs !== null && wrapRemainingMs > 0 && wrapRemainingMs < 3 * 86_400_000);
+const isWrapUrgent = wrapRemainingMs !== null && wrapRemainingMs < 2 * 86_400_000;
 const artIcon = card.targetKind === 'episode' ? 'tv' : card.workKind === 'series' ? 'tv' : 'film';
 
 const isPoster = variant === 'row' && layout === 'poster';
@@ -56,6 +65,7 @@ const previewPayload = {
   primaryUrl: primary?.link.officialUrl ?? null,
   primaryChannel: primary?.link.channel ?? null,
   primaryWatchLabel: primary ? watchButtonLabel(lang, primary.link.channel) : null,
+  availableCountries,
   watchPayload,
   trailer: trailer ? { provider: trailer.provider, key: trailer.key } : null,
   trailers: card.trailers && card.trailers.length > 0 ? card.trailers : null,
@@ -97,67 +107,62 @@ const previewPayload = {
     class="block w-full focus-visible:outline-none"
     aria-label={`${card.title} — ${t(lang, 'details')}`}
   >
-    <div
-      class:list={[
-        'media-card-tile media-card-art relative w-full overflow-hidden rounded-xl ring-1 ring-white/10 group-focus-visible:ring-2 group-focus-visible:ring-primary',
-        aspectClass,
-      ]}
-    >
-      {cardImage ? (
-        <img
-          src={cardImage.src}
-          srcset={cardImage.srcSet}
-          sizes={cardImage.sizes ?? (isPoster ? '202px' : '(min-width: 1280px) 288px, (min-width: 768px) 264px, 70vw')}
-          alt=""
-          width={isPoster ? '342' : '640'}
-          height={isPoster ? '513' : '360'}
-          loading="lazy"
-          decoding="async"
-          class="media-card-img h-full w-full object-cover object-center"
-        />
-      ) : (
-        <div class="flex h-full w-full items-center justify-center">
-          <Icon name={artIcon} class="h-12 w-12 text-white/15" />
-        </div>
-      )}
+    <div class="relative w-full">
+      <div
+        class:list={[
+          'media-card-tile media-card-art relative w-full overflow-hidden rounded-xl ring-1 ring-white/10 group-focus-visible:ring-2 group-focus-visible:ring-primary',
+          aspectClass,
+        ]}
+      >
+        {cardImage ? (
+          <img
+            src={cardImage.src}
+            srcset={cardImage.srcSet}
+            sizes={cardImage.sizes ?? (isPoster ? '202px' : '(min-width: 1280px) 288px, (min-width: 768px) 264px, 70vw')}
+            alt=""
+            width={isPoster ? '342' : '640'}
+            height={isPoster ? '513' : '360'}
+            loading="lazy"
+            decoding="async"
+            class="media-card-img h-full w-full object-cover object-center"
+          />
+        ) : (
+          <div class="flex h-full w-full items-center justify-center">
+            <Icon name={artIcon} class="h-12 w-12 text-white/15" />
+          </div>
+        )}
 
-      {/* Local soft corner vignette + outline rank numeral directly over image */}
-      {isRanked && (
-        <>
-          <div class="rank-corner-scrim pointer-events-none absolute inset-0" aria-hidden="true"></div>
-          <span
-            class="rank-overlay pointer-events-none absolute bottom-1.5 left-2.5 z-10 select-none text-[4.25rem] sm:text-[4.6rem]"
-            aria-hidden="true"
-          >
-            {rank}
-          </span>
-        </>
-      )}
-
-      {/* Signal-only top badges (urgency / episode number — no generic theme tags) */}
-      {(badge?.link.availability.endsAt || (card.leavingSoon && card.latestEndsAt) || episodeShort) && (
-        <div class="pointer-events-none absolute inset-x-2.5 top-2.5 z-10 flex items-start justify-between gap-1.5">
-          {badge && badge.link.availability.endsAt ? (
-            <span class="inline-flex max-w-full items-center gap-1 rounded-full bg-black/70 px-2 py-0.5 text-[0.62rem] font-bold text-warning ring-1 ring-warning/40 backdrop-blur-md">
-              <span class="h-1.5 w-1.5 shrink-0 rounded-full bg-warning" aria-hidden="true"></span>
-              <span class="truncate" data-ends-at={badge.link.availability.endsAt}>
-                {formatTimeLeft(badge.timeLeft, lang)}
-              </span>
+        {/* Local soft corner vignette + outline rank numeral directly over image */}
+        {isRanked && (
+          <>
+            <div class="rank-corner-scrim pointer-events-none absolute inset-0" aria-hidden="true"></div>
+            <span
+              class="rank-overlay pointer-events-none absolute bottom-1.5 left-2.5 z-10 select-none text-[4.25rem] sm:text-[4.6rem]"
+              aria-hidden="true"
+            >
+              {rank}
             </span>
-          ) : card.leavingSoon && card.latestEndsAt ? (
-            <span class="inline-flex items-center gap-1 rounded-full bg-error/90 px-2 py-0.5 text-[0.6rem] font-bold uppercase tracking-wider text-white backdrop-blur-md">
-              <span data-ends-at={card.latestEndsAt}>{formatTimeLeft(card.latestTimeLeft, lang)}</span>
-            </span>
-          ) : (
-            <span></span>
-          )}
+          </>
+        )}
 
-          {episodeShort && (
+        {/* Episode number top-left */}
+        {episodeShort && (
+          <div class="pointer-events-none absolute left-2.5 top-2.5 z-10">
             <span class="shrink-0 rounded-full bg-black/55 px-2 py-0.5 font-mono text-[0.6rem] font-semibold text-white/90 ring-1 ring-white/15 backdrop-blur-md">
               {episodeShort}
             </span>
-          )}
-        </div>
+          </div>
+        )}
+      </div>
+
+      {/* Semi-3D folded right-side expiry wrap (< 3 days only) */}
+      {showExpiryWrap && badge?.link.availability.endsAt && (
+        <span
+          class:list={['mc-wrap', isWrapUrgent && 'mc-wrap-urgent']}
+          data-ends-at={badge.link.availability.endsAt}
+        >
+          {formatTimeLeft(badge.timeLeft, lang)}
+        </span>
       )}
     </div>
 
@@ -181,6 +186,20 @@ const previewPayload = {
                 {hiddenChannels > 0 ? ` +${hiddenChannels}` : ''}
               </span>
             </>
+          )}
+          {shownCountries.length > 0 && (
+            <span
+              class="inline-flex shrink-0 items-center gap-1 rounded-full border border-white/12 bg-white/[0.08] px-1.5 py-0.5"
+              title={countryTitle}
+              aria-label={countryTitle}
+            >
+              {shownCountries.map((code) => (
+                <CountryFlag code={code} lang={lang} class="h-2.5 w-auto" decorative />
+              ))}
+              {hiddenCountries > 0 && (
+                <span class="text-[0.58rem] font-semibold text-white/75">+{hiddenCountries}</span>
+              )}
+            </span>
           )}
           {card.year && (
             <span class="ml-auto shrink-0 tabular-nums text-white/60">

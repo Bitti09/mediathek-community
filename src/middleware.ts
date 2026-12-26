@@ -93,7 +93,6 @@ export const onRequest = defineMiddleware(async (context, next) => {
       }
     } else if (response.status === 200 && contentType.includes('text/html') && !response.headers.has('cache-control')) {
       response.headers.set('cache-control', 'public, max-age=0, s-maxage=60, stale-while-revalidate=300');
-      response.headers.append('vary', 'CDN-RequestCountryCode');
     }
   }
 
