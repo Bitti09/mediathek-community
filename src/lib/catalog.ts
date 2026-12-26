@@ -1,5 +1,5 @@
 import type { Database } from '@bunny.net/database-client';
-import { readCatalogParts, type CatalogParts } from './catalog-db';
+import { readCatalogFingerprint, readCatalogParts, type CatalogParts } from './catalog-db';
 import { getTrendingWorkIds } from './stats';
 import type {
   Availability,
@@ -153,8 +153,10 @@ export function assembleCatalog(parts: CatalogParts & { loadedFiles: string[] })
 
 let catalogCache: Catalog | null = null;
 let catalogLoadedAt = 0;
+let catalogFingerprint: string | null = null;
 let inFlightRefresh: Promise<void> | null = null;
 let trendingWorkIdsCache: string[] = [];
+const searchItemsCache = new Map<string, { at: number; items: SearchItem[] }>();
 
 /** How long one Edge Script isolate keeps the DB catalog before re-reading it. */
 export const CATALOG_DB_TTL_MS = import.meta.env.DEV ? 0 : 60_000;
@@ -169,8 +171,9 @@ export function isDemoMode(catalog: Catalog = getCatalog()): boolean {
 
 /**
  * Rebuild the catalog from the normalized Bunny Database tables at most every
- * `maxAgeMs`. Concurrent callers share a single in-flight refresh to avoid
- * stampeding the database. No YAML fallback is used.
+ * `maxAgeMs`. When warm, checks a cheap 1-query fingerprint first so unchanged
+ * isolates skip the full table reload. Concurrent callers share one in-flight
+ * refresh. No YAML fallback is used.
  */
 export async function refreshCatalogFromDb(db: Database, maxAgeMs: number = CATALOG_DB_TTL_MS): Promise<void> {
   if (catalogCache && Date.now() - catalogLoadedAt < maxAgeMs) return;
@@ -178,9 +181,22 @@ export async function refreshCatalogFromDb(db: Database, maxAgeMs: number = CATA
 
   inFlightRefresh = (async () => {
     try {
-      const [parts, trendingIds] = await Promise.all([
+      if (catalogCache && catalogFingerprint !== null) {
+        const [nextFingerprint, trendingIds] = await Promise.all([
+          readCatalogFingerprint(db).catch(() => null),
+          getTrendingWorkIds(db, 14, MAX_ROW_CARDS, 3).catch(() => trendingWorkIdsCache),
+        ]);
+        trendingWorkIdsCache = trendingIds;
+        if (nextFingerprint !== null && nextFingerprint === catalogFingerprint) {
+          catalogLoadedAt = Date.now();
+          return;
+        }
+      }
+
+      const [parts, trendingIds, nextFingerprint] = await Promise.all([
         readCatalogParts(db),
         getTrendingWorkIds(db, 14, MAX_ROW_CARDS, 3).catch(() => [] as string[]),
+        readCatalogFingerprint(db).catch(() => null),
       ]);
       const loadedFiles = [
         ...parts.works.map((work) => `db:works/${work.id}`),
@@ -191,7 +207,9 @@ export async function refreshCatalogFromDb(db: Database, maxAgeMs: number = CATA
       ];
       catalogCache = assembleCatalog({ ...parts, loadedFiles });
       trendingWorkIdsCache = trendingIds;
+      catalogFingerprint = nextFingerprint;
       catalogLoadedAt = Date.now();
+      searchItemsCache.clear();
     } finally {
       inFlightRefresh = null;
     }
@@ -914,6 +932,9 @@ export interface SearchItem {
   themes: string[];
   genres: string[];
   channels: string[];
+  audioLanguages: string[];
+  subtitleLanguages: string[];
+  qualities: string[];
   image?: string;
   leavingSoon: boolean;
   latestEndsAt?: string;
@@ -926,6 +947,13 @@ export interface SearchItem {
 }
 
 export function buildSearchItems(catalog: Catalog, viewer: Viewer): SearchItem[] {
+  const canCache = catalog === catalogCache && CATALOG_DB_TTL_MS > 0;
+  const cacheKey = `${viewer.lang}:${viewer.country ?? 'none'}`;
+  if (canCache) {
+    const cached = searchItemsCache.get(cacheKey);
+    if (cached && Date.now() - cached.at < CATALOG_DB_TTL_MS) return cached.items;
+  }
+
   const items: SearchItem[] = [];
   for (const work of catalog.works) {
     const card = buildCardView(catalog, { kind: 'work', id: work.id }, viewer);
@@ -945,6 +973,27 @@ export function buildSearchItems(catalog: Catalog, viewer: Viewer): SearchItem[]
       themes: work.themes.map((theme) => THEME_LABELS[theme][viewer.lang]),
       genres: work.genres ?? [],
       channels: Array.from(new Set(card.eligibleLinks.map((view) => view.link.channel))),
+      audioLanguages: Array.from(
+        new Set(
+          card.eligibleLinks.flatMap((view) =>
+            (view.link.technical?.audio ?? []).map((track) => track.language.toLowerCase()),
+          ),
+        ),
+      ).sort(),
+      subtitleLanguages: Array.from(
+        new Set(
+          card.eligibleLinks.flatMap((view) =>
+            (view.link.technical?.subtitles ?? []).map((code) => code.toLowerCase()),
+          ),
+        ),
+      ).sort(),
+      qualities: Array.from(
+        new Set(
+          card.eligibleLinks
+            .map((view) => view.link.technical?.quality)
+            .filter((q): q is NonNullable<typeof q> => Boolean(q)),
+        ),
+      ),
       image: card.image?.src,
       leavingSoon: card.leavingSoon,
       latestEndsAt: card.latestEndsAt,
@@ -953,6 +1002,9 @@ export function buildSearchItems(catalog: Catalog, viewer: Viewer): SearchItem[]
       crewIds: uniqueIds(crew),
       peopleNames,
     });
+  }
+  if (canCache) {
+    searchItemsCache.set(cacheKey, { at: Date.now(), items });
   }
   return items;
 }

@@ -1,11 +1,14 @@
 import { defineMiddleware } from 'astro:middleware';
 import { refreshCatalogFromDb } from './lib/catalog';
 import { getDb } from './lib/db';
+import { isOutOfScope } from './lib/geo-scope';
 import { THEME_ACCENT_SCRIPT } from './lib/theme-script';
+import { resolveViewerCountry } from './lib/viewer';
 
 const SKIP_REFRESH_PREFIXES = ['/api/hit', '/_image', '/favicon'];
 const NO_STORE_PATHS = new Set(['/', '/api/hit', '/api/suggest']);
 const NO_STORE_PREFIXES = ['/de/schlage-vor', '/en/suggest'];
+const CACHEABLE_API_PATHS = new Set(['/api/search-index']);
 
 /** CSP hash of the one inline executable script (see `theme-script.ts`). */
 const THEME_ACCENT_HASH: Promise<string> = crypto.subtle
@@ -53,6 +56,7 @@ async function securityHeaders(): Promise<Record<string, string>> {
 }
 
 function isNoStorePath(pathname: string): boolean {
+  if (CACHEABLE_API_PATHS.has(pathname)) return false;
   if (NO_STORE_PATHS.has(pathname)) return true;
   if (pathname.startsWith('/api/')) return true;
   return NO_STORE_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
@@ -65,7 +69,10 @@ function isNoStorePath(pathname: string): boolean {
  */
 export const onRequest = defineMiddleware(async (context, next) => {
   const { pathname } = context.url;
-  const skipRefresh = SKIP_REFRESH_PREFIXES.some((prefix) => pathname.startsWith(prefix));
+  const isCatalogPage = pathname.startsWith('/de/') || pathname.startsWith('/en/');
+  const { country } = resolveViewerCountry(context.request, { dev: import.meta.env.DEV });
+  const skipOutOfScope = isCatalogPage && isOutOfScope(country);
+  const skipRefresh = skipOutOfScope || SKIP_REFRESH_PREFIXES.some((prefix) => pathname.startsWith(prefix));
 
   if (!skipRefresh) {
     const db = getDb();

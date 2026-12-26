@@ -292,12 +292,95 @@ function creditFrom(row: CreditRow): CreditPerson {
   return out as unknown as CreditPerson;
 }
 
+const ACTIVE_LINKS_SUBQUERY = "SELECT id FROM links WHERE avail_state IS NULL OR avail_state != 'ended'";
+
+/**
+ * Cheap single-query fingerprint covering every entity table's row count and
+ * latest `updated_at`. Lets warm isolates skip the full 20-table reload when
+ * nothing has changed.
+ */
+export async function readCatalogFingerprint(db: Database): Promise<string> {
+  const rows = await db
+    .prepare<{ tbl: string; cnt: number; max_u: string | null }>(
+      `SELECT 'w' AS tbl, COUNT(*) AS cnt, MAX(updated_at) AS max_u FROM works
+       UNION ALL SELECT 'e', COUNT(*), MAX(updated_at) FROM episodes
+       UNION ALL SELECT 'l', COUNT(*), MAX(updated_at) FROM links
+       UNION ALL SELECT 'c', COUNT(*), MAX(updated_at) FROM collections
+       UNION ALL SELECT 'p', COUNT(*), MAX(updated_at) FROM pages
+       UNION ALL SELECT 'v', COUNT(*), MAX(updated_at) FROM live_entries`,
+    )
+    .all();
+  return (rows ?? []).map((r) => `${r.tbl}:${r.cnt}:${r.max_u ?? ''}`).join('|');
+}
+
 /**
  * Read every catalog table and rebuild the domain entities. The result feeds
  * `assembleCatalog`, so serving from the DB behaves exactly like the bundled
- * YAML. All reads happen in one batched transaction.
+ * YAML. All reads happen in one batched transaction (with a fallback only if
+ * optional migration tables are missing).
  */
 export async function readCatalogParts(db: Database): Promise<CatalogParts> {
+  const baseStatements = [
+    db.prepare<WorkRow>('SELECT * FROM works'),
+    db.prepare<ThemeRow>('SELECT * FROM work_themes ORDER BY work_id, position'),
+    db.prepare<TagRow>('SELECT * FROM work_tags ORDER BY work_id, position'),
+    db.prepare<CountryRow>('SELECT * FROM work_origin_countries ORDER BY work_id, position'),
+    db.prepare<BroadcasterSeriesRow>('SELECT * FROM work_broadcaster_series ORDER BY work_id, position'),
+    db.prepare<CreditRow>('SELECT * FROM credits ORDER BY work_id, role, position'),
+    db.prepare<EpisodeRow>('SELECT * FROM episodes'),
+    db.prepare<LinkRow>("SELECT * FROM links WHERE avail_state IS NULL OR avail_state != 'ended'"),
+    db.prepare<{ link_id: string; code: string }>(
+      `SELECT * FROM link_regions WHERE link_id IN (${ACTIVE_LINKS_SUBQUERY}) ORDER BY link_id, position`,
+    ),
+    db.prepare<{ link_id: string; language: string; kind: string; source_tag: string | null }>(
+      `SELECT * FROM link_audio WHERE link_id IN (${ACTIVE_LINKS_SUBQUERY}) ORDER BY link_id, position`,
+    ),
+    db.prepare<{ link_id: string; language: string }>(
+      `SELECT * FROM link_subtitles WHERE link_id IN (${ACTIVE_LINKS_SUBQUERY}) ORDER BY link_id, position`,
+    ),
+    db.prepare<CollectionRow>('SELECT * FROM collections'),
+    db.prepare<{
+      collection_id: string;
+      target_work_id: string | null;
+      target_episode_id: string | null;
+      note_de: string | null;
+      note_en: string | null;
+    }>('SELECT * FROM collection_items ORDER BY collection_id, position'),
+    db.prepare<{ key: string }>('SELECT * FROM pages'),
+    db.prepare<{ page_key: string; row_key: string }>('SELECT * FROM page_rows ORDER BY page_key, position'),
+    db.prepare<LiveRow>('SELECT * FROM live_entries'),
+    db.prepare<{ live_id: string; topic: string }>('SELECT * FROM live_topics ORDER BY live_id, position'),
+    db.prepare<{ live_id: string; code: string }>('SELECT * FROM live_regions ORDER BY live_id, position'),
+  ];
+
+  let results;
+  let genreRows: GenreRow[] = [];
+  let trailerRows: WorkTrailerRow[] = [];
+  try {
+    results = await db.batch([
+      ...baseStatements,
+      db.prepare<GenreRow>('SELECT work_id, genre FROM work_genres ORDER BY work_id, position'),
+      db.prepare<WorkTrailerRow>(
+        'SELECT work_id, position, provider, key, name, type, language, official FROM work_trailers ORDER BY work_id, position',
+      ),
+    ]);
+    genreRows = (results[18]?.rows as GenreRow[]) ?? [];
+    trailerRows = (results[19]?.rows as WorkTrailerRow[]) ?? [];
+  } catch {
+    // Optional tables (work_genres / work_trailers) may not be migrated yet.
+    results = await db.batch(baseStatements);
+    try {
+      genreRows = (await db.prepare<GenreRow>('SELECT work_id, genre FROM work_genres ORDER BY work_id, position').all()) ?? [];
+    } catch {}
+    try {
+      trailerRows = (
+        await db.prepare<WorkTrailerRow>(
+          'SELECT work_id, position, provider, key, name, type, language, official FROM work_trailers ORDER BY work_id, position',
+        ).all()
+      ) ?? [];
+    } catch {}
+  }
+
   const [
     worksResult,
     themesResult,
@@ -317,34 +400,34 @@ export async function readCatalogParts(db: Database): Promise<CatalogParts> {
     liveResult,
     liveTopicsResult,
     liveRegionsResult,
-  ] = await db.batch([
-    db.prepare<WorkRow>('SELECT * FROM works'),
-    db.prepare<ThemeRow>('SELECT * FROM work_themes ORDER BY work_id, position'),
-    db.prepare<TagRow>('SELECT * FROM work_tags ORDER BY work_id, position'),
-    db.prepare<CountryRow>('SELECT * FROM work_origin_countries ORDER BY work_id, position'),
-    db.prepare<BroadcasterSeriesRow>('SELECT * FROM work_broadcaster_series ORDER BY work_id, position'),
-    db.prepare<CreditRow>('SELECT * FROM credits ORDER BY work_id, role, position'),
-    db.prepare<EpisodeRow>('SELECT * FROM episodes'),
-    db.prepare<LinkRow>('SELECT * FROM links'),
-    db.prepare<{ link_id: string; code: string }>('SELECT * FROM link_regions ORDER BY link_id, position'),
-    db.prepare<{ link_id: string; language: string; kind: string; source_tag: string | null }>(
-      'SELECT * FROM link_audio ORDER BY link_id, position',
-    ),
-    db.prepare<{ link_id: string; language: string }>('SELECT * FROM link_subtitles ORDER BY link_id, position'),
-    db.prepare<CollectionRow>('SELECT * FROM collections'),
-    db.prepare<{
-      collection_id: string;
-      target_work_id: string | null;
-      target_episode_id: string | null;
-      note_de: string | null;
-      note_en: string | null;
-    }>('SELECT * FROM collection_items ORDER BY collection_id, position'),
-    db.prepare<{ key: string }>('SELECT * FROM pages'),
-    db.prepare<{ page_key: string; row_key: string }>('SELECT * FROM page_rows ORDER BY page_key, position'),
-    db.prepare<LiveRow>('SELECT * FROM live_entries'),
-    db.prepare<{ live_id: string; topic: string }>('SELECT * FROM live_topics ORDER BY live_id, position'),
-    db.prepare<{ live_id: string; code: string }>('SELECT * FROM live_regions ORDER BY live_id, position'),
-  ]);
+  ] = results as unknown as [
+    { rows: WorkRow[] },
+    { rows: ThemeRow[] },
+    { rows: TagRow[] },
+    { rows: CountryRow[] },
+    { rows: BroadcasterSeriesRow[] },
+    { rows: CreditRow[] },
+    { rows: EpisodeRow[] },
+    { rows: LinkRow[] },
+    { rows: { link_id: string; code: string }[] },
+    { rows: { link_id: string; language: string; kind: string; source_tag: string | null }[] },
+    { rows: { link_id: string; language: string }[] },
+    { rows: CollectionRow[] },
+    {
+      rows: {
+        collection_id: string;
+        target_work_id: string | null;
+        target_episode_id: string | null;
+        note_de: string | null;
+        note_en: string | null;
+      }[];
+    },
+    { rows: { key: string }[] },
+    { rows: { page_key: string; row_key: string }[] },
+    { rows: LiveRow[] },
+    { rows: { live_id: string; topic: string }[] },
+    { rows: { live_id: string; code: string }[] },
+  ];
 
   const themesByWork = groupByParent(themesResult.rows, (r) => r.work_id);
   const tagsByWork = groupByParent(tagsResult.rows, (r) => r.work_id);
@@ -358,24 +441,8 @@ export async function readCatalogParts(db: Database): Promise<CatalogParts> {
   const rowsByPage = groupByParent(pageRowsResult.rows, (r) => r.page_key);
   const topicsByLive = groupByParent(liveTopicsResult.rows, (r) => r.live_id);
   const regionsByLive = groupByParent(liveRegionsResult.rows, (r) => r.live_id);
-
-  let genresByWork = new Map<string, GenreRow[]>();
-  try {
-    const genreRows = await db.prepare<GenreRow>('SELECT work_id, genre FROM work_genres ORDER BY work_id, position').all();
-    genresByWork = groupByParent(genreRows ?? [], (r) => r.work_id);
-  } catch {
-    // Table may not be migrated yet; omit genres cleanly.
-  }
-
-  let trailersByWork = new Map<string, WorkTrailerRow[]>();
-  try {
-    const trailerRows = await db.prepare<WorkTrailerRow>(
-      'SELECT work_id, position, provider, key, name, type, language, official FROM work_trailers ORDER BY work_id, position',
-    ).all();
-    trailersByWork = groupByParent(trailerRows ?? [], (r) => r.work_id);
-  } catch {
-    // Table may not be migrated yet; fall back to single work.trailer cleanly.
-  }
+  const genresByWork = groupByParent(genreRows, (r) => r.work_id);
+  const trailersByWork = groupByParent(trailerRows, (r) => r.work_id);
 
   const works: Work[] = worksResult.rows.map((row) => {
     const work: Work = {
