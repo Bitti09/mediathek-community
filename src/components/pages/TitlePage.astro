@@ -2,6 +2,7 @@
 import type { Lang, Work } from '../../lib/types';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import AvailabilityBox from '../AvailabilityBox.astro';
+import CountryFlag from '../CountryFlag.astro';
 import Icon from '../Icon.astro';
 import MediaRow from '../MediaRow.astro';
 import NotFoundPage from './NotFoundPage.astro';
@@ -259,6 +260,25 @@ const hasPeople = cast.length > 0 || crew.length > 0;
                         {workCard.channelLabels.length > 3 && (
                           <span class="rounded border border-white/15 bg-black/45 px-1.5 py-0.5 text-[0.68rem] font-bold text-white/75">
                             +{workCard.channelLabels.length - 3}
+                          </span>
+                        )}
+                      </span>
+                    </>
+                  )}
+                  {workCard && workCard.availableCountries.length > 0 && (
+                    <>
+                      <span class="h-1 w-1 rounded-full bg-white/35" aria-hidden="true"></span>
+                      <span
+                        class="inline-flex items-center gap-1 rounded-full border border-white/20 bg-black/45 px-2 py-0.5"
+                        title={workCard.availableCountries.map((c) => countryName(c, lang)).join(', ')}
+                        aria-label={workCard.availableCountries.map((c) => countryName(c, lang)).join(', ')}
+                      >
+                        {workCard.availableCountries.slice(0, 3).map((code) => (
+                          <CountryFlag code={code} lang={lang} class="h-3 w-auto" decorative />
+                        ))}
+                        {workCard.availableCountries.length > 3 && (
+                          <span class="text-[0.68rem] font-bold text-white/75">
+                            +{workCard.availableCountries.length - 3}
                           </span>
                         )}
                       </span>
