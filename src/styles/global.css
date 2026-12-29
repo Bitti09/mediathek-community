@@ -138,17 +138,17 @@ html[data-accent="coral"] {
     display: none;
   }
 
+  :root {
+    --site-header-height: 7.25rem;
+  }
+  @media (min-width: 1024px) {
+    :root {
+      --site-header-height: 4.25rem;
+    }
+  }
   /* Floating frosted-glass header shell */
   .site-header {
     transition: padding 240ms ease, background-color 240ms ease, border-color 240ms ease;
-  }
-  .site-header {
-    --site-header-height: 7.25rem;
-  }
-  @media (min-width: 640px) {
-    .site-header {
-      --site-header-height: 5.5rem;
-    }
   }
   /* Fixed header overlay pages: reserve the real header height (1 or 2 pill rows + demo banner) */
   .header-offset {
