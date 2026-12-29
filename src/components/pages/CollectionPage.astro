@@ -36,8 +36,8 @@ const coverImg = result?.cover
   : null;
 
 const rawSort = Astro.url.searchParams.get('sort');
-const sortMode: 'added-desc' | 'year-desc' | 'year-asc' =
-  rawSort === 'year-desc' ? 'year-desc' : rawSort === 'year-asc' ? 'year-asc' : 'added-desc';
+const sortMode: 'year-desc' | 'year-asc' | 'added-desc' =
+  rawSort === 'year-asc' ? 'year-asc' : rawSort === 'added-desc' ? 'added-desc' : 'year-desc';
 
 const sortedCards = result ? [...result.cards] : [];
 if (sortMode === 'added-desc') {
@@ -48,10 +48,10 @@ if (sortMode === 'added-desc') {
   sortedCards.sort((a, b) => (a.year ?? Infinity) - (b.year ?? Infinity));
 }
 
-const sortOptions: { key: 'added-desc' | 'year-desc' | 'year-asc'; label: string; href: string }[] = [
-  { key: 'added-desc', label: t(lang, 'collectionSortAddedDesc'), href: Astro.url.pathname },
-  { key: 'year-desc', label: t(lang, 'collectionSortYearDesc'), href: `${Astro.url.pathname}?sort=year-desc` },
+const sortOptions: { key: 'year-desc' | 'year-asc' | 'added-desc'; label: string; href: string }[] = [
+  { key: 'year-desc', label: t(lang, 'collectionSortYearDesc'), href: Astro.url.pathname },
   { key: 'year-asc', label: t(lang, 'collectionSortYearAsc'), href: `${Astro.url.pathname}?sort=year-asc` },
+  { key: 'added-desc', label: t(lang, 'collectionSortAddedDesc'), href: `${Astro.url.pathname}?sort=added-desc` },
 ];
 ---
 
