@@ -182,6 +182,10 @@ export interface Collection {
   title: LocalizedText;
   description?: LocalizedText;
   active?: CollectionActiveWindow;
+  coverTarget?: {
+    kind: CollectionTargetKind;
+    id: string;
+  };
   items: CollectionItem[];
 }
 

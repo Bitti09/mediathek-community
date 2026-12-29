@@ -7,9 +7,10 @@ import RegionBar from '../RegionBar.astro';
 import NotFoundPage from './NotFoundPage.astro';
 import ScopeNotice from '../ScopeNotice.astro';
 import { getCatalog, getCollectionView } from '../../lib/catalog';
+import { imageSource } from '../../lib/images';
 import { isOutOfScope } from '../../lib/geo-scope';
 import { localized, otherLang, t } from '../../lib/i18n';
-import { alternateLangPath } from '../../lib/routes';
+import { alternateLangPath, collectionsPath } from '../../lib/routes';
 import { viewerFromRequest } from '../../lib/viewer';
 
 interface Props {
@@ -30,6 +31,9 @@ if (!result && !gated) {
 const altHref = alternateLangPath(Astro.url.pathname, otherLang(lang));
 const title = result ? localized(result.collection.title, lang, id) : t(lang, 'notFoundTitle');
 const description = result ? localized(result.collection.description, lang) : '';
+const coverImg = result?.cover
+  ? imageSource(result.cover.backdropPath || result.cover.posterPath, result.cover.backdropPath ? 'backdrop' : 'poster')
+  : null;
 ---
 
 {
@@ -43,17 +47,26 @@ const description = result ? localized(result.collection.description, lang) : ''
       title={title}
       description={description || t(lang, 'footerDisclaimer')}
       altHref={altHref}
+      active="collections"
       country={viewer.country}
       countrySource={viewer.countrySource}
       statTarget={{ type: 'collection', id: `collection:${id}` }}
     >
       <header class="relative overflow-hidden border-b border-white/[0.08] bg-[#141414]">
+        {coverImg && (
+          <img
+            src={coverImg.src}
+            alt=""
+            class="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-25 blur-[2px]"
+            loading="eager"
+          />
+        )}
+        <div class="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,rgba(20,20,20,0.45)_0%,rgba(20,20,20,0.92)_100%)]"></div>
         <div class="pointer-events-none absolute inset-0 bg-[radial-gradient(65%_130%_at_18%_0%,rgba(229,9,20,0.14),transparent_60%)]"></div>
         <div class="relative mx-auto max-w-[1760px] px-4 pb-8 pt-9 sm:px-6 sm:pb-10 sm:pt-11 lg:px-12">
-          <p class="eyebrow flex items-center gap-2 text-primary">
-            <span class="h-1.5 w-1.5 rounded-full bg-primary"></span>
-            {lang === 'de' ? 'Sammlung' : 'Collection'}
-          </p>
+          <a href={collectionsPath(lang)} class="inline-flex items-center gap-1.5 text-[0.72rem] font-bold uppercase tracking-[0.14em] text-primary hover:underline">
+            ← {t(lang, 'collectionBack')}
+          </a>
           <h1 class="mt-2.5 max-w-4xl text-balance font-display text-[2.3rem] font-extrabold leading-[1.02] tracking-[-0.03em] text-white sm:text-5xl">
             {title}
           </h1>

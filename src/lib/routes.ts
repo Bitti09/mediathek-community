@@ -4,6 +4,7 @@ import { sectionSlug, type SectionKey } from './sections';
 export const SEGMENTS = {
   title: { de: 'titel', en: 'title' },
   collection: { de: 'sammlung', en: 'collection' },
+  collections: { de: 'sammlungen', en: 'collections' },
   search: { de: 'suche', en: 'search' },
   suggest: { de: 'schlage-vor', en: 'suggest' },
   about: { de: 'ueber', en: 'about' },
@@ -32,6 +33,10 @@ export function episodePath(lang: Lang, seriesSlug: string, episodeId: string): 
 
 export function collectionPath(lang: Lang, id: string): string {
   return `/${lang}/${SEGMENTS.collection[lang]}/${id}/`;
+}
+
+export function collectionsPath(lang: Lang): string {
+  return `/${lang}/${SEGMENTS.collections[lang]}/`;
 }
 
 export function searchPath(lang: Lang): string {
@@ -83,7 +88,7 @@ export function alternateLangPath(pathname: string, targetLang: Lang): string {
     return `/${targetLang}/${sectionSlug(targetLang, sectionSlugMatch)}/${rest.slice(1).join('/')}${pathname.endsWith('/') ? '/' : ''}`;
   }
 
-  for (const kind of ['title', 'collection', 'search', 'suggest', 'about', 'imprint', 'privacy', 'year', 'person'] as const) {
+  for (const kind of ['title', 'collection', 'collections', 'search', 'suggest', 'about', 'imprint', 'privacy', 'year', 'person'] as const) {
     if (rest[0] === SEGMENTS[kind][sourceLang]) {
       const mapped = `/${targetLang}/${SEGMENTS[kind][targetLang]}/${rest.slice(1).join('/')}`;
       return `${mapped}${pathname.endsWith('/') && !mapped.endsWith('/') ? '/' : ''}`;

@@ -646,14 +646,36 @@ export async function readCatalogParts(db: Database): Promise<CatalogParts> {
   }
 
   let demoMode = true;
+  let collectionCovers: Record<string, { kind: 'work' | 'episode'; id: string }> = {};
   try {
-    const metaRows = await db.prepare<{ value: string }>('SELECT value FROM catalog_meta WHERE key = ?').bind('demo_mode').all();
-    const raw = metaRows?.[0]?.value;
-    if (raw !== undefined && raw !== null) {
-      demoMode = !['false', '0', 'off', 'no'].includes(String(raw).trim().toLowerCase());
+    const metaRows = await db
+      .prepare<{ key: string; value: string }>('SELECT key, value FROM catalog_meta WHERE key IN (?, ?)')
+      .bind('demo_mode', 'collection_covers')
+      .all();
+    for (const row of metaRows ?? []) {
+      if (row.key === 'demo_mode' && row.value !== undefined && row.value !== null) {
+        demoMode = !['false', '0', 'off', 'no'].includes(String(row.value).trim().toLowerCase());
+      } else if (row.key === 'collection_covers' && row.value) {
+        try {
+          const parsed = JSON.parse(String(row.value));
+          if (parsed && typeof parsed === 'object') collectionCovers = parsed;
+        } catch {
+          // Ignore malformed JSON
+        }
+      }
     }
   } catch {
-    // Default safely to true if catalog_meta cannot be read yet.
+    // Default safely if catalog_meta cannot be read yet.
+  }
+
+  for (const collection of collections) {
+    const cover = collectionCovers[collection.id];
+    if (cover && typeof cover.id === 'string' && cover.id) {
+      collection.coverTarget = {
+        kind: cover.kind === 'episode' ? 'episode' : 'work',
+        id: cover.id,
+      };
+    }
   }
 
   return { works, episodes, links, collections, pages, live, people, demoMode };

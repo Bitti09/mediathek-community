@@ -1,0 +1,10 @@
+---
+import CollectionsPage from '../../components/pages/CollectionsPage.astro';
+import NotFoundPage from '../../components/pages/NotFoundPage.astro';
+import { isLang } from '../../lib/i18n';
+
+const lang = isLang(Astro.params.lang) ? Astro.params.lang : null;
+if (!lang) Astro.response.status = 404;
+---
+
+{lang ? <CollectionsPage lang={lang} /> : <NotFoundPage lang="en" />}

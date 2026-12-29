@@ -3,10 +3,10 @@ import type { Lang } from '../lib/types';
 import { t } from '../lib/i18n';
 import { isDemoMode } from '../lib/catalog';
 import { SECTION_KEYS, SECTION_META, type SectionKey } from '../lib/sections';
-import { homePath, livePath, searchPath, sectionPath } from '../lib/routes';
+import { collectionsPath, homePath, livePath, searchPath, sectionPath } from '../lib/routes';
 import Icon from './Icon.astro';
 
-type ActiveNav = 'home' | SectionKey | 'live' | 'search' | 'suggest' | 'about' | 'imprint' | 'privacy' | null;
+type ActiveNav = 'home' | SectionKey | 'collections' | 'live' | 'search' | 'suggest' | 'about' | 'imprint' | 'privacy' | null;
 
 interface Props {
   lang: Lang;
@@ -28,6 +28,7 @@ const navItems: { key: ActiveNav; label: string; href: string }[] = [
     label: SECTION_META[key].title[lang],
     href: sectionPath(lang, key),
   })),
+  { key: 'collections', label: t(lang, 'navCollections'), href: collectionsPath(lang) },
   { key: 'live', label: t(lang, 'navLive'), href: livePath(lang) },
 ];
 ---

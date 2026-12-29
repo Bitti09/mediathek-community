@@ -745,14 +745,65 @@ export function getHeroCards(catalog: Catalog, viewer: Viewer, page: PageKey): C
   return cards;
 }
 
+function resolveCollectionTargetImage(
+  catalog: Catalog,
+  target: { kind: 'work' | 'episode'; id: string } | undefined,
+): { backdropPath?: string; posterPath?: string } | null {
+  if (!target?.id) return null;
+  if (target.kind === 'episode') {
+    const ep = catalog.episodesById.get(target.id);
+    const series = ep ? catalog.worksById.get(ep.seriesId) : undefined;
+    const backdropPath = ep?.images?.backdropPath ?? ep?.images?.stillPath ?? series?.images?.backdropPath;
+    const posterPath = ep?.images?.posterPath ?? series?.images?.posterPath;
+    return backdropPath || posterPath ? { backdropPath, posterPath } : null;
+  }
+  const work = catalog.worksById.get(target.id);
+  if (!work?.images) return null;
+  const { backdropPath, posterPath } = work.images;
+  return backdropPath || posterPath ? { backdropPath, posterPath } : null;
+}
+
+export function getCollectionCoverImage(
+  catalog: Catalog,
+  collection: Collection,
+): { backdropPath?: string; posterPath?: string } | null {
+  const explicit = resolveCollectionTargetImage(catalog, collection.coverTarget);
+  if (explicit) return explicit;
+  for (const item of collection.items ?? []) {
+    const img = resolveCollectionTargetImage(catalog, item.target);
+    if (img) return img;
+  }
+  return null;
+}
+
+export interface CollectionSummaryView {
+  collection: Collection;
+  itemCount: number;
+  cover: { backdropPath?: string; posterPath?: string } | null;
+}
+
+export function getCollectionsIndexView(catalog: Catalog, viewer: Viewer): CollectionSummaryView[] {
+  return catalog.collections
+    .filter((c) => isCollectionActive(c, viewer.now))
+    .map((collection) => ({
+      collection,
+      itemCount: collectionCards(catalog, viewer, collection.id).length,
+      cover: getCollectionCoverImage(catalog, collection),
+    }));
+}
+
 export function getCollectionView(
   catalog: Catalog,
   viewer: Viewer,
   id: string,
-): { collection: Collection; cards: CardView[] } | null {
+): { collection: Collection; cards: CardView[]; cover: { backdropPath?: string; posterPath?: string } | null } | null {
   const collection = catalog.collectionsById.get(id);
   if (!collection || !isCollectionActive(collection, viewer.now)) return null;
-  return { collection, cards: collectionCards(catalog, viewer, id) };
+  return {
+    collection,
+    cards: collectionCards(catalog, viewer, id),
+    cover: getCollectionCoverImage(catalog, collection),
+  };
 }
 
 // ---------------------------------------------------------------------------
