@@ -34,6 +34,32 @@ const description = result ? localized(result.collection.description, lang) : ''
 const coverImg = result?.cover
   ? imageSource(result.cover.backdropPath || result.cover.posterPath, result.cover.backdropPath ? 'backdrop' : 'poster')
   : null;
+
+const rawSort = Astro.url.searchParams.get('sort');
+const sortMode: 'curated' | 'added-desc' | 'year-desc' | 'year-asc' =
+  rawSort === 'added-desc'
+    ? 'added-desc'
+    : rawSort === 'year-desc'
+      ? 'year-desc'
+      : rawSort === 'year-asc'
+        ? 'year-asc'
+        : 'curated';
+
+const sortedCards = result ? [...result.cards] : [];
+if (sortMode === 'added-desc') {
+  sortedCards.sort((a, b) => (Date.parse(b.addedAt ?? '') || 0) - (Date.parse(a.addedAt ?? '') || 0));
+} else if (sortMode === 'year-desc') {
+  sortedCards.sort((a, b) => (b.year ?? -Infinity) - (a.year ?? -Infinity));
+} else if (sortMode === 'year-asc') {
+  sortedCards.sort((a, b) => (a.year ?? Infinity) - (b.year ?? Infinity));
+}
+
+const sortOptions: { key: 'curated' | 'added-desc' | 'year-desc' | 'year-asc'; label: string; href: string }[] = [
+  { key: 'curated', label: t(lang, 'collectionSortCurated'), href: Astro.url.pathname },
+  { key: 'added-desc', label: t(lang, 'collectionSortAddedDesc'), href: `${Astro.url.pathname}?sort=added-desc` },
+  { key: 'year-desc', label: t(lang, 'collectionSortYearDesc'), href: `${Astro.url.pathname}?sort=year-desc` },
+  { key: 'year-asc', label: t(lang, 'collectionSortYearAsc'), href: `${Astro.url.pathname}?sort=year-asc` },
+];
 ---
 
 {
@@ -84,12 +110,33 @@ const coverImg = result?.cover
       <RegionBar lang={lang} viewer={viewer} />
 
       <div class="mx-auto max-w-[1760px] px-4 pb-12 pt-5 sm:px-6 lg:px-12">
-        {result.cards.length === 0 ? (
+        {sortedCards.length === 0 ? (
           <EmptyState icon="sparkle" title={t(lang, 'collectionEmpty')} accent="#38bdf8" accent2="#f5b544" />
         ) : (
-          <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
-            {result.cards.map((card) => <MediaCard card={card} lang={lang} variant="grid" />)}
-          </div>
+          <>
+            <div class="mb-4 flex flex-wrap items-center gap-2">
+              <span class="text-[0.72rem] font-bold uppercase tracking-[0.12em] text-white/50">
+                {t(lang, 'collectionSortLabel')}:
+              </span>
+              {sortOptions.map((opt) => (
+                <a
+                  href={opt.href}
+                  aria-current={sortMode === opt.key ? 'true' : undefined}
+                  class:list={[
+                    'rounded-full px-3 py-1 text-xs transition-colors',
+                    sortMode === opt.key
+                      ? 'bg-primary font-bold text-primary-content'
+                      : 'border border-white/15 bg-white/[0.05] font-medium text-white/75 hover:border-white/30 hover:text-white',
+                  ]}
+                >
+                  {opt.label}
+                </a>
+              ))}
+            </div>
+            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+              {sortedCards.map((card) => <MediaCard card={card} lang={lang} variant="grid" />)}
+            </div>
+          </>
         )}
       </div>
     </BaseLayout>
