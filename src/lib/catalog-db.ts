@@ -27,6 +27,7 @@ export interface CatalogParts {
   live: LiveEntry[];
   people?: Person[];
   demoMode?: boolean;
+  featuredCollectionId?: string;
 }
 
 interface PersonRow {
@@ -647,10 +648,11 @@ export async function readCatalogParts(db: Database): Promise<CatalogParts> {
 
   let demoMode = true;
   let collectionCovers: Record<string, { kind: 'work' | 'episode'; id: string }> = {};
+  let featuredCollectionId: string | undefined;
   try {
     const metaRows = await db
-      .prepare<{ key: string; value: string }>('SELECT key, value FROM catalog_meta WHERE key IN (?, ?)')
-      .bind('demo_mode', 'collection_covers')
+      .prepare<{ key: string; value: string }>('SELECT key, value FROM catalog_meta WHERE key IN (?, ?, ?)')
+      .bind('demo_mode', 'collection_covers', 'featured_collection')
       .all();
     for (const row of metaRows ?? []) {
       if (row.key === 'demo_mode' && row.value !== undefined && row.value !== null) {
@@ -662,6 +664,9 @@ export async function readCatalogParts(db: Database): Promise<CatalogParts> {
         } catch {
           // Ignore malformed JSON
         }
+      } else if (row.key === 'featured_collection' && row.value) {
+        const val = String(row.value).trim();
+        if (val) featuredCollectionId = val;
       }
     }
   } catch {
@@ -678,5 +683,5 @@ export async function readCatalogParts(db: Database): Promise<CatalogParts> {
     }
   }
 
-  return { works, episodes, links, collections, pages, live, people, demoMode };
+  return { works, episodes, links, collections, pages, live, people, demoMode, featuredCollectionId };
 }

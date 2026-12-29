@@ -58,6 +58,7 @@ export interface Catalog {
   live: LiveEntry[];
   peopleById: Map<number, Person>;
   demoMode: boolean;
+  featuredCollectionId?: string;
   loadedFiles: string[];
 }
 
@@ -78,7 +79,7 @@ export function episodeSlug(episode: Pick<Episode, 'id'>): string {
  * Build the indexed `Catalog` from plain entity arrays read from Bunny Database.
  */
 export function assembleCatalog(parts: CatalogParts & { loadedFiles: string[] }): Catalog {
-  const { works, episodes, links, collections, pages, live, people = [], demoMode = true, loadedFiles } = parts;
+  const { works, episodes, links, collections, pages, live, people = [], demoMode = true, featuredCollectionId, loadedFiles } = parts;
 
   const byId = <T extends { id: string }>(items: T[], label: string): Map<string, T> => {
     const map = new Map<string, T>();
@@ -147,6 +148,7 @@ export function assembleCatalog(parts: CatalogParts & { loadedFiles: string[] })
     live,
     peopleById,
     demoMode,
+    featuredCollectionId,
     loadedFiles,
   };
 }
@@ -711,6 +713,25 @@ export function getPageRows(catalog: Catalog, viewer: Viewer, page: PageKey): Ro
           href: collectionPath(lang, collectionId),
           kind: 'collection',
           layout: collectionId === 'picks' ? 'poster' : 'landscape',
+          cards,
+        });
+      }
+    }
+  }
+
+  if (page === 'home' && catalog.featuredCollectionId) {
+    const featuredId = catalog.featuredCollectionId;
+    const alreadyInRows = specs.some((s) => s === `collection:${featuredId}` || s.startsWith(`collection:${featuredId}|`));
+    const featuredCol = !alreadyInRows ? catalog.collectionsById.get(featuredId) : undefined;
+    if (featuredCol && isCollectionActive(featuredCol, viewer.now)) {
+      const cards = collectionCards(catalog, viewer, featuredId).slice(0, MAX_ROW_CARDS);
+      if (cards.length > 0) {
+        rows.push({
+          id: `collection:${featuredId}:${rows.length}`,
+          title: localized(featuredCol.title, lang, featuredId),
+          href: collectionPath(lang, featuredId),
+          kind: 'collection',
+          layout: featuredId === 'picks' ? 'poster' : 'landscape',
           cards,
         });
       }
