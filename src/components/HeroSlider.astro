@@ -78,7 +78,7 @@ const pad = (value: number) => String(value).padStart(2, '0');
 
             return (
               <article
-                class="hero-embla-slide relative min-h-[38rem] min-w-0 flex-[0_0_100%] sm:min-h-[40rem] lg:h-[clamp(40rem,78vh,50rem)] lg:min-h-[40rem]"
+                class="hero-embla-slide relative min-h-[36rem] min-w-0 flex-[0_0_100%] sm:min-h-[40rem] lg:h-[clamp(39rem,73vh,48.25rem)] lg:min-h-[39rem]"
                 data-hero-slide
                 data-active={active ? 'true' : 'false'}
                 aria-hidden={active ? 'false' : 'true'}
@@ -106,7 +106,7 @@ const pad = (value: number) => String(value).padStart(2, '0');
                   <div class="ambient-noise pointer-events-none absolute inset-0 opacity-[0.04] mix-blend-soft-light"></div>
                 </div>
 
-                <div class="header-offset relative mx-auto flex h-full min-h-[38rem] max-w-[1760px] flex-col justify-end px-4 pb-16 sm:min-h-[40rem] sm:px-6 sm:pb-20 lg:min-h-0 lg:px-12 lg:pb-24">
+                <div class="header-offset relative mx-auto flex h-full min-h-[36rem] max-w-[1760px] flex-col justify-end px-4 pb-28 sm:min-h-[40rem] sm:px-6 sm:pb-32 lg:min-h-0 lg:px-12 lg:pb-40 xl:pb-44">
                   <div class="max-w-[44rem]">
                     <div class="flex flex-wrap items-center gap-2">
                       <span class="eyebrow text-primary">
@@ -235,21 +235,52 @@ const pad = (value: number) => String(value).padStart(2, '0');
       </div>
 
       {multiple && (
-        <div class="pointer-events-none absolute inset-x-0 bottom-8 z-20 sm:bottom-12 lg:bottom-16">
-          <div class="mx-auto flex max-w-[1760px] items-center justify-end gap-2 px-4 sm:px-6 lg:px-12">
-            <div class="pointer-events-auto flex items-center gap-1.5" role="tablist" aria-label={lang === 'de' ? 'Empfohlene Titel' : 'Featured titles'}>
-              {slides.map((_, index) => (
-                <button
-                  type="button"
-                  class:list={['hero-dot', index === 0 && 'is-active']}
-                  data-hero-dot={index}
-                  role="tab"
-                  aria-selected={index === 0 ? 'true' : 'false'}
-                  aria-label={lang === 'de' ? `Titel ${index + 1}` : `Featured title ${index + 1}`}
-                />
-              ))}
+        <div class="pointer-events-none absolute inset-x-0 bottom-4 z-20 sm:bottom-5 lg:bottom-6">
+          <div class="mx-auto max-w-[1760px] px-4 sm:px-6 lg:px-12">
+            <div
+              class="hero-thumbs-scroll hide-scrollbar pointer-events-auto flex items-start justify-start gap-2.5 overflow-x-auto py-1 sm:justify-center sm:gap-3 lg:gap-4"
+              role="tablist"
+              aria-label={lang === 'de' ? 'Empfohlene Titel' : 'Featured titles'}
+              data-hero-thumbs
+            >
+              {slides.map((card, index) => {
+                const isActive = index === 0;
+                return (
+                  <button
+                    type="button"
+                    class:list={['hero-thumb group/thumb shrink-0 focus-visible:outline-none', isActive && 'is-active']}
+                    data-hero-thumb={index}
+                    role="tab"
+                    aria-selected={isActive ? 'true' : 'false'}
+                    aria-label={lang === 'de' ? `${card.title} (${index + 1} von ${slides.length})` : `${card.title} (${index + 1} of ${slides.length})`}
+                  >
+                    <span class="hero-thumb-frame relative block aspect-video w-[7.5rem] overflow-hidden rounded-lg bg-base-200 sm:w-[9rem] lg:w-[10.25rem] xl:w-[10.625rem]">
+                      {card.image ? (
+                        <img
+                          src={card.image.src}
+                          srcset={card.image.srcSet}
+                          sizes="170px"
+                          alt=""
+                          class="h-full w-full object-cover object-center transition-transform duration-300 ease-out group-hover/thumb:scale-105"
+                          draggable="false"
+                          loading="eager"
+                          decoding="sync"
+                        />
+                      ) : (
+                        <span class="media-card-art block h-full w-full"></span>
+                      )}
+                      <span class="hero-thumb-scrim pointer-events-none absolute inset-0"></span>
+                      <span class="pointer-events-none absolute inset-x-2 bottom-1.5 line-clamp-2 text-left text-[0.65rem] font-bold leading-[1.15] text-white drop-shadow-[0_1px_4px_rgba(0,0,0,0.9)] sm:text-[0.7rem]">
+                        {card.title}
+                      </span>
+                    </span>
+                    <span class="hero-thumb-progress mt-2 block h-[3px] w-full overflow-hidden rounded-full" aria-hidden="true"></span>
+                  </button>
+                );
+              })}
             </div>
           </div>
+          <p class="sr-only" role="status" aria-live="polite" data-hero-status></p>
         </div>
       )}
     </section>
@@ -278,11 +309,14 @@ const pad = (value: number) => String(value).padStart(2, '0');
       const slides = Array.from(hero.querySelectorAll<HTMLElement>('[data-hero-slide]'));
       if (!viewport || slides.length < 2) return;
 
-    const dots = Array.from(hero.querySelectorAll<HTMLButtonElement>('[data-hero-dot]'));
+    const thumbs = Array.from(hero.querySelectorAll<HTMLButtonElement>('[data-hero-thumb]'));
+    const thumbsTrack = hero.querySelector<HTMLElement>('[data-hero-thumbs]');
+    const statusEl = hero.querySelector<HTMLElement>('[data-hero-status]');
     const counter = hero.querySelector<HTMLElement>('[data-hero-counter]');
     const prev = hero.querySelector<HTMLButtonElement>('[data-hero-prev]');
     const next = hero.querySelector<HTMLButtonElement>('[data-hero-next]');
     const interval = Number(hero.dataset.heroInterval ?? 8000);
+    let userInitiated = false;
     hero.style.setProperty('--hero-duration', `${interval}ms`);
 
     const autoplay = Autoplay({
@@ -312,14 +346,28 @@ const pad = (value: number) => String(value).padStart(2, '0');
         slide.setAttribute('aria-hidden', active ? 'false' : 'true');
         (slide as HTMLElement & { inert: boolean }).inert = !active;
       });
-      dots.forEach((dot, i) => {
-        dot.classList.remove('is-active');
-        if (i === current) {
-          void dot.offsetWidth;
-          dot.classList.add('is-active');
+      thumbs.forEach((thumb, i) => {
+        const active = i === current;
+        thumb.classList.remove('is-active');
+        if (active) {
+          void thumb.offsetWidth;
+          thumb.classList.add('is-active');
+          if (thumbsTrack && thumbsTrack.scrollWidth > thumbsTrack.clientWidth) {
+            const targetLeft = thumb.offsetLeft - thumbsTrack.clientWidth / 2 + thumb.offsetWidth / 2;
+            thumbsTrack.scrollTo({
+              left: Math.max(0, targetLeft),
+              behavior: reduceMotion ? 'auto' : 'smooth',
+            });
+          }
         }
-        dot.setAttribute('aria-selected', i === current ? 'true' : 'false');
+        thumb.setAttribute('aria-selected', active ? 'true' : 'false');
       });
+      if (statusEl && userInitiated) {
+        const activeThumb = thumbs[current];
+        const label = activeThumb?.getAttribute('aria-label') ?? `${current + 1} / ${slides.length}`;
+        statusEl.textContent = label;
+        userInitiated = false;
+      }
       if (counter) counter.textContent = `${pad(current + 1)} / ${pad(slides.length)}`;
     };
 
@@ -334,15 +382,18 @@ const pad = (value: number) => String(value).padStart(2, '0');
     embla.on('autoplay:stop', () => setPaused(true));
 
     prev?.addEventListener('click', () => {
+      userInitiated = true;
       embla.scrollPrev();
       if (!reduceMotion) autoplay.reset();
     });
     next?.addEventListener('click', () => {
+      userInitiated = true;
       embla.scrollNext();
       if (!reduceMotion) autoplay.reset();
     });
-    dots.forEach((dot, i) => {
-      dot.addEventListener('click', () => {
+    thumbs.forEach((thumb, i) => {
+      thumb.addEventListener('click', () => {
+        userInitiated = true;
         embla.scrollTo(i);
         if (!reduceMotion) autoplay.reset();
       });
@@ -351,10 +402,12 @@ const pad = (value: number) => String(value).padStart(2, '0');
     hero.addEventListener('keydown', (event) => {
       if (event.key === 'ArrowLeft') {
         event.preventDefault();
+        userInitiated = true;
         embla.scrollPrev();
         if (!reduceMotion) autoplay.reset();
       } else if (event.key === 'ArrowRight') {
         event.preventDefault();
+        userInitiated = true;
         embla.scrollNext();
         if (!reduceMotion) autoplay.reset();
       }
