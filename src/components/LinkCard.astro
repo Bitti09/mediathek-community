@@ -20,7 +20,8 @@ const model = link.link;
 const quality = qualityLabel(model.technical?.quality);
 const audio = audioSummary(model.technical, lang);
 const subtitles = subtitlesLabel(model.technical?.subtitles, lang);
-const urgent = link.remainingMs !== null && link.remainingMs > 0 && link.remainingMs < 2 * 86_400_000;
+const isCritical = (link.remainingMs !== null && link.remainingMs > 0 && link.remainingMs <= 3 * 86_400_000) || link.timeLeft?.kind === 'underHour';
+const isSoon = !isCritical && link.remainingMs !== null && link.remainingMs > 0 && link.remainingMs < 14 * 86_400_000;
 const onlyRegions = (model.availability.regionMode === 'only' ? model.availability.regions ?? [] : [])
   .map((c) => c.trim().toUpperCase())
   .filter((c) => c && c !== 'XX');
@@ -61,9 +62,11 @@ const onlyRegions = (model.availability.regionMode === 'only' ? model.availabili
     <span
       class:list={[
         'shrink-0 rounded px-2 py-0.5 text-[0.68rem] font-bold tabular-nums',
-        urgent || link.timeLeft?.kind === 'underHour'
-          ? 'bg-warning/15 text-warning ring-1 ring-warning/40'
-          : 'bg-white/[0.07] text-white/75 ring-1 ring-white/10',
+        isCritical
+          ? 'bg-error/15 text-error ring-1 ring-error/40'
+          : isSoon
+            ? 'bg-warning/15 text-warning ring-1 ring-warning/40'
+            : 'bg-white/[0.07] text-white/75 ring-1 ring-white/10',
       ]}
       data-ends-at={model.availability.endsAt}
     >

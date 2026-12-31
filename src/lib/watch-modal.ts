@@ -43,7 +43,7 @@ export function serializeWatchLink(view: LinkView, lang: Lang): WatchLinkPayload
   const quality = qualityLabel(model.technical?.quality) || undefined;
   const audio = audioSummary(model.technical, lang);
   const subtitles = subtitlesLabel(model.technical?.subtitles, lang) || undefined;
-  const urgent = view.remainingMs !== null && view.remainingMs > 0 && view.remainingMs < 2 * 86_400_000;
+  const urgent = view.remainingMs !== null && view.remainingMs > 0 && view.remainingMs <= 3 * 86_400_000;
 
   return {
     channel: model.channel,

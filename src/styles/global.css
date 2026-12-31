@@ -327,35 +327,55 @@ html[data-accent="coral"] {
     to { transform: scaleX(1); }
   }
 
-  /* Row track & circular floating glass paddles */
+  /* Row track & circular floating glass paddles (exact full cards per page on sm+) */
   .media-row-scroll {
-    scroll-padding-inline: 1rem;
-    scroll-snap-type: x proximity;
+    --row-gap: 0.875rem;
+    --row-cols: 1.18;
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: calc((100% - (var(--row-cols) - 1) * var(--row-gap)) / var(--row-cols));
+    gap: var(--row-gap);
+    scroll-snap-type: x mandatory;
   }
   @media (min-width: 640px) {
     .media-row-scroll {
-      scroll-padding-inline: 1.5rem;
+      --row-gap: 1rem;
+      --row-cols: 2;
+    }
+    .media-row-scroll[data-row-layout="poster"] {
+      --row-cols: 3;
     }
   }
   @media (min-width: 1024px) {
     .media-row-scroll {
-      scroll-padding-inline: 3rem;
+      --row-cols: 4;
+    }
+    .media-row-scroll[data-row-layout="poster"] {
+      --row-cols: 5;
+    }
+  }
+  @media (min-width: 1280px) {
+    .media-row-scroll {
+      --row-cols: 5;
+    }
+    .media-row-scroll[data-row-layout="poster"] {
+      --row-cols: 6;
     }
   }
 
   .row-paddle {
     opacity: 0;
     pointer-events: none;
-    background: rgba(var(--bg-rgb), 0.62);
-    border: 1px solid rgba(255, 255, 255, 0.16);
+    background: rgba(15, 18, 24, 0.86);
+    border: 1px solid rgba(255, 255, 255, 0.14);
     backdrop-filter: blur(14px);
-    box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.85);
+    box-shadow: 0 12px 30px -10px rgba(0, 0, 0, 0.9);
     transition: opacity 180ms ease, transform 180ms ease, background-color 180ms ease, border-color 180ms ease;
   }
   .row-paddle:hover:not(:disabled) {
-    background: rgba(var(--bg-rgb), 0.88);
-    border-color: rgba(255, 255, 255, 0.34);
-    transform: translateY(-50%) scale(1.06);
+    background: rgba(24, 29, 38, 0.96);
+    border-color: rgba(255, 255, 255, 0.28);
+    transform: scale(1.04);
   }
   [data-row]:hover .row-paddle:not(:disabled),
   [data-row]:focus-within .row-paddle:not(:disabled) {

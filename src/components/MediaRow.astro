@@ -52,7 +52,7 @@ const isRanked = row.layout === 'ranked';
         <button
           type="button"
           data-row-prev
-          class="row-paddle absolute left-3 top-[38%] z-20 hidden h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full text-white md:flex lg:left-5"
+          class="row-paddle absolute left-2 top-[38%] z-20 hidden h-20 w-9 -translate-y-1/2 items-center justify-center rounded-2xl text-white md:flex lg:left-[1.875rem]"
           aria-label={lang === 'de' ? 'Weiter scrollen (zurück)' : 'Scroll back'}
         >
           <Icon name="chevron-left" class="h-5 w-5" />
@@ -60,8 +60,9 @@ const isRanked = row.layout === 'ranked';
       )}
 
       <div
-        class="hide-scrollbar media-row-scroll flex gap-3.5 overflow-x-auto px-4 py-1.5 pr-6 sm:gap-4 sm:px-6 sm:pr-8 lg:px-12 lg:pr-14"
+        class="hide-scrollbar media-row-scroll mx-4 overflow-x-auto py-1.5 sm:mx-6 lg:mx-12"
         data-row-scroller
+        data-row-layout={row.layout}
       >
         {row.cards.map((card, index) => (
           <MediaCard
@@ -71,14 +72,13 @@ const isRanked = row.layout === 'ranked';
             rank={isRanked ? index + 1 : undefined}
           />
         ))}
-        <span class="w-4 shrink-0" aria-hidden="true"></span>
       </div>
 
       {showArrows && (
         <button
           type="button"
           data-row-next
-          class="row-paddle absolute right-3 top-[38%] z-20 hidden h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full text-white md:flex lg:right-5"
+          class="row-paddle absolute right-2 top-[38%] z-20 hidden h-20 w-9 -translate-y-1/2 items-center justify-center rounded-2xl text-white md:flex lg:right-[1.875rem]"
           aria-label={lang === 'de' ? 'Weiter scrollen' : 'Scroll forward'}
         >
           <Icon name="chevron-right" class="h-5 w-5" />

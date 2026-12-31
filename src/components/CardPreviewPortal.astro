@@ -19,6 +19,9 @@ const labels = {
   channelsCount: t(lang, 'channelsCount', { count: '{count}' }),
   episodesShort: t(lang, 'episodesShort', { count: '{count}' }),
   episodeShortCount: t(lang, 'episodeShortCount', { count: '{count}' }),
+  onlyIn: t(lang, 'onlyIn'),
+  onlyPlayableIn: t(lang, 'onlyPlayableIn', { countries: '{countries}' }),
+  notAvailableInRegion: t(lang, 'notAvailableInRegion'),
 };
 const json = (value: unknown) => JSON.stringify(value).replace(/</g, '\\u003c');
 ---
