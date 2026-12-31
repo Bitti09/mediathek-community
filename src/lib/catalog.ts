@@ -669,7 +669,7 @@ export function getPageRows(catalog: Catalog, viewer: Viewer, page: PageKey): Ro
           id: `${rawSpec}:${rows.length}`,
           title: lang === 'de' ? 'Aktuell beliebt' : 'Trending now',
           kind: 'system',
-          layout: 'landscape',
+          layout: 'ranked',
           cards,
         });
       }
