@@ -148,7 +148,7 @@ export function initCardPortal(
     </span>`;
   };
 
-  const renderPortal = (data: CardPreviewData) => {
+  const renderPortal = (data: CardPreviewData, prevImgSrc?: string | null) => {
     activeWatchPayload = data.watchPayload;
 
     const metaBits = [
@@ -157,8 +157,12 @@ export function initCardPortal(
       ...data.themes.slice(0, 2),
     ].filter(Boolean) as string[];
 
+    const shouldCrossfade = Boolean(prevImgSrc && data.image && prevImgSrc !== data.image);
     const imageHtml = data.image
-      ? `<img src="${escapeHtml(data.image)}" alt="" class="h-full w-full object-cover object-center" data-vt-artwork="${escapeHtml(data.workId)}" data-vt-layout="landscape" />`
+      ? shouldCrossfade
+        ? `<img src="${escapeHtml(prevImgSrc!)}" alt="" data-portal-prev-img class="absolute inset-0 h-full w-full object-cover object-center" aria-hidden="true" />
+           <img src="${escapeHtml(data.image)}" alt="" data-portal-new-img class="portal-img-fade absolute inset-0 h-full w-full object-cover object-center opacity-0" data-vt-artwork="${escapeHtml(data.workId)}" data-vt-layout="landscape" />`
+        : `<img src="${escapeHtml(data.image)}" alt="" class="h-full w-full object-cover object-center" data-vt-artwork="${escapeHtml(data.workId)}" data-vt-layout="landscape" />`
       : `<div class="media-card-art flex h-full w-full items-center justify-center"><span class="text-xs font-semibold uppercase tracking-widest text-white/55">${escapeHtml(data.title)}</span></div>`;
 
     const renderPrimaryButton = () => {
@@ -405,6 +409,9 @@ export function initCardPortal(
     const originX = Math.max(12, Math.min(88, Math.round(((rect.left + rect.width / 2 - left) / portalWidth) * 100)));
 
     if (wasOpen) {
+      const prevImgEl = portal.querySelector<HTMLImageElement>('img[data-vt-artwork], img[data-portal-new-img]');
+      const prevImgSrc = prevImgEl?.getAttribute('src') ?? null;
+
       portal.style.width = `${portalWidth}px`;
       portal.style.transformOrigin = `${originX}% 18%`;
       portal.style.left = `${Math.round(left)}px`;
@@ -414,7 +421,20 @@ export function initCardPortal(
       activeCard = card;
       window.setTimeout(() => {
         if (activeCard !== card) return;
-        renderPortal(data);
+        renderPortal(data, prevImgSrc);
+        const nextImg = portal.querySelector<HTMLImageElement>('[data-portal-new-img]');
+        const prevImg = portal.querySelector<HTMLImageElement>('[data-portal-prev-img]');
+        if (nextImg) {
+          const reveal = () => {
+            if (activeCard !== card) return;
+            window.requestAnimationFrame(() => {
+              nextImg.style.opacity = '1';
+              window.setTimeout(() => prevImg?.remove(), 300);
+            });
+          };
+          if (nextImg.complete) reveal();
+          else nextImg.addEventListener('load', reveal, { once: true });
+        }
         const portalHeight = portal.offsetHeight || 340;
         const minTop = 76;
         let top = rect.top - 22;

@@ -478,6 +478,9 @@ html[data-accent="coral"] {
   .card-preview-portal .portal-body-swap {
     transition: opacity 180ms ease;
   }
+  .card-preview-portal .portal-img-fade {
+    transition: opacity 280ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
   @media (hover: none), (pointer: coarse), (max-width: 767px) {
     .card-preview-portal {
       display: none !important;
