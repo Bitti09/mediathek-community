@@ -1,163 +1,73 @@
 # Mediathek.community
 
-An independent, non-commercial, bilingual (German/English) guide to films, series, documentaries, concerts and culture programmes in Europe's public-service Mediathek. The site looks and feels like a cinematic streaming catalog, but **hosts no video**: every “Watch” button leads to the broadcaster's official page. No ads, no accounts, no trackers, no comments, no uploads.
+**An independent, non-commercial guide to Europe's public-service streaming libraries.**
 
-Built with **Astro 7**, **daisyUI 5 / Tailwind CSS 4** and **[astro-adapter-bunny](https://github.com/voorhoede/astro-adapter-bunny)** (bunny.net Edge Scripting). The catalog lives in a bunny.net Database (normalized tables). Suggestions from the public form are stored in the same database and reviewed in the local admin Studio.
+Europe's public broadcasters publish remarkable films, series, documentaries, concerts, and cultural programmes — often for free, and often only for a limited time. Finding them across dozens of separate Mediatheken is hard. **Mediathek.community** brings curated highlights together in one calm, bilingual (**German / English**) catalog that feels like a modern streaming guide.
 
-## Quick start
+> **We host no video.** Every “Watch” button takes you straight to the broadcaster's official page. No ads, no accounts, no cookies, no trackers, no comments, and no uploads.
+
+---
+
+## What you can discover
+
+- **Movies & Series** — curated gems from public-service broadcasters, complete with cast, crew, trailers, and availability windows.
+- **Documentaries, Music & Culture** — cross-categorized so a music documentary can be found wherever you look.
+- **Leaving Soon** — ranked rows highlighting titles about to disappear so you don't miss them.
+- **Trending Now** — ranked highlights of what visitors are currently watching.
+- **Curated Collections** — hand-picked, ordered lists built by editors (never algorithms).
+- **Live Streams** — quick links to official broadcaster live pages.
+- **Region-Aware Watch Buttons** — keeps the full catalog browsable for everyone, shows country flags for where each title plays, promotes channels available in your region first, and locks the Watch button with a frosted “Only in …” overlay when a title isn't playable in your country.
+
+---
+
+## Our principles
+
+- **Official sources only** — every link points directly to the broadcaster's original page. No stream embeds, no DRM circumvention, and no proxy/VPN advice.
+- **Privacy by default** — no user accounts, no tracking cookies, and no advertising. Trailer embeds only load when you explicitly click to play them.
+- **Editorial over algorithmic** — collections and hero highlights are chosen by hand, not by engagement loops.
+- **Community-friendly** — anyone can suggest a film or series through the bilingual suggestion form without creating an account or sharing personal data.
+- **Open & bilingual** — available in both German and English (`DE` / `EN`), with customizable accent themes (blue, amber, coral) stored only in your browser.
+
+---
+
+## Suggesting a title
+
+Found a great film, series, documentary, or concert in a public Mediathek? Use the suggestion form on the site (`/[lang]/schlage-vor/` or `/[lang]/suggest/`). It checks for duplicates automatically, requires no account or personal info, and is reviewed manually before being added to the catalog.
+
+---
+
+## Legal & credits
+
+- **Independent project** — Mediathek.community is not affiliated with or endorsed by any broadcaster.
+- **Metadata & artwork** — descriptions, posters, backdrops, cast/crew, and trailer references are provided via TMDB (not stored from broadcasters). Official URLs, availability windows, regions, and technical details come from the broadcasters' public pages.
+- **Imprint & Privacy** — site templates are configured via environment variables before public launch.
+
+---
+
+## Running locally (technical overview)
+
+Built with **Astro 7**, **Tailwind CSS 4**, **daisyUI 5**, and **bunny.net** (Edge Scripting + Database).
 
 Requirements: Node.js ≥ 22.23.4 and pnpm.
 
 ```bash
 pnpm install
 cp .env.example .env
-# Add BUNNY_DATABASE_URL (+ BUNNY_DATABASE_AUTH_TOKEN) to .env,
-# then apply the schema: pnpm db:migrate
-# Add TMDB_READ_ACCESS_TOKEN (or TMDB_API_KEY) to .env
+# Configure BUNNY_DATABASE_URL (+ auth token) and TMDB credentials in .env
+pnpm db:migrate
 pnpm dev
 ```
 
-Open <http://127.0.0.1:4321>. In local development no CDN edge is in front, so `GEO_FALLBACK_COUNTRY=DE` is used and the header shows a small **Demo** region marker. This lets you test region filtering locally without pretending to be at the CDN edge.
-
-The catalog starts **empty**: content enters through the admin editor (`admin/`), the suggestion form (reviewed in the admin) or `pnpm tmdb:sync` hydration of existing rows. Without a TMDB key, entries show the local demo artwork and short editorial descriptions. To load real posters, backdrops, descriptions and trailer references from TMDB:
-
-```bash
-pnpm tmdb:sync   # reads TMDB_READ_ACCESS_TOKEN / TMDB_API_KEY from .env
-pnpm validate
-pnpm dev
-```
-
-`pnpm local` runs the sync followed by `astro dev`. The sync only touches TMDB-sourced fields (title, description, year/runtime, origin countries, images, trailer, `tmdb.fetchedAt`). It never changes links, availability, technical fields, themes, tags, highlights or collections.
-
-> **Data notice:** every catalog row is written with an official broadcaster URL, and availability windows / technical details must be verified before treating the entry as production content. The footer's small demo note (`PUBLIC_HIDE_DEMO_NOTE`) can be switched off once the catalog is fully verified.
-
-## Scripts
+Open <http://127.0.0.1:4321>.
 
 | Command | Purpose |
 | --- | --- |
-| `pnpm dev` | Start the Astro dev server (plain Node dev server). |
-| `pnpm build` | Build the server bundle + assets (`dist/`) and the Edge Script manifest (`.bunny/build.json`). |
+| `pnpm dev` | Start the local dev server. |
+| `pnpm build` | Build the production bundle and Edge Script manifest. |
 | `pnpm preview` | Preview the built Edge Script locally under Deno 2. |
-| `pnpm check` | Astro/TypeScript diagnostics. |
-| `pnpm validate` | Validate the catalog database and the i18n strings (IDs, references, collections, pages, links). |
-| `pnpm tmdb:sync` | Hydrate works and episodes from TMDB using `.env`. |
-| `pnpm local` | `tmdb:sync` then `dev`. |
-| `pnpm deploy` | `astro build` only. Deploying runs through the GitHub Actions of `astro-adapter-bunny` (see below). |
+| `pnpm check` | Run Astro/TypeScript checks. |
+| `pnpm validate` | Validate catalog records and `i18n` translations. |
+| `pnpm tmdb:sync` | Hydrate metadata, images, and trailers from TMDB. |
+| `pnpm db:migrate` | Apply database schema migrations. |
 
-## Environment variables
-
-Copy `.env.example` to `.env`; `.env` is ignored by Git. Every value except the TMDB keys can also be supplied at runtime as bunny.net Edge Script secrets/variables (the deploy action passes them from GitHub `secrets`/`vars`); runtime values win over build-time ones (`src/lib/runtime-env.ts`). TMDB keys are build-time only.
-
-| Variable | Used by | Purpose |
-| --- | --- | --- |
-| `TMDB_READ_ACCESS_TOKEN` | `scripts/tmdb-sync.mjs` | TMDB v4 API Read Access Token (preferred). |
-| `TMDB_API_KEY` | `scripts/tmdb-sync.mjs` | TMDB v3 API key (alternative). |
-| `GEO_FALLBACK_COUNTRY` | Server requests | Region used when the CDN does not supply one (local dev/preview). **Leave unset in production** so unknown-country visitors get the generic view. |
-| `PUBLIC_OPERATOR_NAME` | Impressum / privacy | Real operator name. |
-| `PUBLIC_OPERATOR_ADDRESS` | Impressum / privacy | Real delivery address (e.g. `c/o mail forwarding service, Street, Postcode City`). |
-| `PUBLIC_CONTACT_EMAIL` | Impressum / privacy | Contact address; defaults to `kontakt@mediathek.community`. |
-| `PUBLIC_HIDE_DEMO_NOTE` | Footer | `true` hides the example-data note. |
-| `BUNNY_DATABASE_URL` | Site, admin, CLIs | bunny.net Database connection URL — **required for the catalog** (`pnpm validate`, `pnpm tmdb:sync`, the admin and the suggestion form all read/write it). Without it the site reports "catalog not loaded" and stats stay off. |
-| `BUNNY_DATABASE_AUTH_TOKEN` | Site, admin, CLIs, bots | bunny.net Database auth token (optional if the URL embeds the credentials). |
-
-The TMDB key is never used in the browser and is not needed at runtime on bunny.net. Site content comes from the catalog database, not from files in the repository.
-
-## How the site works
-
-- `output: 'server'` with `astro-adapter-bunny`. Catalog pages render on-demand so they can read the CDN's country header (`CDN-RequestCountryCode` in `src/lib/viewer.ts`).
-- Region flow: edge country → eligibility filter for links, hero, rows, collections, search and live entries. Unknown/`XX`/`T1`/missing country gets the generic view (all active links with declared regions). Local dev falls back to `GEO_FALLBACK_COUNTRY` (default `DE`) and labels it “Demo”.
-- No stream URLs, manifests, DRM data or broadcaster descriptions/artwork are stored. TMDB supplies descriptions, images and trailer references. The broadcaster supplies official URL, channel, availability window, regions and technical facts.
-- Trailer embeds are click-to-load (`youtube-nocookie.com`), loaded only when a visitor opens the trailer dialog.
-- **Catalog storage:** the source of truth is the bunny.net Database — normalized tables with references (`works`, `episodes`, `links`, `collections`, `live_entries` + child tables, see `migrations/0002_catalog.sql`). `pnpm db:migrate` applies the schema; content enters through the admin editor (never an import file). The middleware re-reads the DB per isolate at most every 60s.
-- **Suggestion form** (`/[lang]/schlage-vor/` + `/[lang]/suggest/`): GDPR-minimal form — only the typed fields reach the server and the `suggestions` row (no IP, no account, no cookies). The endpoint `/api/suggest` checks the title/link against the catalog and pending suggestions **before** submitting (probe API + server-side re-check), then stores one `suggestions` row (`status = 'pending'`) in the bunny.net Database. Review happens manually in the admin Studio under **Vorschläge** — no automatic TMDB lookup. Unconfigured → inactive state with a mailto fallback.
-- **Cast & crew boxes:** title pages show two boxes — Besetzung/Cast and Stab/Crew — from the work's `credits` snapshot (populated by `pnpm tmdb:sync` / admin sync). Each person opens the search page filtered by that TMDB person id (`/de/suche/?q=Name&person=123`); free-text search also matches credit names. The admin preserves existing credits when saving a work.
-- **Dynamic 404:** the 404 stage reads the URL and switches its background, palette, large shapes and wording by type — film reel + perforation strips for movie/title routes, TV for series, notes for music, compass/globe for documentary, book for culture, signal rings for live, sparkle for collections, magnifier for search and a mixed “lost” scene otherwise.
-- Cards show a single channel-logo countdown badge only when exactly **one** link is eligible for the visitor and ends within 14 days. With **two or more** eligible links, the desktop hover/focus panel expands with a compact `Channel / Time left` table. Touch devices open the detail page instead.
-- “Leaving Soon” shows a title only when every eligible link for the visitor has a known end date and the latest one ends within 14 days.
-- Channel marks are typographic by default. To use a cleared official logo, place the unmodified SVG in `public/channels/<broadcaster>.svg` and register it in `src/lib/channels.ts`. Logos appear only in card channel labels and on the detail page's “Watch at …” button — never in the site identity, hero, footer or favicon.
-- No HTML edge caching is configured yet: the adapter marks rendered pages `private, no-store` by default, and catalog pages render on demand at the edge so they can read the visitor's country. Before production traffic, plan a cache strategy for HTML keyed by country + locale + path; hashed static assets are already cached immutably by the adapter's rules.
-
-## Catalog structure
-
-The catalog is **pure database** — there is no YAML in the repository and no import step. The schema (`migrations/0002_catalog.sql`) is normalized tables with foreign keys:
-
-```text
-works                      movies & series (TMDB/editorial metadata)
-  work_themes, work_tags, work_origin_countries, work_broadcaster_series, credits
-episodes                   one row per episode (FK series_id → works)
-links                      one row per official broadcaster page (FK target → works/episodes)
-  link_regions, link_audio, link_subtitles
-collections                manual ordered lists
-  collection_items         FK target → works/episodes, with position + notes
-live_entries               official broadcaster live pages (not works)
-  live_topics, live_regions
-pages                      row layout per page key
-  page_rows                ordered row specs (position + row_key)
-catalog_audit              one row per change (who, when, what)
-```
-
-- **One fact lives in one place.** Works hold TMDB/editorial metadata; episodes reference their series; broadcaster links reference a movie or episode; collections reference works or episodes; pages define rows. Child tables hold the multi-valued fields, ordered by `position`.
-- `themes` is multi-valued (`documentary`, `music`, `culture`); `kind` is `movie` or `series`. A title can therefore appear under Movies, Documentary and Music without duplication.
-- `highlight: 1…n` drives the hero slider across the home page and matching category pages. Lower numbers come first; the home hero shows up to five. Picks/collections do **not** control the hero.
-- `collections` are manual, ordered lists. No popularity sorting and no automatic/smart collecting. A collection may contain `work` or `episode` targets, optional localized notes, and an optional absolute `active.from` / `active.until` window (ISO strings with offset). Outside the window it is hidden.
-- `page_rows` row specs support: `newest`, `leaving-soon`, `section:<movies|series|music|documentary|culture>`, and `collection:<id>`. Add `|<page-scope>` to a collection row to filter it to a page (for example `collection:picks|music`). Row items always keep the order in the collection.
-- UI strings live in `i18n/de.json` and `i18n/en.json` (same keys, non-empty values). `src/lib/i18n.ts` imports them; the admin's **Texte** tab edits both files directly. `pnpm validate` warns on missing/empty keys. Section titles/blurbs in `src/lib/sections.ts` remain code-level copy.
-- Links own `availability` (`endsAt`, `declaredEnd`, `timezone`, `regionMode`, `regions`, `reachable`, `state`, `observedAt`) and `technical` (`quality`, `audio[{language, kind, sourceTag?}]`, `subtitles`). End dates are UTC ISO instants; `declaredEnd` keeps the broadcaster's original text.
-- Episode IDs are assigned once and must not be reused when a title or numbering changes. `pnpm validate` checks references and duplicate IDs.
-- Writes are **CAS-guarded**: `updated_at` is the compare-and-swap token, a stale write affects 0 rows and surfaces as a conflict. Every change appends one `catalog_audit` row — that, not Git history, is the change trail.
-
-## Implementation map
-
-```text
-src/
-  lib/
-    types.ts        catalog schema types
-    catalog.ts      loads the catalog from the DB (via catalog-db.ts), builds views/rows/eligibility
-    viewer.ts       edge country header + local fallback
-    time.ts         countdown/date formatting (shared server + client)
-    sections.ts     sections, page keys, slugs
-    routes.ts       localized URL helpers
-    countries.ts    country/language/quality/audio labels
-    images.ts       TMDB image CDN vs. local demo paths
-    i18n.ts         loads UI strings from i18n/de.json + i18n/en.json
-    channels.ts     optional channel-logo registry (empty by default)
-  components/
-    Header, Footer, HeroSlider, MediaRow, MediaCard, AvailabilityBox,
-    LinkCard, WatchButton, CountryFlag, ChannelBadge, TrailerDialog, Icon
-    pages/          HomePage, SectionPage, TitlePage, CollectionPage,
-                    SearchPage, LivePage, About/Imprint/Privacy/NotFound
-  layouts/BaseLayout.astro
-  pages/[lang]/…    localized routes
-  scripts/site.ts   countdowns, row arrows, trailer dialog
-  styles/global.css Tailwind 4 + daisyUI 5 custom theme
-```
-
-## bunny.net deployment notes (astro-adapter-bunny)
-
-- `astro-adapter-bunny` ≥ 0.5 requires Astro ≥ 7.4. `astro build` writes the server bundle and assets under `dist/` plus the deploy manifest `.bunny/build.json`. The adapter only builds; it does not deploy.
-- Deploying is done by the adapter's GitHub Actions (`voorhoede/astro-adapter-bunny/actions/deploy@0.5.0`…): every build becomes its own **release** (own storage zone, Edge Script and URL), and each branch's pull zone moves to the branch's newest release. A rollback moves a pull zone back to an earlier release. See `.github/drafts/workflows/04-publish.yml` and the adapter's `docs/`.
-- `bunny.config.ts` (project root) configures how the deploy makes resources: storage region `DE`, pull zone `EU`, TLS ≥ 1.2 and **anonymized IPs in the logs**. The deploy actions read this file; the build ignores it.
-- The pinned adapter version matters: `astro-adapter-bunny` is still young. Read its changelog before any bump and rebuild + look at a release URL after changing versions.
-- `pnpm preview` needs **Deno 2** installed (the adapter's preview runs the built script under Deno).
-- Edge Script secrets/variables (`BUNNY_DATABASE_URL`, `BUNNY_DATABASE_AUTH_TOKEN`, `GEO_FALLBACK_COUNTRY`, operator settings) are passed to the deploy action as `secrets`/`variables` (one `NAME=value` per line) and read at runtime through `src/lib/runtime-env.ts`.
-- Anonymous stats (optional) live in a bunny.net Database, schema in `migrations/0001_stats.sql`. Without `BUNNY_DATABASE_*` the hit endpoint answers `204` and “Das war YYYY” / “This was YYYY” shows its empty state.
-
-## Legal / content notes
-
-- This is an independent project, not an official broadcaster offering. The footer disclaimer, Watch-button caption, TMDB notice and About page are part of that positioning.
-- `Impressum` and `Datenschutz` are templates. Fill in `.env` values before launch and have the pages reviewed; they are not legal advice.
-- No broadcaster descriptions, artwork or trailers are stored. Links point only to official broadcaster pages; there is no geo/DRM circumvention, no proxy/VPN advice and no embedded streams.
-- For public launch, add a verified Impressum, privacy notice, trademark/name check and a removal/correction contact.
-
-## Local admin and GitHub flow drafts
-
-- **Local admin:** `admin/` is a separate repository/package (ignored by this repository via `admin/` in `.gitignore`). It is a local-only editor for the catalog database (works, episodes, links, collections, live entries, page rows, suggestions), with TMDB search/sync, a **Texte** tab for editing `i18n/de.json` + `i18n/en.json` and Git status/commit/push for those texts. Start it with `cd admin && pnpm install && cp .env.example .env && pnpm dev` → <http://127.0.0.1:4310/>. It is never deployed. See `admin/README.md`.
-- **GitHub flow drafts:** `.github/drafts/` now contains only the validation and publish workflow drafts. The former issue-based intake/update/refresh/cleanup bots and their workflows were removed — suggestions live in the database and are reviewed in the admin.
-
-## Not included in this first slice
-
-- Promoted GitHub workflows and issue forms (they exist only as drafts under `.github/drafts/` until the labels/secrets from the promotion checklist are in place).
-- Enabling the automatic availability refresh / cleanup automation (the scripts exist; `ENABLE_SCHEDULED_REFRESH` stays off).
-- Scheduled daily checks; current data model supports them once added.
-- Edge cache rules for country-specific HTML and a prebuilt search index for very large catalogs.
-- Real channel logos and production deep links.
+Catalog entries are managed in a separate local-only admin app (`admin/`, gitignored). Deployment runs via GitHub Actions using `astro-adapter-bunny` and `bunny.config.ts`.
