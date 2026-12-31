@@ -362,14 +362,16 @@ const pad = (value: number) => String(value).padStart(2, '0');
     const interval = Number(hero.dataset.heroInterval ?? 8000);
     let userInitiated = false;
     let manualPaused = false;
+    let isHovered = false;
+    let isFocused = false;
     hero.style.setProperty('--hero-duration', `${interval}ms`);
 
     const autoplay = Autoplay({
       delay: interval,
       playOnInit: !reduceMotion,
       stopOnInteraction: false,
-      stopOnMouseEnter: true,
-      stopOnFocusIn: true,
+      stopOnMouseEnter: false,
+      stopOnFocusIn: false,
       rootNode: () => hero,
     });
 
@@ -434,18 +436,55 @@ const pad = (value: number) => String(value).padStart(2, '0');
       hero.dataset.paused = paused || manualPaused || reduceMotion ? 'true' : 'false';
     };
 
+    const syncAutoplay = () => {
+      const shouldPause = reduceMotion || manualPaused || isHovered || isFocused || document.hidden;
+      if (shouldPause) {
+        autoplay.stop();
+      } else {
+        autoplay.play();
+      }
+      setPaused(shouldPause);
+    };
+
     embla.on('select', syncUi);
     embla.on('reInit', syncUi);
+    embla.on('settle', () => {
+      if (!reduceMotion && !manualPaused && !isHovered && !isFocused && !document.hidden) {
+        autoplay.play();
+        setPaused(false);
+      }
+    });
     embla.on('autoplay:timerset', () => setPaused(false));
     embla.on('autoplay:timerstopped', () => setPaused(true));
     embla.on('autoplay:stop', () => setPaused(true));
 
+    const onMouseEnter = () => {
+      isHovered = true;
+      syncAutoplay();
+    };
+    const onMouseLeave = () => {
+      isHovered = false;
+      syncAutoplay();
+    };
+    const onFocusIn = () => {
+      isFocused = true;
+      syncAutoplay();
+    };
+    const onFocusOut = (event: FocusEvent) => {
+      if (!hero.contains(event.relatedTarget as Node | null)) {
+        isFocused = false;
+        syncAutoplay();
+      }
+    };
+    hero.addEventListener('mouseenter', onMouseEnter);
+    hero.addEventListener('mouseleave', onMouseLeave);
+    hero.addEventListener('focusin', onFocusIn);
+    hero.addEventListener('focusout', onFocusOut);
+
     pauseButtons.forEach((btn) => {
       btn.addEventListener('click', () => {
         manualPaused = !manualPaused;
-        if (manualPaused) autoplay.stop();
-        else if (!reduceMotion) autoplay.play();
-        setPaused(manualPaused);
+        syncAutoplay();
         syncPauseButtons();
       });
     });
@@ -453,18 +492,18 @@ const pad = (value: number) => String(value).padStart(2, '0');
     prev?.addEventListener('click', () => {
       userInitiated = true;
       embla.scrollPrev();
-      if (!reduceMotion && !manualPaused) autoplay.reset();
+      if (!reduceMotion && !manualPaused && !isHovered && !isFocused) autoplay.reset();
     });
     next?.addEventListener('click', () => {
       userInitiated = true;
       embla.scrollNext();
-      if (!reduceMotion && !manualPaused) autoplay.reset();
+      if (!reduceMotion && !manualPaused && !isHovered && !isFocused) autoplay.reset();
     });
     thumbs.forEach((thumb, i) => {
       thumb.addEventListener('click', () => {
         userInitiated = true;
         embla.scrollTo(i);
-        if (!reduceMotion && !manualPaused) autoplay.reset();
+        if (!reduceMotion && !manualPaused && !isHovered && !isFocused) autoplay.reset();
       });
     });
 
@@ -473,20 +512,16 @@ const pad = (value: number) => String(value).padStart(2, '0');
         event.preventDefault();
         userInitiated = true;
         embla.scrollPrev();
-        if (!reduceMotion && !manualPaused) autoplay.reset();
+        if (!reduceMotion && !manualPaused && !isHovered && !isFocused) autoplay.reset();
       } else if (event.key === 'ArrowRight') {
         event.preventDefault();
         userInitiated = true;
         embla.scrollNext();
-        if (!reduceMotion && !manualPaused) autoplay.reset();
+        if (!reduceMotion && !manualPaused && !isHovered && !isFocused) autoplay.reset();
       }
     });
 
-    const onVisibilityChange = () => {
-      if (reduceMotion || manualPaused) return;
-      if (document.hidden) autoplay.stop();
-      else autoplay.play();
-    };
+    const onVisibilityChange = () => syncAutoplay();
     document.addEventListener('visibilitychange', onVisibilityChange);
 
     setPaused(reduceMotion);
@@ -494,6 +529,10 @@ const pad = (value: number) => String(value).padStart(2, '0');
     syncUi();
 
     heroCleanups.push(() => {
+      hero.removeEventListener('mouseenter', onMouseEnter);
+      hero.removeEventListener('mouseleave', onMouseLeave);
+      hero.removeEventListener('focusin', onFocusIn);
+      hero.removeEventListener('focusout', onFocusOut);
       document.removeEventListener('visibilitychange', onVisibilityChange);
       embla.destroy();
     });
