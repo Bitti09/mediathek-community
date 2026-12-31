@@ -488,6 +488,18 @@ html[data-accent="coral"] {
     display: none !important;
   }
 
+  .scroll-top-btn {
+    opacity: 0;
+    pointer-events: none;
+    transform: translateY(10px) scale(0.94);
+    transition: opacity 200ms ease, transform 240ms cubic-bezier(0.22, 1, 0.36, 1), background-color 160ms ease, border-color 160ms ease;
+  }
+  .scroll-top-btn[data-visible="true"] {
+    opacity: 1;
+    pointer-events: auto;
+    transform: translateY(0) scale(1);
+  }
+
   /* Active footer accent swatch state before JS hydrates */
   html[data-accent="blue"] [data-accent-pick="blue"],
   html:not([data-accent]) [data-accent-pick="blue"],

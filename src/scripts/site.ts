@@ -359,6 +359,19 @@ function initPage(): void {
     sendStatHit({ event: 'watch', targetType, targetId, channel, lang });
   }, { signal });
 
+  // Floating back-to-top button
+  const scrollTopBtn = document.querySelector<HTMLButtonElement>('[data-scroll-top]');
+  if (scrollTopBtn) {
+    const syncScrollTop = () => {
+      scrollTopBtn.dataset.visible = window.scrollY > 400 ? 'true' : 'false';
+    };
+    syncScrollTop();
+    window.addEventListener('scroll', syncScrollTop, { passive: true, signal });
+    scrollTopBtn.addEventListener('click', () => {
+      window.scrollTo({ top: 0, behavior: reduceMotion ? 'auto' : 'smooth' });
+    });
+  }
+
   // Bot-obfuscated legal contact details (<ObfuscatedText />)
   document.querySelectorAll<HTMLElement>('[data-obf]').forEach((el) => {
     const payload = el.dataset.obf;

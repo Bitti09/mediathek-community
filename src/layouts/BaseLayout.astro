@@ -12,6 +12,7 @@ import { THEME_ACCENT_SCRIPT } from '../lib/theme-script';
 import { isDemoMode } from '../lib/catalog';
 import Header from '../components/Header.astro';
 import Footer from '../components/Footer.astro';
+import Icon from '../components/Icon.astro';
 import TrailerDialog from '../components/TrailerDialog.astro';
 import WatchDialog from '../components/WatchDialog.astro';
 import DemoLinkDialog from '../components/DemoLinkDialog.astro';
@@ -84,10 +85,7 @@ const imageCdnOrigin = getImageCdnOrigin();
     {preconnectImageCdn && <link rel="preconnect" href={imageCdnOrigin} crossorigin />}
   </head>
   <body class="min-h-screen bg-base-100 font-sans text-base-content antialiased">
-    <a
-      href="#main"
-      class="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:rounded focus:bg-primary focus:px-4 focus:py-2 focus:text-primary-content"
-    >
+    <a href="#main" class="sr-only">
       {t(lang, 'skipToContent')}
     </a>
 
@@ -115,6 +113,17 @@ const imageCdnOrigin = getImageCdnOrigin();
     <WatchDialog lang={lang} />
     {isDemoMode() && <DemoLinkDialog lang={lang} />}
     <TrailerDialog lang={lang} />
+
+    <button
+      type="button"
+      data-scroll-top
+      data-visible="false"
+      aria-label={lang === 'de' ? 'Nach oben' : 'Back to top'}
+      title={lang === 'de' ? 'Nach oben' : 'Back to top'}
+      class="scroll-top-btn fixed bottom-16 right-5 z-40 grid h-11 w-11 place-items-center rounded-full border border-white/15 bg-[#121620]/82 text-white/90 shadow-xl backdrop-blur-md transition-all hover:border-white/35 hover:bg-[#1a202e] hover:text-white sm:bottom-20 sm:right-6 lg:right-[max(1.5rem,calc((100vw-1760px)/2-3.5rem))]"
+    >
+      <Icon name="arrow-up" class="h-5 w-5" />
+    </button>
 
     <script>
       import '../scripts/site';
