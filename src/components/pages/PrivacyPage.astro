@@ -97,11 +97,41 @@ const email = readRuntimeEnv('PUBLIC_CONTACT_EMAIL') || 'kontakt@mediathek.commu
 
         <h2>Bilder, Beschreibungen und Trailer</h2>
         <p>
-          Beschreibungen, Poster und Hintergrundbilder stammen von The Movie Database (TMDB). Die Bilder werden jedoch
-          über unsere Infrastruktur bei bunny.net in der EU zwischengespeichert und von dort ausgeliefert. Dein Browser
-          baut beim Besuch der Seite keine direkte Verbindung zu TMDB auf, und es wird keine IP-Adresse an TMDB
-          übertragen.
+          Beschreibungen, Episodendaten, Poster, Hintergrundbilder und Bewertungen stammen je nach Titel aus externen
+          Metadatenquellen und werden getrennt in unserer Datenbank verwaltet. Sämtliche Bilder werden serverseitig
+          abgerufen, in unserem EU-Speicher bei bunny.net (<code>img.mediathek.community</code>) zwischengespeichert
+          und von dort ausgeliefert. Dein Browser baut beim Besuch der Seite keine direkte Verbindung zu diesen
+          Anbietern auf, und es wird keine IP-Adresse an sie übertragen.
         </p>
+        <ul>
+          <li>
+            <strong>Wikidata:</strong> Basis-Metadaten und Kennungen unter{' '}
+            <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener noreferrer">
+              CC0 1.0
+            </a>{' '}
+            (<a href="https://www.wikidata.org" target="_blank" rel="noopener noreferrer">wikidata.org</a>).
+          </li>
+          <li>
+            <strong>TVmaze:</strong> Seriendaten, Episodenlisten und ggf. Szenenbilder von{' '}
+            <a href="https://www.tvmaze.com" target="_blank" rel="noopener noreferrer">TVmaze</a>, lizenziert unter{' '}
+            <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer">
+              CC BY-SA 4.0
+            </a>{' '}
+            (Bilder ggf. skaliert/zugeschnitten).
+          </li>
+          <li>
+            <strong>TheTVDB:</strong> Metadaten, Bildmaterial und Trailer-Verweise von{' '}
+            <a href="https://thetvdb.com" target="_blank" rel="noopener noreferrer">TheTVDB.com</a>.
+          </li>
+          <li>
+            <strong>Trakt:</strong> Mediathek.community uses Trakt but is not endorsed or certified by Trakt (
+            <a href="https://trakt.tv" target="_blank" rel="noopener noreferrer">trakt.tv</a>).
+          </li>
+          <li>
+            <strong>TMDB (Übergang / optional):</strong> This product uses the TMDB API but is not endorsed or certified
+            by TMDB.
+          </li>
+        </ul>
         <p>
           Trailer werden erst geladen, wenn du ausdrücklich auf die Trailer-Schaltfläche klickst. Erst dann wird ein
           Video von YouTube (Google Ireland Limited / Google LLC, USA) im erweiterten Datenschutzmodus
@@ -215,10 +245,40 @@ const email = readRuntimeEnv('PUBLIC_CONTACT_EMAIL') || 'kontakt@mediathek.commu
 
         <h2>Images, descriptions and trailers</h2>
         <p>
-          Descriptions, posters and backdrops come from The Movie Database (TMDB). Images are cached and delivered
-          through our EU infrastructure at bunny.net. Your browser makes no direct connection to TMDB when visiting
-          this site, and no IP address is transmitted to TMDB.
+          Descriptions, episode guides, posters, backdrops and ratings are sourced from external metadata providers
+          stored in isolated database tables. All images are fetched server-side, cached in our EU storage at
+          bunny.net (<code>img.mediathek.community</code>), and served from there. Your browser makes no direct
+          connection to these providers when visiting this site, and no IP address is transmitted to them.
         </p>
+        <ul>
+          <li>
+            <strong>Wikidata:</strong> Baseline metadata and identifiers under{' '}
+            <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener noreferrer">
+              CC0 1.0
+            </a>{' '}
+            (<a href="https://www.wikidata.org" target="_blank" rel="noopener noreferrer">wikidata.org</a>).
+          </li>
+          <li>
+            <strong>TVmaze:</strong> TV show data, episode guides and imagery supplied by{' '}
+            <a href="https://www.tvmaze.com" target="_blank" rel="noopener noreferrer">TVmaze</a>, licensed under{' '}
+            <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer">
+              CC BY-SA 4.0
+            </a>{' '}
+            (images may be resized/cropped for display).
+          </li>
+          <li>
+            <strong>TheTVDB:</strong> Metadata, artwork and trailer references from{' '}
+            <a href="https://thetvdb.com" target="_blank" rel="noopener noreferrer">TheTVDB.com</a>.
+          </li>
+          <li>
+            <strong>Trakt:</strong> Mediathek.community uses Trakt but is not endorsed or certified by Trakt (
+            <a href="https://trakt.tv" target="_blank" rel="noopener noreferrer">trakt.tv</a>).
+          </li>
+          <li>
+            <strong>TMDB (transitional / optional):</strong> This product uses the TMDB API but is not endorsed or
+            certified by TMDB.
+          </li>
+        </ul>
         <p>
           Trailers are loaded only when you explicitly click a trailer button. Only then is a video from YouTube
           (Google Ireland Limited / Google LLC, USA) embedded in privacy-enhanced mode
