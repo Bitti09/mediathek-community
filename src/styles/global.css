@@ -359,7 +359,7 @@ html[data-accent="coral"] {
     pointer-events: auto;
   }
 
-  /* Smooth anchored card hover motion + optional subtle sibling dim */
+  /* Smooth anchored card hover motion */
   .media-card-tile {
     transition:
       box-shadow 300ms cubic-bezier(0.22, 1, 0.36, 1),
@@ -379,14 +379,6 @@ html[data-accent="coral"] {
   }
   .group:hover .media-card-img {
     transform: translate3d(0, 0, 0) scale(1.04);
-  }
-  [data-media-card] {
-    transition: opacity 240ms ease;
-  }
-  @media (hover: hover) and (pointer: fine) {
-    [data-row-scroller]:hover [data-media-card]:not(:hover) {
-      opacity: 0.72;
-    }
   }
 
   /* Ranked outline numeral placed cleanly over the image */
