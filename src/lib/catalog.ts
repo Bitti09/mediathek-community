@@ -1,8 +1,39 @@
 import type { Database } from '@bunny.net/database-client';
 import { readCatalogFingerprint, readCatalogParts, type CatalogParts } from './catalog-db';
+import {
+  THEME_LABELS,
+  collectAvailableCountries,
+  isLinkActive,
+  isLinkEligible,
+  isLiveEntryEligible,
+  isRegionEligible,
+  themeLabel,
+} from './catalog-eligibility';
+import {
+  getPersonViewFromCatalog,
+  getRelatedCardsFromCatalog,
+  type PersonCreditCard,
+} from './catalog-detail';
+import {
+  DEFAULT_HOME_ROWS,
+  MAX_ROW_CARDS,
+  getCollectionCoverImage,
+  getCollectionsIndexViewFromCatalog,
+  getCollectionViewFromCatalog,
+  getHeroCardsFromCatalog,
+  getPageRowsFromCatalog,
+  isCollectionActive,
+  type CollectionSummaryView,
+  type RowLayout,
+  type RowView,
+} from './catalog-rows';
+import {
+  buildSearchItemsFromCatalog,
+  clearSearchItemsCache,
+  type SearchItem,
+} from './catalog-search';
 import { getTrendingWorkIds } from './stats';
 import type {
-  Availability,
   Collection,
   CollectionItem,
   Episode,
@@ -17,16 +48,8 @@ import type {
 import { localized, t } from './i18n';
 import { formatExactEnd, formatTimeLeft, getTimeLeft, remainingMs, type TimeLeft } from './time';
 import { imageSource, type ImageSource } from './images';
-import {
-  PAGE_KEYS,
-  SECTION_KEYS,
-  SECTION_META,
-  pageMatches,
-  sectionMatches,
-  type PageKey,
-  type SectionKey,
-} from './sections';
-import { collectionPath, episodePath, sectionPath, titlePath } from './routes';
+import type { PageKey } from './sections';
+import { episodePath, titlePath } from './routes';
 import type { Viewer } from './viewer';
 
 const FOURTEEN_DAYS = 14 * 86_400_000;
@@ -158,7 +181,6 @@ let catalogLoadedAt = 0;
 let catalogFingerprint: string | null = null;
 let inFlightRefresh: Promise<void> | null = null;
 let trendingWorkIdsCache: string[] = [];
-const searchItemsCache = new Map<string, { at: number; items: SearchItem[] }>();
 
 /** How long one Edge Script isolate keeps the DB catalog before re-reading it. */
 export const CATALOG_DB_TTL_MS = import.meta.env.DEV ? 0 : 60_000;
@@ -211,7 +233,7 @@ export async function refreshCatalogFromDb(db: Database, maxAgeMs: number = CATA
       trendingWorkIdsCache = trendingIds;
       catalogFingerprint = nextFingerprint;
       catalogLoadedAt = Date.now();
-      searchItemsCache.clear();
+      clearSearchItemsCache();
     } finally {
       inFlightRefresh = null;
     }
@@ -221,44 +243,17 @@ export async function refreshCatalogFromDb(db: Database, maxAgeMs: number = CATA
 }
 
 // ---------------------------------------------------------------------------
-// Link eligibility and views
+// Link eligibility and views (re-exported from ./catalog-eligibility)
 // ---------------------------------------------------------------------------
-
-export function isRegionEligible(availability: Availability, country?: string): boolean {
-  if (!country) return true;
-  const mode = availability.regionMode ?? 'unknown';
-  const regions = (availability.regions ?? []).map((code) => code.toUpperCase());
-  if (mode === 'only') return regions.includes(country);
-  if (mode === 'except') return !regions.includes(country);
-  // "all" and "unknown" are kept visible; unknown is labelled as unverified where relevant.
-  return true;
-}
-
-export function isLinkActive(link: Link, now: Date): boolean {
-  if (link.availability.state === 'ended') return false;
-  const ms = remainingMs(link.availability.endsAt, now);
-  if (ms !== null && ms <= 0) return false;
-  return true;
-}
-
-export function isLinkEligible(link: Link, viewer: Pick<Viewer, 'country' | 'now'>): boolean {
-  return isLinkActive(link, viewer.now);
-}
-
-/** Collect deduplicated, sorted ISO country codes from active links' availability. */
-export function collectAvailableCountries(views: LinkView[]): string[] {
-  const codes = new Set<string>();
-  for (const view of views) {
-    const mode = view.link.availability.regionMode ?? 'unknown';
-    if (mode === 'only') {
-      for (const region of view.link.availability.regions ?? []) {
-        const code = region.trim().toUpperCase();
-        if (code && code !== 'XX') codes.add(code);
-      }
-    }
-  }
-  return Array.from(codes).sort();
-}
+export {
+  THEME_LABELS,
+  collectAvailableCountries,
+  isLinkActive,
+  isLinkEligible,
+  isLiveEntryEligible,
+  isRegionEligible,
+  themeLabel,
+};
 
 export interface LinkView {
   link: Link;
@@ -267,6 +262,7 @@ export interface LinkView {
   exactEnd: string | null;
   episodeLabel?: string;
   unverified: boolean;
+  regionEligible: boolean;
 }
 
 function episodeLabelFor(link: Link, catalog: Catalog): string | undefined {
@@ -290,6 +286,7 @@ export function toLinkView(
     exactEnd: formatExactEnd(link.availability.endsAt, viewer.lang, link.availability.timezone),
     episodeLabel: options.includeEpisodeLabel ? episodeLabelFor(link, catalog) : undefined,
     unverified: link.availability.state === 'unverified' || link.availability.reachable === false,
+    regionEligible: isRegionEligible(link.availability, viewer.country),
   };
 }
 
@@ -304,10 +301,12 @@ function sortLinkViewsByEnd(views: LinkView[]): LinkView[] {
 
 function pickPrimaryLink(views: LinkView[]): LinkView | undefined {
   if (views.length === 0) return undefined;
-  const known = views
+  const inRegion = views.filter((view) => view.regionEligible);
+  const pool = inRegion.length > 0 ? inRegion : views;
+  const known = pool
     .filter((view) => view.remainingMs !== null && view.remainingMs > 0)
     .sort((a, b) => (b.remainingMs ?? 0) - (a.remainingMs ?? 0));
-  return known[0] ?? views[0];
+  return known[0] ?? pool[0];
 }
 
 // ---------------------------------------------------------------------------
@@ -360,6 +359,7 @@ export interface CardView {
   availableCountries: string[];
   eligibleLinks: LinkView[];
   primaryLink?: LinkView;
+  primaryRegionEligible: boolean;
   badgeLink?: LinkView;
   tableLinks?: LinkView[];
   channelCoverage?: ChannelCoverage[];
@@ -558,6 +558,7 @@ export function buildCardView(
     availableCountries: collectAvailableCountries(eligible),
     eligibleLinks: eligible,
     primaryLink,
+    primaryRegionEligible: primaryLink ? primaryLink.regionEligible : true,
     badgeLink: singleCountdown ? eligible[0] : undefined,
     tableLinks: eligible.length >= 2 ? eligible : undefined,
     channelCoverage,
@@ -570,247 +571,29 @@ export function buildCardView(
   };
 }
 
-export function isCollectionActive(collection: Collection, now: Date): boolean {
-  if (!collection.active) return true;
-  const from = Date.parse(collection.active.from);
-  const until = Date.parse(collection.active.until);
-  if (Number.isNaN(from) || Number.isNaN(until)) return false;
-  const time = now.getTime();
-  return time >= from && time <= until;
-}
-
-function cardsForPage(catalog: Catalog, viewer: Viewer, page: PageKey, kind: 'all' | 'leaving' = 'all'): CardView[] {
-  const cards: CardView[] = [];
-  for (const work of catalog.works) {
-    if (!pageMatches(page, work)) continue;
-    const card = buildCardView(catalog, { kind: 'work', id: work.id }, viewer);
-    if (!card || card.eligibleLinks.length === 0) continue;
-    if (kind === 'leaving' && !card.leavingSoon) continue;
-    cards.push(card);
-  }
-  if (kind === 'leaving') {
-    cards.sort((a, b) => (Date.parse(a.latestEndsAt ?? '') || 0) - (Date.parse(b.latestEndsAt ?? '') || 0));
-  } else {
-    cards.sort((a, b) => Date.parse(b.addedAt ?? '') - Date.parse(a.addedAt ?? ''));
-  }
-  return cards;
-}
-
-function collectionCards(
-  catalog: Catalog,
-  viewer: Viewer,
-  collectionId: string,
-  scope?: PageKey,
-): CardView[] {
-  const collection = catalog.collectionsById.get(collectionId);
-  if (!collection || !isCollectionActive(collection, viewer.now)) return [];
-  const cards: CardView[] = [];
-  for (const item of collection.items) {
-    const target: CardTarget = item.target.kind === 'episode'
-      ? { kind: 'episode', id: item.target.id }
-      : { kind: 'work', id: item.target.id };
-    const card = buildCardView(catalog, target, viewer, {
-      note: localized(item.note, viewer.lang),
-      includeEpisodeLabel: false,
-    });
-    if (!card || card.eligibleLinks.length === 0) continue;
-    if (scope && scope !== 'home' && !sectionMatches(scope, { kind: card.workKind, themes: card.workThemes })) continue;
-    cards.push(card);
-  }
-  return cards;
-}
-
-export type RowLayout = 'landscape' | 'poster' | 'ranked';
-
-export interface RowView {
-  id: string;
-  title: string;
-  href?: string;
-  kind: 'system' | 'collection';
-  layout: RowLayout;
-  cards: CardView[];
-}
-
-export const MAX_ROW_CARDS = 10;
-
-export const DEFAULT_HOME_ROWS = [
-  'trending',
-  'newest',
-  'leaving-soon',
-  'section:movies',
-  'section:series',
-  'section:documentary',
-  'section:music',
-  'section:culture',
-];
+// ---------------------------------------------------------------------------
+// Rows, hero & collections (re-exported from ./catalog-rows)
+// ---------------------------------------------------------------------------
+export {
+  DEFAULT_HOME_ROWS,
+  MAX_ROW_CARDS,
+  getCollectionCoverImage,
+  isCollectionActive,
+  type CollectionSummaryView,
+  type RowLayout,
+  type RowView,
+};
 
 export function getPageRows(catalog: Catalog, viewer: Viewer, page: PageKey): RowView[] {
-  const lang = viewer.lang;
-  const config = catalog.pages.get(page);
-  const specs = config?.rows ?? (page === 'home' ? DEFAULT_HOME_ROWS : ['newest', 'leaving-soon']);
-  const rows: RowView[] = [];
-
-  for (const rawSpec of specs) {
-    const [spec, scopeRaw] = rawSpec.split('|');
-    const scope = scopeRaw && (PAGE_KEYS as readonly string[]).includes(scopeRaw) ? (scopeRaw as PageKey) : undefined;
-
-    if (spec === 'trending') {
-      const targetPage = scope ?? page;
-      const cards: CardView[] = [];
-      for (const workId of trendingWorkIdsCache) {
-        const work = catalog.worksById.get(workId);
-        if (!work || !pageMatches(targetPage, work)) continue;
-        const card = buildCardView(catalog, { kind: 'work', id: work.id }, viewer);
-        if (card && card.eligibleLinks.length > 0) cards.push(card);
-        if (cards.length >= MAX_ROW_CARDS) break;
-      }
-      if (cards.length >= 3) {
-        rows.push({
-          id: `${rawSpec}:${rows.length}`,
-          title: lang === 'de' ? 'Aktuell beliebt' : 'Trending now',
-          kind: 'system',
-          layout: 'ranked',
-          cards,
-        });
-      }
-    } else if (spec === 'newest') {
-      const cards = cardsForPage(catalog, viewer, scope ?? page).slice(0, MAX_ROW_CARDS);
-      if (cards.length > 0) {
-        rows.push({
-          id: `${rawSpec}:${rows.length}`,
-          title: t(lang, 'rowNewest'),
-          kind: 'system',
-          layout: 'landscape',
-          cards,
-        });
-      }
-    } else if (spec === 'leaving-soon') {
-      const cards = cardsForPage(catalog, viewer, scope ?? page, 'leaving').slice(0, MAX_ROW_CARDS);
-      if (cards.length > 0) rows.push({ id: `${rawSpec}:${rows.length}`, title: t(lang, 'rowLeaving'), kind: 'system', layout: 'ranked', cards });
-    } else if (spec.startsWith('section:')) {
-      const section = spec.slice('section:'.length) as SectionKey;
-      if (!SECTION_KEYS.includes(section)) continue;
-      const cards = cardsForPage(catalog, viewer, section).slice(0, MAX_ROW_CARDS);
-      if (cards.length > 0) {
-        rows.push({
-          id: `${rawSpec}:${rows.length}`,
-          title: SECTION_META[section].title[lang],
-          href: sectionPath(lang, section),
-          kind: 'system',
-          layout: 'landscape',
-          cards,
-        });
-      }
-    } else if (spec.startsWith('collection:')) {
-      const collectionId = spec.slice('collection:'.length);
-      const collection = catalog.collectionsById.get(collectionId);
-      if (!collection) continue;
-      const cards = collectionCards(catalog, viewer, collectionId, scope).slice(0, MAX_ROW_CARDS);
-      if (cards.length > 0) {
-        rows.push({
-          id: `${rawSpec}:${rows.length}`,
-          title: localized(collection.title, lang, collectionId),
-          href: collectionPath(lang, collectionId),
-          kind: 'collection',
-          layout: collectionId === 'picks' ? 'poster' : 'landscape',
-          cards,
-        });
-      }
-    }
-  }
-
-  if (page === 'home' && catalog.featuredCollectionId) {
-    const featuredId = catalog.featuredCollectionId;
-    const alreadyInRows = specs.some((s) => s === `collection:${featuredId}` || s.startsWith(`collection:${featuredId}|`));
-    const featuredCol = !alreadyInRows ? catalog.collectionsById.get(featuredId) : undefined;
-    if (featuredCol && isCollectionActive(featuredCol, viewer.now)) {
-      const cards = collectionCards(catalog, viewer, featuredId).slice(0, MAX_ROW_CARDS);
-      if (cards.length > 0) {
-        rows.push({
-          id: `collection:${featuredId}:${rows.length}`,
-          title: localized(featuredCol.title, lang, featuredId),
-          href: collectionPath(lang, featuredId),
-          kind: 'collection',
-          layout: featuredId === 'picks' ? 'poster' : 'landscape',
-          cards,
-        });
-      }
-    }
-  }
-
-  return rows;
+  return getPageRowsFromCatalog(catalog, viewer, page, trendingWorkIdsCache, buildCardView);
 }
 
 export function getHeroCards(catalog: Catalog, viewer: Viewer, page: PageKey): CardView[] {
-  // Primary source: collection:picks (keeps picks exclusively in the hero slider)
-  if (page === 'home' && catalog.collectionsById.has('picks')) {
-    const pickCards = collectionCards(catalog, viewer, 'picks', page).slice(0, 5);
-    if (pickCards.length > 0) return pickCards;
-  }
-
-  const highlighted = catalog.works
-    .filter((work) => pageMatches(page, work) && Boolean(work.highlight))
-    .sort((a, b) => Date.parse(b.addedAt) - Date.parse(a.addedAt));
-
-  const cards: CardView[] = [];
-  for (const work of highlighted) {
-    const card = buildCardView(catalog, { kind: 'work', id: work.id }, viewer);
-    if (card && card.eligibleLinks.length > 0) cards.push(card);
-    if (cards.length >= 5) break;
-  }
-
-  if (cards.length === 0 && page !== 'home') {
-    const fallback = cardsForPage(catalog, viewer, page)[0];
-    if (fallback) cards.push(fallback);
-  }
-  return cards;
-}
-
-function resolveCollectionTargetImage(
-  catalog: Catalog,
-  target: { kind: 'work' | 'episode'; id: string } | undefined,
-): { backdropPath?: string; posterPath?: string } | null {
-  if (!target?.id) return null;
-  if (target.kind === 'episode') {
-    const ep = catalog.episodesById.get(target.id);
-    const series = ep ? catalog.worksById.get(ep.seriesId) : undefined;
-    const backdropPath = ep?.images?.backdropPath ?? ep?.images?.stillPath ?? series?.images?.backdropPath;
-    const posterPath = ep?.images?.posterPath ?? series?.images?.posterPath;
-    return backdropPath || posterPath ? { backdropPath, posterPath } : null;
-  }
-  const work = catalog.worksById.get(target.id);
-  if (!work?.images) return null;
-  const { backdropPath, posterPath } = work.images;
-  return backdropPath || posterPath ? { backdropPath, posterPath } : null;
-}
-
-export function getCollectionCoverImage(
-  catalog: Catalog,
-  collection: Collection,
-): { backdropPath?: string; posterPath?: string } | null {
-  const explicit = resolveCollectionTargetImage(catalog, collection.coverTarget);
-  if (explicit) return explicit;
-  for (const item of collection.items ?? []) {
-    const img = resolveCollectionTargetImage(catalog, item.target);
-    if (img) return img;
-  }
-  return null;
-}
-
-export interface CollectionSummaryView {
-  collection: Collection;
-  itemCount: number;
-  cover: { backdropPath?: string; posterPath?: string } | null;
+  return getHeroCardsFromCatalog(catalog, viewer, page, buildCardView);
 }
 
 export function getCollectionsIndexView(catalog: Catalog, viewer: Viewer): CollectionSummaryView[] {
-  return catalog.collections
-    .filter((c) => isCollectionActive(c, viewer.now))
-    .map((collection) => ({
-      collection,
-      itemCount: collectionCards(catalog, viewer, collection.id).length,
-      cover: getCollectionCoverImage(catalog, collection),
-    }));
+  return getCollectionsIndexViewFromCatalog(catalog, viewer, buildCardView);
 }
 
 export function getCollectionView(
@@ -818,77 +601,20 @@ export function getCollectionView(
   viewer: Viewer,
   id: string,
 ): { collection: Collection; cards: CardView[]; cover: { backdropPath?: string; posterPath?: string } | null } | null {
-  const collection = catalog.collectionsById.get(id);
-  if (!collection || !isCollectionActive(collection, viewer.now)) return null;
-  return {
-    collection,
-    cards: collectionCards(catalog, viewer, id),
-    cover: getCollectionCoverImage(catalog, collection),
-  };
+  return getCollectionViewFromCatalog(catalog, viewer, id, buildCardView);
 }
 
 // ---------------------------------------------------------------------------
-// Title / detail helpers
+// Title / detail helpers (re-exported from ./catalog-detail)
 // ---------------------------------------------------------------------------
+export type { PersonCreditCard };
 
-export interface PersonCreditCard {
-  card: CardView;
-  role: 'cast' | 'crew';
-  label: string;
-}
-
-/**
- * Look up a person by TMDB ID and return all eligible catalog titles they
- * appear in. Works even when the `people` table row has not been enriched yet
- * (falls back to name/profilePath from `credits`).
- */
 export function getPersonView(
   catalog: Catalog,
   viewer: Viewer,
   personId: number,
 ): { person: Person; credits: PersonCreditCard[] } | null {
-  const stored = catalog.peopleById.get(personId);
-  const credits: PersonCreditCard[] = [];
-  let fallbackName = '';
-  let fallbackProfile: string | undefined;
-
-  for (const work of catalog.works) {
-    const castHit = work.credits?.cast?.find((p) => p.id === personId);
-    const crewHit = work.credits?.crew?.find((p) => p.id === personId);
-    if (!castHit && !crewHit) continue;
-
-    if (!fallbackName) fallbackName = castHit?.name || crewHit?.name || '';
-    if (!fallbackProfile) fallbackProfile = castHit?.profilePath || crewHit?.profilePath;
-
-    const card = buildCardView(catalog, { kind: 'work', id: work.id }, viewer);
-    if (!card || card.eligibleLinks.length === 0) continue;
-
-    if (castHit) {
-      credits.push({
-        card,
-        role: 'cast',
-        label: castHit.character
-          ? `${viewer.lang === 'de' ? 'als' : 'as'} ${castHit.character}`
-          : (viewer.lang === 'de' ? 'Besetzung' : 'Cast'),
-      });
-    } else if (crewHit) {
-      credits.push({
-        card,
-        role: 'crew',
-        label: crewHit.job || crewHit.department || 'Crew',
-      });
-    }
-  }
-
-  if (!stored && credits.length === 0 && !fallbackName) return null;
-
-  const person: Person = stored ?? {
-    id: personId,
-    name: fallbackName || `#${personId}`,
-    profilePath: fallbackProfile,
-    knownForDepartment: credits.some((c) => c.role === 'cast') ? 'Acting' : undefined,
-  };
-  return { person, credits };
+  return getPersonViewFromCatalog(catalog, viewer, personId, buildCardView);
 }
 
 export function getWorkBySlug(catalog: Catalog, slug: string): Work | undefined {
@@ -932,163 +658,26 @@ export function getRelatedCards(
   work: Work,
   limit = 8,
 ): CardView[] {
-  const workThemes = new Set(work.themes);
-  const workGenres = new Set(work.genres ?? []);
-  const workCountries = new Set(work.originCountries ?? []);
-  const workPeople = new Set([
-    ...(work.credits?.cast ?? []).map((p) => p.id),
-    ...(work.credits?.crew ?? []).map((p) => p.id),
-  ]);
-
-  const scored: { card: CardView; score: number }[] = [];
-  for (const candidate of catalog.works) {
-    if (candidate.id === work.id) continue;
-    const card = buildCardView(catalog, { kind: 'work', id: candidate.id }, viewer);
-    if (!card || card.eligibleLinks.length === 0) continue;
-
-    let score = 0;
-    for (const theme of candidate.themes) {
-      if (workThemes.has(theme)) score += 4;
-    }
-    for (const genre of candidate.genres ?? []) {
-      if (workGenres.has(genre)) score += 3;
-    }
-    if (candidate.kind === work.kind) score += 2;
-    for (const country of candidate.originCountries ?? []) {
-      if (workCountries.has(country)) score += 1.5;
-    }
-    const candidatePeople = [
-      ...(candidate.credits?.cast ?? []).map((p) => p.id),
-      ...(candidate.credits?.crew ?? []).map((p) => p.id),
-    ];
-    for (const id of candidatePeople) {
-      if (workPeople.has(id)) score += 6;
-    }
-    scored.push({ card, score });
-  }
-
-  scored.sort(
-    (a, b) =>
-      b.score - a.score ||
-      Date.parse(b.card.addedAt ?? '') - Date.parse(a.card.addedAt ?? ''),
-  );
-
-  return scored.slice(0, limit).map((entry) => entry.card);
+  return getRelatedCardsFromCatalog(catalog, viewer, work, buildCardView, limit);
 }
 
 // ---------------------------------------------------------------------------
-// Live directory
+// Live directory & search index (re-exported from ./catalog-search)
 // ---------------------------------------------------------------------------
-
-export function isLiveEntryEligible(entry: LiveEntry, viewer: Pick<Viewer, 'country'>): boolean {
-  if (entry.availability.state === 'ended') return false;
-  return isRegionEligible(entry.availability, viewer.country);
-}
 
 export function getEligibleLive(catalog: Catalog, viewer: Viewer): LiveEntry[] {
   return catalog.live.filter((entry) => isLiveEntryEligible(entry, viewer));
 }
 
-// ---------------------------------------------------------------------------
-// Search index (per viewer country, only eligible works)
-// ---------------------------------------------------------------------------
-
-export interface SearchItem {
-  id: string;
-  href: string;
-  kind: 'movie' | 'series';
-  title: string;
-  originalTitle?: string;
-  year?: number;
-  description: string;
-  themes: string[];
-  genres: string[];
-  channels: string[];
-  audioLanguages: string[];
-  subtitleLanguages: string[];
-  qualities: string[];
-  image?: string;
-  leavingSoon: boolean;
-  latestEndsAt?: string;
-  latestTimeLeftText?: string;
-  /** TMDB person ids, used for person-filtered searches from cast/crew boxes. */
-  castIds: number[];
-  crewIds: number[];
-  /** All credit names; included in the free-text search index. */
-  peopleNames: string[];
-}
+export type { SearchItem };
 
 export function buildSearchItems(catalog: Catalog, viewer: Viewer): SearchItem[] {
-  const canCache = catalog === catalogCache && CATALOG_DB_TTL_MS > 0;
-  const cacheKey = `${viewer.lang}:${viewer.country ?? 'none'}`;
-  if (canCache) {
-    const cached = searchItemsCache.get(cacheKey);
-    if (cached && Date.now() - cached.at < CATALOG_DB_TTL_MS) return cached.items;
-  }
-
-  const items: SearchItem[] = [];
-  for (const work of catalog.works) {
-    const card = buildCardView(catalog, { kind: 'work', id: work.id }, viewer);
-    if (!card || card.eligibleLinks.length === 0) continue;
-    const cast = work.credits?.cast ?? [];
-    const crew = work.credits?.crew ?? [];
-    const uniqueIds = (people: { id: number }[]) =>
-      Array.from(new Set(people.map((person) => Number(person.id)).filter((id) => Number.isFinite(id))));
-    const peopleNames = Array.from(new Set([...cast, ...crew].map((person) => person.name).filter(Boolean)));
-    items.push({
-      id: work.id,
-      href: card.href,
-      kind: work.kind,
-      title: card.title,
-      year: card.year,
-      description: card.description,
-      themes: work.themes.map((theme) => THEME_LABELS[theme][viewer.lang]),
-      genres: work.genres ?? [],
-      channels: Array.from(new Set(card.eligibleLinks.map((view) => view.link.channel))),
-      audioLanguages: Array.from(
-        new Set(
-          card.eligibleLinks.flatMap((view) =>
-            (view.link.technical?.audio ?? []).map((track) => track.language.toLowerCase()),
-          ),
-        ),
-      ).sort(),
-      subtitleLanguages: Array.from(
-        new Set(
-          card.eligibleLinks.flatMap((view) =>
-            (view.link.technical?.subtitles ?? []).map((code) => code.toLowerCase()),
-          ),
-        ),
-      ).sort(),
-      qualities: Array.from(
-        new Set(
-          card.eligibleLinks
-            .map((view) => view.link.technical?.quality)
-            .filter((q): q is NonNullable<typeof q> => Boolean(q)),
-        ),
-      ),
-      image: card.image?.src,
-      leavingSoon: card.leavingSoon,
-      latestEndsAt: card.latestEndsAt,
-      latestTimeLeftText: card.latestTimeLeft ? formatTimeLeft(card.latestTimeLeft, viewer.lang) : undefined,
-      castIds: uniqueIds(cast),
-      crewIds: uniqueIds(crew),
-      peopleNames,
-    });
-  }
-  if (canCache) {
-    searchItemsCache.set(cacheKey, { at: Date.now(), items });
-  }
-  return items;
-}
-
-export const THEME_LABELS: Record<Theme, Record<Lang, string>> = {
-  documentary: { de: 'Dokumentation', en: 'Documentary' },
-  music: { de: 'Musik', en: 'Music' },
-  culture: { de: 'Kultur', en: 'Culture' },
-};
-
-export function themeLabel(theme: Theme, lang: Lang): string {
-  return THEME_LABELS[theme]?.[lang] ?? theme;
+  return buildSearchItemsFromCatalog(
+    catalog,
+    viewer,
+    buildCardView,
+    catalog === catalogCache ? CATALOG_DB_TTL_MS : 0,
+  );
 }
 
 // ---------------------------------------------------------------------------
