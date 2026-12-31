@@ -493,6 +493,7 @@ interface CardPreviewData {
   primaryUrl: string | null;
   primaryChannel: string | null;
   primaryWatchLabel: string | null;
+  availableCountries?: string[];
   watchPayload: WatchPayload | null;
   trailer: { provider: string; key: string } | null;
   trailers?: Array<{ provider: string; key: string; name?: string; type?: string; language?: string; official?: boolean }> | null;
@@ -551,7 +552,50 @@ if (portal && previewLabelsEl) {
 
   const scheduleClose = () => {
     if (closeTimer !== undefined) window.clearTimeout(closeTimer);
-    closeTimer = window.setTimeout(hidePortal, 110);
+    closeTimer = window.setTimeout(hidePortal, 220);
+  };
+
+  const PORTAL_FLAGS: Record<string, string> = {
+    DE: '<rect width="18" height="4" fill="#111"/><rect y="4" width="18" height="4" fill="#d00"/><rect y="8" width="18" height="4" fill="#ffce00"/>',
+    AT: '<rect width="18" height="4" fill="#c8102e"/><rect y="4" width="18" height="4" fill="#fff"/><rect y="8" width="18" height="4" fill="#c8102e"/>',
+    CH: '<rect width="18" height="12" fill="#d52b1e"/><rect x="8" y="3" width="2" height="6" fill="#fff"/><rect x="6" y="5" width="6" height="2" fill="#fff"/>',
+    FR: '<rect width="6" height="12" fill="#0055a4"/><rect x="6" width="6" height="12" fill="#fff"/><rect x="12" width="6" height="12" fill="#ef4135"/>',
+    IT: '<rect width="6" height="12" fill="#009246"/><rect x="6" width="6" height="12" fill="#fff"/><rect x="12" width="6" height="12" fill="#ce2b37"/>',
+    BE: '<rect width="6" height="12" fill="#111"/><rect x="6" width="6" height="12" fill="#fdda24"/><rect x="12" width="6" height="12" fill="#ef3340"/>',
+    ES: '<rect width="18" height="3" fill="#aa151b"/><rect y="3" width="18" height="6" fill="#f1bf00"/><rect y="9" width="18" height="3" fill="#aa151b"/>',
+    PL: '<rect width="18" height="6" fill="#fff"/><rect y="6" width="18" height="6" fill="#dc143c"/>',
+    CZ: '<rect width="18" height="6" fill="#fff"/><rect y="6" width="18" height="6" fill="#d7141a"/><path d="M0 0 8 6 0 12Z" fill="#11457e"/>',
+    NL: '<rect width="18" height="4" fill="#ae1c28"/><rect y="4" width="18" height="4" fill="#fff"/><rect y="8" width="18" height="4" fill="#21468b"/>',
+    SE: '<rect width="18" height="12" fill="#006aa7"/><rect x="5" width="2.2" height="12" fill="#fecc02"/><rect y="4.9" width="18" height="2.2" fill="#fecc02"/>',
+    DK: '<rect width="18" height="12" fill="#c60c30"/><rect x="5" width="2.2" height="12" fill="#fff"/><rect y="4.9" width="18" height="2.2" fill="#fff"/>',
+    NO: '<rect width="18" height="12" fill="#ba0c2f"/><rect x="4.6" width="3" height="12" fill="#fff"/><rect y="4.5" width="18" height="3" fill="#fff"/><rect x="5.4" width="1.4" height="12" fill="#00205b"/><rect y="5.3" width="18" height="1.4" fill="#00205b"/>',
+    FI: '<rect width="18" height="12" fill="#fff"/><rect x="5" width="2.2" height="12" fill="#003580"/><rect y="4.9" width="18" height="2.2" fill="#003580"/>',
+    IS: '<rect width="18" height="12" fill="#02529c"/><rect x="4.8" width="2.8" height="12" fill="#fff"/><rect y="4.6" width="18" height="2.8" fill="#fff"/><rect x="5.5" width="1.4" height="12" fill="#dc1e35"/><rect y="5.3" width="18" height="1.4" fill="#dc1e35"/>',
+    IE: '<rect width="6" height="12" fill="#169b62"/><rect x="6" width="6" height="12" fill="#fff"/><rect x="12" width="6" height="12" fill="#ff883e"/>',
+    PT: '<rect width="7.2" height="12" fill="#046a38"/><rect x="7.2" width="10.8" height="12" fill="#da291c"/><circle cx="7.2" cy="6" r="2.1" fill="#ffe000"/><circle cx="7.2" cy="6" r="1.1" fill="#fff"/>',
+    GB: '<rect width="18" height="12" fill="#012169"/><path d="M0 0 18 12M18 0 0 12" stroke="#fff" stroke-width="2.2"/><path d="M0 0 18 12M18 0 0 12" stroke="#c8102e" stroke-width="1"/><path d="M9 0v12M0 6h18" stroke="#fff" stroke-width="3.2"/><path d="M9 0v12M0 6h18" stroke="#c8102e" stroke-width="1.8"/>',
+    US: '<rect width="18" height="12" fill="#fff"/><g fill="#b22234"><rect width="18" height="1.4"/><rect y="2.8" width="18" height="1.4"/><rect y="5.6" width="18" height="1.4"/><rect y="8.4" width="18" height="1.4"/><rect y="11.2" width="18" height="0.8"/></g><rect width="8" height="6.4" fill="#3c3b6e"/>',
+    EU: '<rect width="18" height="12" fill="#003399"/><circle cx="9" cy="2.4" r="0.55" fill="#ffd34d"/><circle cx="11.1" cy="3.0" r="0.55" fill="#ffd34d"/><circle cx="12.5" cy="4.7" r="0.55" fill="#ffd34d"/><circle cx="13.0" cy="6.7" r="0.55" fill="#ffd34d"/><circle cx="12.3" cy="8.6" r="0.55" fill="#ffd34d"/><circle cx="10.8" cy="10.0" r="0.55" fill="#ffd34d"/><circle cx="9" cy="10.5" r="0.55" fill="#ffd34d"/><circle cx="7.2" cy="10.0" r="0.55" fill="#ffd34d"/><circle cx="5.7" cy="8.6" r="0.55" fill="#ffd34d"/><circle cx="5.0" cy="6.7" r="0.55" fill="#ffd34d"/><circle cx="5.5" cy="4.7" r="0.55" fill="#ffd34d"/><circle cx="6.9" cy="3.0" r="0.55" fill="#ffd34d"/>',
+  };
+
+  const renderRegionsBadge = (codes?: string[]) => {
+    if (!codes || codes.length === 0) return '';
+    const normalized = Array.from(new Set(codes.map((c) => c.trim().toUpperCase()).filter((c) => c && c !== 'XX')));
+    if (normalized.length === 0) return '';
+    const shown = normalized.slice(0, 3);
+    const extra = Math.max(0, normalized.length - shown.length);
+    const flagsHtml = shown.map((code) => {
+      const inner = PORTAL_FLAGS[code] ?? `<rect width="18" height="12" fill="#24343a"/><text x="9" y="8.2" text-anchor="middle" font-size="5.2" font-family="system-ui, sans-serif" font-weight="700" fill="#f4eee4">${escapeHtml(code.slice(0, 2))}</text>`;
+      return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 18 12" class="h-2.5 w-auto shrink-0 rounded-[2px] ring-1 ring-white/15" aria-hidden="true">${inner}</svg>`;
+    }).join('');
+    const label = getLang() === 'de'
+      ? `Abspielbar in: ${normalized.join(', ')}`
+      : `Playable in: ${normalized.join(', ')}`;
+    return `<span class="pointer-events-none absolute right-2.5 top-2.5 inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-black/65 px-2 py-1 text-white/90 backdrop-blur-md" title="${escapeHtml(label)}" aria-label="${escapeHtml(label)}">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 12 12" class="h-2.5 w-2.5 shrink-0" aria-hidden="true"><path d="M2.2 1.2v9.6L10.6 6 2.2 1.2Z" fill="currentColor"/></svg>
+      <span class="inline-flex items-center gap-1">${flagsHtml}</span>
+      ${extra > 0 ? `<span class="text-[0.58rem] font-semibold text-white/75">+${extra}</span>` : ''}
+    </span>`;
   };
 
   const renderPortal = (data: CardPreviewData) => {
@@ -702,16 +746,19 @@ if (portal && previewLabelsEl) {
       bodyHtml = `${singleBadge}${desc}`;
     }
 
+    const regionsBadgeHtml = renderRegionsBadge(data.availableCountries);
+
     portal.innerHTML = `
       <a href="${escapeHtml(safeHref(data.href))}" class="relative block aspect-video w-full overflow-hidden bg-[#0b0b0b]">
         ${imageHtml}
         <div class="card-scrim pointer-events-none absolute inset-0"></div>
+        ${regionsBadgeHtml}
         <div class="pointer-events-none absolute inset-x-3 bottom-2.5">
           ${data.seriesTitle ? `<p class="truncate text-[0.6rem] font-bold uppercase tracking-[0.12em] text-white/70">${escapeHtml(data.seriesTitle)}${data.episodeShort ? ` · ${escapeHtml(data.episodeShort)}` : ''}</p>` : ''}
           <p class="line-clamp-1 font-display text-[1.05rem] font-extrabold leading-tight tracking-[-0.015em] text-white drop-shadow">${escapeHtml(data.title)}</p>
         </div>
       </a>
-      <div class="p-3.5">
+      <div class="portal-body-swap p-3.5">
         <div class="flex items-center gap-2">
           ${primaryBtn}
           ${trailerBtn}
@@ -749,22 +796,54 @@ if (portal && previewLabelsEl) {
 
     if (openRaf) window.cancelAnimationFrame(openRaf);
 
-    // Position the closed state over the card first without transition so the
-    // bloom animation always starts smoothly from the exact hovered tile.
-    portal.style.transition = 'none';
-    portal.dataset.open = 'false';
-
-    renderPortal(data);
-
+    const wasOpen = portal.dataset.open === 'true';
     const portalWidth = Math.min(352, window.innerWidth - 32);
-    portal.style.width = `${portalWidth}px`;
-
     const margin = 16;
     const idealLeft = rect.left + rect.width / 2 - portalWidth / 2;
     const left = Math.max(margin, Math.min(idealLeft, window.innerWidth - portalWidth - margin));
 
     // Align transform-origin horizontally with the hovered card center so edge cards bloom smoothly inward
     const originX = Math.max(12, Math.min(88, Math.round(((rect.left + rect.width / 2 - left) / portalWidth) * 100)));
+
+    if (wasOpen) {
+      // Smoothly glide to the new sibling card and crossfade its content without re-popping.
+      portal.style.width = `${portalWidth}px`;
+      portal.style.transformOrigin = `${originX}% 18%`;
+      portal.style.left = `${Math.round(left)}px`;
+      const prevBody = portal.querySelector<HTMLElement>('.portal-body-swap');
+      if (prevBody) prevBody.style.opacity = '0.2';
+
+      activeCard = card;
+      window.setTimeout(() => {
+        if (activeCard !== card) return;
+        renderPortal(data);
+        const portalHeight = portal.offsetHeight || 340;
+        const minTop = 76;
+        let top = rect.top - 22;
+        if (top + portalHeight > window.innerHeight - margin) {
+          top = window.innerHeight - portalHeight - margin;
+        }
+        portal.style.top = `${Math.round(Math.max(minTop, top))}px`;
+        const nextBody = portal.querySelector<HTMLElement>('.portal-body-swap');
+        if (nextBody) {
+          nextBody.style.opacity = '0.2';
+          openRaf = window.requestAnimationFrame(() => {
+            openRaf = 0;
+            if (activeCard !== card) return;
+            nextBody.style.opacity = '1';
+          });
+        }
+      }, 60);
+      return;
+    }
+
+    // Initial open: commit near-card-size closed frame first, then glide smoothly open.
+    portal.style.transition = 'none';
+    portal.dataset.open = 'false';
+
+    renderPortal(data);
+
+    portal.style.width = `${portalWidth}px`;
     portal.style.transformOrigin = `${originX}% 18%`;
 
     const portalHeight = portal.offsetHeight || 340;
@@ -778,11 +857,7 @@ if (portal && previewLabelsEl) {
     portal.style.left = `${Math.round(left)}px`;
     portal.style.top = `${Math.round(top)}px`;
 
-    // Force layout flush at the closed state, then clear transition override on
-    // the next frame and flip data-open on the frame after so Chromium always
-    // commits the starting keyframe and animates smoothly.
-    const startScale = Math.max(0.72, Math.min(0.92, rect.width / portalWidth));
-    portal.style.transform = `translate3d(0, 8px, 0) scale(${startScale.toFixed(3)})`;
+    portal.style.transform = 'translate3d(0, 4px, 0) scale(0.94)';
     portal.style.opacity = '0';
     void portal.offsetHeight;
 
@@ -805,7 +880,8 @@ if (portal && previewLabelsEl) {
       if (event.pointerType !== 'mouse' || !fineHoverQuery.matches || window.innerWidth < 768) return;
       clearTimers();
       if (activeCard === card && portal.dataset.open === 'true') return;
-      hoverTimer = window.setTimeout(() => openForCard(card), 340);
+      const delay = portal.dataset.open === 'true' ? 40 : 160;
+      hoverTimer = window.setTimeout(() => openForCard(card), delay);
     });
 
     card.addEventListener('pointerleave', () => {

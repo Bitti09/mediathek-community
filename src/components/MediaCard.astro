@@ -101,7 +101,7 @@ const previewPayload = {
   <a
     href={card.href}
     class="block w-full focus-visible:outline-none"
-    aria-label={`${card.title} — ${t(lang, 'details')}`}
+    aria-label={isPoster ? `${card.title} — ${t(lang, 'details')}` : undefined}
   >
     <div class="relative w-full">
       <div

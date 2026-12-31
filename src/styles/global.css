@@ -79,8 +79,8 @@ html[data-accent="coral"] {
 }
 
 @theme {
-  --font-sans: "Inter", "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
-  --font-display: "Plus Jakarta Sans", "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  --font-sans: "Inter Variable", "Inter", "Plus Jakarta Sans Variable", "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  --font-display: "Plus Jakarta Sans Variable", "Plus Jakarta Sans", "Inter Variable", "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
   --color-ink-950: #07090d;
   --color-ink-900: #0c0f15;
   --color-ink-800: #141820;
@@ -141,8 +141,12 @@ html[data-accent="coral"] {
   :root {
     --site-header-height: 7.25rem;
   }
+  :root:has(#demo-banner-pill) {
+    --site-header-height: 10.25rem;
+  }
   @media (min-width: 1024px) {
-    :root {
+    :root,
+    :root:has(#demo-banner-pill) {
       --site-header-height: 4.25rem;
     }
   }
@@ -246,7 +250,7 @@ html[data-accent="coral"] {
 
   /* Soft local corner vignette behind ranked outline numeral only */
   .rank-corner-scrim {
-    background: radial-gradient(circle at 12% 90%, rgba(var(--bg-rgb), 0.76) 0%, rgba(var(--bg-rgb), 0.26) 42%, transparent 68%);
+    background: radial-gradient(circle at 12% 90%, rgba(var(--bg-rgb), 0.88) 0%, rgba(var(--bg-rgb), 0.45) 44%, transparent 72%);
   }
 
   .hero-embla-viewport {
@@ -387,9 +391,9 @@ html[data-accent="coral"] {
     font-weight: 900;
     line-height: 0.78;
     letter-spacing: -0.06em;
-    color: rgba(255, 255, 255, 0.06);
-    -webkit-text-stroke: 2px rgba(255, 255, 255, 0.88);
-    text-shadow: 0 6px 22px rgba(0, 0, 0, 0.65);
+    color: rgba(var(--bg-rgb), 0.35);
+    -webkit-text-stroke: 2px rgba(255, 255, 255, 0.94);
+    text-shadow: 0 6px 24px rgba(0, 0, 0, 0.85);
     user-select: none;
     transition:
       transform 260ms cubic-bezier(0.22, 1, 0.36, 1),
@@ -428,26 +432,31 @@ html[data-accent="coral"] {
     border-color: rgba(255, 255, 255, 0.28);
   }
 
-  /* Floating frosted-glass desktop hover preview portal */
+  /* Floating frosted-glass desktop hover preview portal (fluid glide) */
   .card-preview-portal {
     position: fixed;
     z-index: 60;
     pointer-events: none;
     opacity: 0;
-    transform: translate3d(0, 8px, 0) scale(0.86);
+    transform: translate3d(0, 4px, 0) scale(0.94);
     transform-origin: center top;
     background: rgba(var(--bg-rgb), 0.92);
     backdrop-filter: blur(24px);
     transition:
-      opacity 200ms cubic-bezier(0.16, 1, 0.3, 1),
-      transform 280ms cubic-bezier(0.16, 1, 0.3, 1),
-      box-shadow 280ms cubic-bezier(0.16, 1, 0.3, 1);
-    will-change: transform, opacity;
+      opacity 300ms cubic-bezier(0.22, 1, 0.36, 1),
+      transform 380ms cubic-bezier(0.22, 1, 0.36, 1),
+      left 320ms cubic-bezier(0.22, 1, 0.36, 1),
+      top 320ms cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 320ms cubic-bezier(0.22, 1, 0.36, 1);
+    will-change: transform, opacity, left, top;
   }
   .card-preview-portal[data-open="true"] {
     pointer-events: auto;
     opacity: 1;
     transform: translate3d(0, 0, 0) scale(1);
+  }
+  .card-preview-portal .portal-body-swap {
+    transition: opacity 180ms ease;
   }
   @media (hover: none), (pointer: coarse), (max-width: 767px) {
     .card-preview-portal {
@@ -457,6 +466,15 @@ html[data-accent="coral"] {
 
   .obf-d {
     display: none !important;
+  }
+
+  /* Active footer accent swatch state before JS hydrates */
+  html[data-accent="blue"] [data-accent-pick="blue"],
+  html:not([data-accent]) [data-accent-pick="blue"],
+  html[data-accent="amber"] [data-accent-pick="amber"],
+  html[data-accent="coral"] [data-accent-pick="coral"] {
+    box-shadow: 0 0 0 2px #ffffff;
+    transform: scale(1.1);
   }
 
   .legal-prose h2 {
