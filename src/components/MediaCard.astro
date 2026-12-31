@@ -3,7 +3,7 @@ import type { Lang } from '../lib/types';
 import type { CardView, RowLayout } from '../lib/catalog';
 import { themeLabel } from '../lib/catalog';
 import { t, watchButtonLabel } from '../lib/i18n';
-import { formatTimeLeft } from '../lib/time';
+import { formatTimeLeft, SOON_MS, URGENT_MS } from '../lib/time';
 import { buildWatchPayload } from '../lib/watch-modal';
 import Icon from './Icon.astro';
 import PlayableRegionsBadge from './PlayableRegionsBadge.astro';
@@ -28,8 +28,8 @@ const shownChannels = card.channelLabels.slice(0, 2);
 const hiddenChannels = Math.max(0, card.channelLabels.length - shownChannels.length);
 const availableCountries = card.availableCountries ?? [];
 const wrapRemainingMs = badge?.remainingMs ?? null;
-const showExpiryWrap = Boolean(badge?.link.availability.endsAt && wrapRemainingMs !== null && wrapRemainingMs > 0 && wrapRemainingMs < 3 * 86_400_000);
-const isWrapUrgent = wrapRemainingMs !== null && wrapRemainingMs <= 3 * 86_400_000;
+const showExpiryWrap = Boolean(badge?.link.availability.endsAt && wrapRemainingMs !== null && wrapRemainingMs > 0 && wrapRemainingMs < URGENT_MS);
+const isWrapUrgent = wrapRemainingMs !== null && wrapRemainingMs <= URGENT_MS;
 const artIcon = card.targetKind === 'episode' ? 'tv' : card.workKind === 'series' ? 'tv' : 'film';
 
 const isPoster = variant === 'row' && layout === 'poster';
@@ -70,8 +70,8 @@ const previewPayload = {
         channel: badge.link.channel,
         endsAt: badge.link.availability.endsAt,
         timeLeft: formatTimeLeft(badge.timeLeft, lang),
-        urgent: badge.remainingMs !== null && badge.remainingMs <= 3 * 86_400_000,
-        soon: badge.remainingMs !== null && badge.remainingMs < 14 * 86_400_000,
+        urgent: badge.remainingMs !== null && badge.remainingMs <= URGENT_MS,
+        soon: badge.remainingMs !== null && badge.remainingMs < SOON_MS,
       }
     : null,
   seriesCoverage: isSeriesWork && card.channelCoverage && card.channelCoverage.length > 0
@@ -81,8 +81,8 @@ const previewPayload = {
         episodeRange: cov.episodeRange ?? null,
         endsAt: cov.soonestEndsAt ?? null,
         timeLeft: cov.soonestEndsAt ? formatTimeLeft(cov.soonestTimeLeft, lang) : t(lang, 'tableUnknown'),
-        urgent: cov.soonestRemainingMs !== null && cov.soonestRemainingMs <= 3 * 86_400_000,
-        soon: cov.soonestRemainingMs !== null && cov.soonestRemainingMs < 14 * 86_400_000,
+        urgent: cov.soonestRemainingMs !== null && cov.soonestRemainingMs <= URGENT_MS,
+        soon: cov.soonestRemainingMs !== null && cov.soonestRemainingMs < SOON_MS,
       }))
     : null,
   extraSeriesChannels: isSeriesWork && card.channelCoverage ? Math.max(0, card.channelCoverage.length - 4) : 0,
@@ -92,8 +92,8 @@ const previewPayload = {
         episodeLabel: view.episodeLabel ?? null,
         endsAt: view.link.availability.endsAt ?? null,
         timeLeft: view.link.availability.endsAt ? formatTimeLeft(view.timeLeft, lang) : t(lang, 'tableUnknown'),
-        urgent: view.remainingMs !== null && view.remainingMs <= 3 * 86_400_000,
-        soon: view.remainingMs !== null && view.remainingMs < 14 * 86_400_000,
+        urgent: view.remainingMs !== null && view.remainingMs <= URGENT_MS,
+        soon: view.remainingMs !== null && view.remainingMs < SOON_MS,
       }))
     : null,
   extraTableLinks: !isSeriesWork && tableLinks ? Math.max(0, tableLinks.length - 4) : 0,

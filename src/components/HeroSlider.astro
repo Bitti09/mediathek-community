@@ -4,8 +4,8 @@ import type { CardView } from '../lib/catalog';
 import { isDemoMode, themeLabel } from '../lib/catalog';
 import { t, watchButtonLabel } from '../lib/i18n';
 import { buildWatchPayload } from '../lib/watch-modal';
-import CountryFlag from './CountryFlag.astro';
 import Icon from './Icon.astro';
+import RegionLockPill from './RegionLockPill.astro';
 import PlayableRegionsBadge from './PlayableRegionsBadge.astro';
 
 interface Props {
@@ -171,30 +171,7 @@ const pad = (value: number) => String(value).padStart(2, '0');
                         </a>
                       ) : primary ? (
                         !card.primaryRegionEligible ? (
-                          (() => {
-                            const regions = Array.from(
-                              new Set((primary.link.availability.regions ?? []).map((c) => c.trim().toUpperCase()).filter((c) => c && c !== 'XX')),
-                            );
-                            const shown = regions.slice(0, 3);
-                            const extra = Math.max(0, regions.length - shown.length);
-                            const onlyIn = t(lang, 'onlyIn');
-                            const label = regions.length > 0
-                              ? t(lang, 'onlyPlayableIn', { countries: regions.join(', ') })
-                              : t(lang, 'notAvailableInRegion');
-                            return (
-                              <div class="inline-flex" title={label} aria-label={label}>
-                                <span class="flex h-11 cursor-not-allowed items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-white/25 bg-[#121620]/82 px-5 text-[0.78rem] font-semibold text-white/95 backdrop-blur-sm sm:h-12">
-                                  <Icon name="lock" class="h-3.5 w-3.5 shrink-0" />
-                                  <span>{onlyIn}</span>
-                                  {shown.map((code) => (
-                                    <CountryFlag code={code} lang={lang} class="h-2.5 w-auto" decorative />
-                                  ))}
-                                  {shown.length === 1 && <span>{shown[0]}</span>}
-                                  {extra > 0 && <span class="text-[0.68rem] text-white/75">+{extra}</span>}
-                                </span>
-                              </div>
-                            );
-                          })()
+                          <RegionLockPill regions={primary.link.availability.regions} lang={lang} />
                         ) : demoMode ? (
                           <button
                             type="button"

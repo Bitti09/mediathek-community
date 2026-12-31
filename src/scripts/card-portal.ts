@@ -1,3 +1,4 @@
+import { flagSvgInner, normalizeRegionCodes } from '../lib/flags';
 import type { WatchPayload } from '../lib/watch-modal';
 import { escapeHtml, fineHoverQuery, getLang, safeHref, updateCountdowns } from './dom-utils';
 
@@ -63,31 +64,8 @@ interface PreviewLabels {
   notAvailableInRegion: string;
 }
 
-const PORTAL_FLAGS: Record<string, string> = {
-  DE: '<rect width="18" height="4" fill="#111"/><rect y="4" width="18" height="4" fill="#d00"/><rect y="8" width="18" height="4" fill="#ffce00"/>',
-  AT: '<rect width="18" height="4" fill="#c8102e"/><rect y="4" width="18" height="4" fill="#fff"/><rect y="8" width="18" height="4" fill="#c8102e"/>',
-  CH: '<rect width="18" height="12" fill="#d52b1e"/><rect x="8" y="3" width="2" height="6" fill="#fff"/><rect x="6" y="5" width="6" height="2" fill="#fff"/>',
-  FR: '<rect width="6" height="12" fill="#0055a4"/><rect x="6" width="6" height="12" fill="#fff"/><rect x="12" width="6" height="12" fill="#ef4135"/>',
-  IT: '<rect width="6" height="12" fill="#009246"/><rect x="6" width="6" height="12" fill="#fff"/><rect x="12" width="6" height="12" fill="#ce2b37"/>',
-  BE: '<rect width="6" height="12" fill="#111"/><rect x="6" width="6" height="12" fill="#fdda24"/><rect x="12" width="6" height="12" fill="#ef3340"/>',
-  ES: '<rect width="18" height="3" fill="#aa151b"/><rect y="3" width="18" height="6" fill="#f1bf00"/><rect y="9" width="18" height="3" fill="#aa151b"/>',
-  PL: '<rect width="18" height="6" fill="#fff"/><rect y="6" width="18" height="6" fill="#dc143c"/>',
-  CZ: '<rect width="18" height="6" fill="#fff"/><rect y="6" width="18" height="6" fill="#d7141a"/><path d="M0 0 8 6 0 12Z" fill="#11457e"/>',
-  NL: '<rect width="18" height="4" fill="#ae1c28"/><rect y="4" width="18" height="4" fill="#fff"/><rect y="8" width="18" height="4" fill="#21468b"/>',
-  SE: '<rect width="18" height="12" fill="#006aa7"/><rect x="5" width="2.2" height="12" fill="#fecc02"/><rect y="4.9" width="18" height="2.2" fill="#fecc02"/>',
-  DK: '<rect width="18" height="12" fill="#c60c30"/><rect x="5" width="2.2" height="12" fill="#fff"/><rect y="4.9" width="18" height="2.2" fill="#fff"/>',
-  NO: '<rect width="18" height="12" fill="#ba0c2f"/><rect x="4.6" width="3" height="12" fill="#fff"/><rect y="4.5" width="18" height="3" fill="#fff"/><rect x="5.4" width="1.4" height="12" fill="#00205b"/><rect y="5.3" width="18" height="1.4" fill="#00205b"/>',
-  FI: '<rect width="18" height="12" fill="#fff"/><rect x="5" width="2.2" height="12" fill="#003580"/><rect y="4.9" width="18" height="2.2" fill="#003580"/>',
-  IS: '<rect width="18" height="12" fill="#02529c"/><rect x="4.8" width="2.8" height="12" fill="#fff"/><rect y="4.6" width="18" height="2.8" fill="#fff"/><rect x="5.5" width="1.4" height="12" fill="#dc1e35"/><rect y="5.3" width="18" height="1.4" fill="#dc1e35"/>',
-  IE: '<rect width="6" height="12" fill="#169b62"/><rect x="6" width="6" height="12" fill="#fff"/><rect x="12" width="6" height="12" fill="#ff883e"/>',
-  PT: '<rect width="7.2" height="12" fill="#046a38"/><rect x="7.2" width="10.8" height="12" fill="#da291c"/><circle cx="7.2" cy="6" r="2.1" fill="#ffe000"/><circle cx="7.2" cy="6" r="1.1" fill="#fff"/>',
-  GB: '<rect width="18" height="12" fill="#012169"/><path d="M0 0 18 12M18 0 0 12" stroke="#fff" stroke-width="2.2"/><path d="M0 0 18 12M18 0 0 12" stroke="#c8102e" stroke-width="1"/><path d="M9 0v12M0 6h18" stroke="#fff" stroke-width="3.2"/><path d="M9 0v12M0 6h18" stroke="#c8102e" stroke-width="1.8"/>',
-  US: '<rect width="18" height="12" fill="#fff"/><g fill="#b22234"><rect width="18" height="1.4"/><rect y="2.8" width="18" height="1.4"/><rect y="5.6" width="18" height="1.4"/><rect y="8.4" width="18" height="1.4"/><rect y="11.2" width="18" height="0.8"/></g><rect width="8" height="6.4" fill="#3c3b6e"/>',
-  EU: '<rect width="18" height="12" fill="#003399"/><circle cx="9" cy="2.4" r="0.55" fill="#ffd34d"/><circle cx="11.1" cy="3.0" r="0.55" fill="#ffd34d"/><circle cx="12.5" cy="4.7" r="0.55" fill="#ffd34d"/><circle cx="13.0" cy="6.7" r="0.55" fill="#ffd34d"/><circle cx="12.3" cy="8.6" r="0.55" fill="#ffd34d"/><circle cx="10.8" cy="10.0" r="0.55" fill="#ffd34d"/><circle cx="9" cy="10.5" r="0.55" fill="#ffd34d"/><circle cx="7.2" cy="10.0" r="0.55" fill="#ffd34d"/><circle cx="5.7" cy="8.6" r="0.55" fill="#ffd34d"/><circle cx="5.0" cy="6.7" r="0.55" fill="#ffd34d"/><circle cx="5.5" cy="4.7" r="0.55" fill="#ffd34d"/><circle cx="6.9" cy="3.0" r="0.55" fill="#ffd34d"/>',
-};
-
 function renderFlagSvg(code: string): string {
-  const inner = PORTAL_FLAGS[code] ?? `<rect width="18" height="12" fill="#24343a"/><text x="9" y="8.2" text-anchor="middle" font-size="5.2" font-family="system-ui, sans-serif" font-weight="700" fill="#f4eee4">${escapeHtml(code.slice(0, 2))}</text>`;
+  const inner = flagSvgInner(code);
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 18 12" class="h-2.5 w-auto shrink-0 rounded-[2px] ring-1 ring-white/15" aria-hidden="true">${inner}</svg>`;
 }
 
@@ -134,7 +112,7 @@ export function initCardPortal(
 
   const renderRegionsBadge = (codes?: string[]) => {
     if (!codes || codes.length === 0) return '';
-    const normalized = Array.from(new Set(codes.map((c) => c.trim().toUpperCase()).filter((c) => c && c !== 'XX')));
+    const normalized = normalizeRegionCodes(codes);
     if (normalized.length === 0) return '';
     const shown = normalized.slice(0, 3);
     const extra = Math.max(0, normalized.length - shown.length);
@@ -176,9 +154,7 @@ export function initCardPortal(
       }
       if (!data.primaryUrl) return '';
       if (data.primaryRegionEligible === false) {
-        const regions = Array.from(
-          new Set((data.primaryRegions ?? data.availableCountries ?? []).map((c) => c.trim().toUpperCase()).filter((c) => c && c !== 'XX')),
-        );
+        const regions = normalizeRegionCodes(data.primaryRegions ?? data.availableCountries);
         const shown = regions.slice(0, 3);
         const extra = Math.max(0, regions.length - shown.length);
         const onlyIn = labels.onlyIn;

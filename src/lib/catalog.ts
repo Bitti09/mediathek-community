@@ -46,13 +46,13 @@ import type {
   Work,
 } from './types';
 import { localized, t } from './i18n';
-import { formatExactEnd, formatTimeLeft, getTimeLeft, remainingMs, type TimeLeft } from './time';
+import { formatExactEnd, formatTimeLeft, getTimeLeft, remainingMs, SOON_MS, type TimeLeft } from './time';
 import { imageSource, type ImageSource } from './images';
 import type { PageKey } from './sections';
 import { episodePath, titlePath } from './routes';
 import type { Viewer } from './viewer';
 
-const FOURTEEN_DAYS = 14 * 86_400_000;
+const FOURTEEN_DAYS = SOON_MS;
 
 /** Empty catalog returned before Bunny Database loads (no YAML fallback). */
 function emptyCatalog(): Catalog {

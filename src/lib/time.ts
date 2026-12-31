@@ -5,7 +5,23 @@ export type TimeLeft =
   | { kind: 'expired' };
 
 const HOUR = 3_600_000;
-const DAY = 86_400_000;
+export const DAY_MS = 86_400_000;
+export const URGENT_MS = 3 * DAY_MS;
+export const SOON_MS = 14 * DAY_MS;
+
+export type ExpiryTier = 'urgent' | 'soon' | 'normal';
+
+export function getExpiryTier(remaining: number | null, timeLeft?: TimeLeft | null): ExpiryTier {
+  if ((remaining !== null && remaining > 0 && remaining <= URGENT_MS) || timeLeft?.kind === 'underHour') {
+    return 'urgent';
+  }
+  if (remaining !== null && remaining > 0 && remaining < SOON_MS) {
+    return 'soon';
+  }
+  return 'normal';
+}
+
+const DAY = DAY_MS;
 
 export function remainingMs(endsAt: string | undefined, now: Date = new Date()): number | null {
   if (!endsAt) return null;

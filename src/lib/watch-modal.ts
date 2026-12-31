@@ -2,7 +2,7 @@ import type { Lang } from './types';
 import type { CardView, LinkView } from './catalog';
 import { audioSummary, qualityLabel, subtitlesLabel } from './countries';
 import { t, watchButtonLabel } from './i18n';
-import { formatAddedDate, formatTimeLeft } from './time';
+import { formatAddedDate, formatTimeLeft, URGENT_MS } from './time';
 
 export interface WatchLinkPayload {
   channel: string;
@@ -43,7 +43,7 @@ export function serializeWatchLink(view: LinkView, lang: Lang): WatchLinkPayload
   const quality = qualityLabel(model.technical?.quality) || undefined;
   const audio = audioSummary(model.technical, lang);
   const subtitles = subtitlesLabel(model.technical?.subtitles, lang) || undefined;
-  const urgent = view.remainingMs !== null && view.remainingMs > 0 && view.remainingMs <= 3 * 86_400_000;
+  const urgent = view.remainingMs !== null && view.remainingMs > 0 && view.remainingMs <= URGENT_MS;
 
   return {
     channel: model.channel,

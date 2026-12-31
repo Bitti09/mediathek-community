@@ -1,0 +1,54 @@
+---
+import type { Lang } from '../lib/types';
+import { countryName } from '../lib/countries';
+import { normalizeRegionCodes } from '../lib/flags';
+import { t } from '../lib/i18n';
+import CountryFlag from './CountryFlag.astro';
+import Icon from './Icon.astro';
+
+interface Props {
+  regions?: string[];
+  lang: Lang;
+  class?: string;
+  sizeClass?: string;
+  fullWidth?: boolean;
+  useCountryNames?: boolean;
+}
+
+const {
+  regions: rawRegions,
+  lang,
+  class: className = '',
+  sizeClass = 'h-11 px-5 text-[0.78rem] sm:h-12',
+  fullWidth = false,
+  useCountryNames = false,
+} = Astro.props;
+
+const regions = normalizeRegionCodes(rawRegions);
+const shown = regions.slice(0, 3);
+const extra = Math.max(0, regions.length - shown.length);
+const labelText = useCountryNames
+  ? regions.map((c) => countryName(c, lang)).join(', ')
+  : regions.join(', ');
+const title = labelText
+  ? t(lang, 'onlyPlayableIn', { countries: labelText })
+  : t(lang, 'notAvailableInRegion');
+---
+
+<div class:list={[fullWidth ? 'inline-flex w-full' : 'inline-flex', className]} title={title} aria-label={title}>
+  <span
+    class:list={[
+      'flex cursor-not-allowed items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-white/25 bg-[#121620]/82 font-semibold text-white/95 backdrop-blur-sm',
+      fullWidth && 'w-full',
+      sizeClass,
+    ]}
+  >
+    <Icon name="lock" class="h-3.5 w-3.5 shrink-0" />
+    <span>{t(lang, 'onlyIn')}</span>
+    {shown.map((code) => (
+      <CountryFlag code={code} lang={lang} class="h-2.5 w-auto" decorative />
+    ))}
+    {shown.length === 1 && <span>{shown[0]}</span>}
+    {extra > 0 && <span class="text-[0.68rem] text-white/75">+{extra}</span>}
+  </span>
+</div>

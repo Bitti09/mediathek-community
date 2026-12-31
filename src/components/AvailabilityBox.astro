@@ -2,10 +2,8 @@
 import type { Lang } from '../lib/types';
 import type { Viewer } from '../lib/viewer';
 import type { ChannelCoverage, LinkView } from '../lib/catalog';
-import { countryName } from '../lib/countries';
 import { t } from '../lib/i18n';
-import { formatTimeLeft } from '../lib/time';
-import CountryFlag from './CountryFlag.astro';
+import { formatTimeLeft, getExpiryTier } from '../lib/time';
 import Icon from './Icon.astro';
 import LinkCard from './LinkCard.astro';
 
@@ -61,7 +59,7 @@ const Heading = headingLevel;
         {channelCoverage.length > 0 && (
           <div class="divide-y divide-white/[0.06]">
             {channelCoverage.map((cov) => {
-              const urgent = cov.soonestRemainingMs !== null && cov.soonestRemainingMs < 2 * 86_400_000;
+              const tier = getExpiryTier(cov.soonestRemainingMs, cov.soonestTimeLeft);
               return (
                 <div class="flex items-center justify-between gap-3 px-3.5 py-2.5 text-[0.76rem]">
                   <div class="min-w-0">
@@ -79,9 +77,11 @@ const Heading = headingLevel;
                     <span
                       class:list={[
                         'shrink-0 rounded px-2 py-0.5 text-[0.66rem] font-bold tabular-nums',
-                        urgent
-                          ? 'bg-warning/15 text-warning ring-1 ring-warning/40'
-                          : 'bg-white/[0.06] text-white/75',
+                        tier === 'urgent'
+                          ? 'bg-error/15 text-error ring-1 ring-error/40'
+                          : tier === 'soon'
+                            ? 'bg-warning/15 text-warning ring-1 ring-warning/40'
+                            : 'bg-white/[0.06] text-white/75',
                       ]}
                       data-ends-at={cov.soonestEndsAt}
                     >
