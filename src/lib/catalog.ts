@@ -180,7 +180,25 @@ let catalogCache: Catalog | null = null;
 let catalogLoadedAt = 0;
 let catalogFingerprint: string | null = null;
 let inFlightRefresh: Promise<void> | null = null;
+const DEFAULT_ENABLED_SOURCES = ['wikidata', 'tvmaze', 'tvdb', 'trakt', 'tmdb'];
+let enabledSourcesCache: string[] = [...DEFAULT_ENABLED_SOURCES];
 let trendingWorkIdsCache: string[] = [];
+
+async function readEnabledSources(db: Database): Promise<string[]> {
+  try {
+    const res = await db.batch([
+      db.prepare('SELECT provider FROM source_config WHERE enabled = 1 ORDER BY priority ASC, provider ASC'),
+    ]);
+    const rows = res[0]?.rows ?? [];
+    return rows.map((r: any) => String(r.provider)).filter(Boolean);
+  } catch {
+    return [...DEFAULT_ENABLED_SOURCES];
+  }
+}
+
+export function getEnabledSources(): string[] {
+  return enabledSourcesCache;
+}
 
 /** How long one Edge Script isolate keeps the DB catalog before re-reading it. */
 export const CATALOG_DB_TTL_MS = import.meta.env.DEV ? 0 : 60_000;
@@ -206,22 +224,26 @@ export async function refreshCatalogFromDb(db: Database, maxAgeMs: number = CATA
   inFlightRefresh = (async () => {
     try {
       if (catalogCache && catalogFingerprint !== null) {
-        const [nextFingerprint, trendingIds] = await Promise.all([
+        const [nextFingerprint, trendingIds, enabledSources] = await Promise.all([
           readCatalogFingerprint(db).catch(() => null),
           getTrendingWorkIds(db, 14, MAX_ROW_CARDS, 3).catch(() => trendingWorkIdsCache),
+          readEnabledSources(db),
         ]);
         trendingWorkIdsCache = trendingIds;
+        enabledSourcesCache = enabledSources;
         if (nextFingerprint !== null && nextFingerprint === catalogFingerprint) {
           catalogLoadedAt = Date.now();
           return;
         }
       }
 
-      const [parts, trendingIds, nextFingerprint] = await Promise.all([
+      const [parts, trendingIds, nextFingerprint, enabledSources] = await Promise.all([
         readCatalogParts(db),
         getTrendingWorkIds(db, 14, MAX_ROW_CARDS, 3).catch(() => [] as string[]),
         readCatalogFingerprint(db).catch(() => null),
+        readEnabledSources(db),
       ]);
+      enabledSourcesCache = enabledSources;
       const loadedFiles = [
         ...parts.works.map((work) => `db:works/${work.id}`),
         ...parts.episodes.map((episode) => `db:episodes/${episode.id}`),

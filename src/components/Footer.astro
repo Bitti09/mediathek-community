@@ -3,7 +3,7 @@ import type { Lang } from '../lib/types';
 import { t } from '../lib/i18n';
 import { aboutPath, homePath, imprintPath, livePath, privacyPath, searchPath, suggestPath, yearReviewPath } from '../lib/routes';
 import { isYearReviewActive } from '../lib/stats';
-import { isDemoMode } from '../lib/catalog';
+import { getEnabledSources, isDemoMode } from '../lib/catalog';
 
 interface Props {
   lang: Lang;
@@ -14,6 +14,7 @@ const now = new Date();
 const year = now.getUTCFullYear();
 const showYearReview = isYearReviewActive(now);
 const showSuggest = !isDemoMode();
+const enabledSources = new Set(getEnabledSources());
 ---
 
 <footer class="relative mt-16 border-t border-white/[0.08]" style="background-color: var(--footer-bg, #07090d);">
@@ -65,9 +66,70 @@ const showSuggest = !isDemoMode();
     <div>
       <h2 class="eyebrow text-white/55">{t(lang, 'footerDataTitle')}</h2>
       <p class="mt-4 text-[0.82rem] leading-relaxed text-white/55">{t(lang, 'footerSources')}</p>
-      <p class="mt-4 rounded-md border border-white/[0.08] bg-white/[0.03] px-3.5 py-2.5 text-[0.75rem] leading-relaxed text-white/65">
-        {t(lang, 'tmdbNotice')}
-      </p>
+      <div class="mt-4 grid gap-2">
+        {enabledSources.has('tvdb') && (
+          <a
+            href="https://thetvdb.com"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="flex items-center gap-3 rounded-md border border-[#6cd591]/25 bg-[#1a2b2b]/65 px-3 py-2 text-[0.68rem] leading-snug text-[#6cd591]/90 transition-colors hover:border-[#6cd591]/45 hover:bg-[#1e3232]/80"
+          >
+            <img
+              src="https://img.mediathek.community/tvdb/attribution-logo-dark.png"
+              alt="TheTVDB"
+              class="h-6 w-auto shrink-0"
+              loading="lazy"
+              decoding="async"
+            />
+            <span>
+              {lang === 'de'
+                ? 'Metadaten bereitgestellt von TheTVDB. Bitte ergänze fehlende Infos oder unterstütze das Projekt.'
+                : 'Metadata provided by TheTVDB. Please consider adding missing information or subscribing.'}
+            </span>
+          </a>
+        )}
+
+        {enabledSources.has('trakt') && (
+          <a
+            href="https://trakt.tv"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="block rounded-md border border-white/[0.08] bg-white/[0.03] px-3 py-2 text-[0.68rem] leading-snug text-white/65 transition-colors hover:border-white/20 hover:text-white/85"
+          >
+            Mediathek.community uses Trakt but is not endorsed or certified by Trakt.
+          </a>
+        )}
+
+        {enabledSources.has('tvmaze') && (
+          <div class="rounded-md border border-white/[0.08] bg-white/[0.03] px-3 py-2 text-[0.68rem] leading-snug text-white/65">
+            {lang === 'de' ? 'Seriendaten von ' : 'TV data by '}
+            <a href="https://www.tvmaze.com" target="_blank" rel="noopener noreferrer" class="underline decoration-white/30 underline-offset-2 transition-colors hover:text-white">
+              TVmaze
+            </a>
+            {' · '}
+            <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer" class="underline decoration-white/30 underline-offset-2 transition-colors hover:text-white">
+              CC BY-SA 4.0
+            </a>
+          </div>
+        )}
+
+        {enabledSources.has('wikidata') && (
+          <a
+            href="https://www.wikidata.org"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="block rounded-md border border-white/[0.08] bg-white/[0.03] px-3 py-2 text-[0.68rem] leading-snug text-white/65 transition-colors hover:border-white/20 hover:text-white/85"
+          >
+            {lang === 'de' ? 'Basis-Metadaten von Wikidata (CC0 1.0).' : 'Baseline metadata from Wikidata (CC0 1.0).'}
+          </a>
+        )}
+
+        {enabledSources.has('tmdb') && (
+          <div class="rounded-md border border-white/[0.08] bg-white/[0.03] px-3 py-2 text-[0.68rem] leading-snug text-white/65">
+            {t(lang, 'tmdbNotice')}
+          </div>
+        )}
+      </div>
     </div>
   </div>
 
