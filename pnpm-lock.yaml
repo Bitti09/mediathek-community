@@ -11,6 +11,12 @@ importers:
       '@bunny.net/database-client':
         specifier: 0.0.3
         version: 0.0.3
+      '@fontsource-variable/inter':
+        specifier: ^6.0.2
+        version: 6.0.2
+      '@fontsource-variable/plus-jakarta-sans':
+        specifier: ^6.0.2
+        version: 6.0.2
       '@tailwindcss/vite':
         specifier: ^4.3.5
         version: 4.3.5(vite@8.4.6(@types/node@26.6.12)(jiti@2.7.0)(yaml@2.9.1))
@@ -305,6 +311,12 @@ packages:
 
   '@emnapi/wasi-threads@2.2.0':
     resolution: {integrity: sha512-JP7OYH38Q7+pyTAe14raZHLQIK7BDKbdwji+Xi3pcd/6QkJYQH3SX4wu6EplGrGJWRepoNzedfm0G3B9Z4e9Rw==}
+
+  '@fontsource-variable/inter@6.0.2':
+    resolution: {integrity: sha512-uAlj+iKhhJb1UCISBoaEvsUrZXHK/ku2MP63EB9jTkODXic6Huob0PSAkXhWLuGEN7Ug5lpjDtGF/T56ku3tNA==}
+
+  '@fontsource-variable/plus-jakarta-sans@6.0.2':
+    resolution: {integrity: sha512-psErxGd+AJbpvIx4vwTETBtnIwp9XsqpMeZrfj1WN518yVzt6IBdsCuEiDZFxr18jlFhdxjj9W3G1X0Yd5x5ow==}
 
   '@hono/node-server@1.19.20':
     resolution: {integrity: sha512-b9Pd/OQ0/jmr0G1ai8plJ2DIYopm+7sKq6c5SVw7prr70dTObLso9lPIstkZuz3FXT4U4bD82bYY6/pwfIUsng==}
@@ -2199,6 +2211,10 @@ snapshots:
   '@emnapi/wasi-threads@2.2.0':
     dependencies:
       tslib: 2.9.1
+
+  '@fontsource-variable/inter@6.0.2': {}
+
+  '@fontsource-variable/plus-jakarta-sans@6.0.2': {}
 
   '@hono/node-server@1.19.20(hono@4.13.28)':
     dependencies:

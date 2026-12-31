@@ -20,6 +20,8 @@
   },
   "dependencies": {
     "@bunny.net/database-client": "0.0.3",
+    "@fontsource-variable/inter": "^6.0.2",
+    "@fontsource-variable/plus-jakarta-sans": "^6.0.2",
     "@tailwindcss/vite": "^4.3.5",
     "astro": "^7.5.5",
     "astro-adapter-bunny": "0.5.0",
