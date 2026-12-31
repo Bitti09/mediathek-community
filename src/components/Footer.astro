@@ -37,6 +37,27 @@ const enabledSources = new Set(getEnabledSources());
         <span class="mt-0.5 text-primary"><svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 3.5 19 6v6c0 4.2-2.8 7-7 8.5-4.2-1.5-7-4.3-7-8.5V6l7-2.5Z"></path><path d="m9 12 2.2 2.2L15.5 10"></path></svg></span>
         {t(lang, 'footerWatchNote')}
       </p>
+      <p class="mt-3 max-w-xl text-[0.72rem] leading-relaxed text-white/50">
+        {lang === 'de' ? (
+          <>
+            Gehostet bei{' '}
+            <a href="https://bunny.net" target="_blank" rel="noopener noreferrer" class="underline decoration-white/25 underline-offset-2 transition-colors hover:text-white/80">
+              bunny.net
+            </a>
+            .<br />
+            Mit * gekennzeichnete Links sind Affiliate-Links. Wenn du darüber etwas buchst, erhalten wir eine kleine Provision — ohne Mehrkosten für dich.
+          </>
+        ) : (
+          <>
+            Hosted on{' '}
+            <a href="https://bunny.net" target="_blank" rel="noopener noreferrer" class="underline decoration-white/25 underline-offset-2 transition-colors hover:text-white/80">
+              bunny.net
+            </a>
+            .<br />
+            Links marked with * are affiliate links. If you sign up through them, we may earn a small commission at no extra cost to you.
+          </>
+        )}
+      </p>
     </div>
 
     <div>
@@ -165,7 +186,7 @@ const enabledSources = new Set(getEnabledSources());
         </div>
         <p class="flex items-center gap-2">
           <span class="inline-block h-1.5 w-1.5 rounded-full bg-primary"></span>
-          {lang === 'de' ? 'Unabhängiges Verzeichnis · Werbe- und cookie-frei' : 'Independent directory · Ad-free and cookie-less'}
+          {lang === 'de' ? 'Unabhängiges Verzeichnis · Keine Bannerwerbung · Cookie-frei' : 'Independent directory · No banner ads · Cookie-less'}
         </p>
       </div>
     </div>

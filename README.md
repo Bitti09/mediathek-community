@@ -4,7 +4,7 @@
 
 Europe's public broadcasters publish remarkable films, series, documentaries, concerts, and cultural programmes — often for free, and often only for a limited time. Finding them across dozens of separate Mediatheken is hard. **Mediathek.community** brings curated highlights together in one calm, bilingual (**German / English**) catalog that feels like a modern streaming guide.
 
-> **We host no video.** Every “Watch” button takes you straight to the broadcaster's official page. No ads, no accounts, no cookies, no trackers, no comments, and no uploads.
+> **We host no video.** Every “Watch” button takes you straight to the broadcaster's official page. No banner ads, no accounts, no cookies, no trackers, no comments, and no uploads.
 
 ---
 
